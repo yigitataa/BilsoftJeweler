@@ -1,0 +1,30 @@
+Kimlik: restore
+Komut: env DOTNET_CLI_HOME=/tmp/bilsoft-price-dotnet.HSSUuX DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false dotnet restore tests/Bilsoft.Kuyumculuk.PriceTests.csproj --locked-mode
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-11-26T21:22:36+03:00
+Ortam: macOS 15.8.3 arm64, .NET SDK 10.0.404, Microsoft.AspNetCore.App 10.0.15
+Test hostu / saklama: NuGet, kilitli
+Git tabanı: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a
+Değişiklik kümesi SHA-256: 9163c6a3ff3d74941c8fc5a4c3884e63d1ddf61eb1bd1ecc4dca13b54d986ddb
+Girdi listesi: docs/verification/prices/inputs-9163c6a3ff3d.sha256
+Süre (s): 0.606
+Çıkış kodu: 0
+Kanıt: docs/verification/prices/restore.attempt-2.log
+
+
+.NET 10.0 sürümüne hoş geldiniz!
+---------------------
+SDK Sürümü: 10.0.404
+
+----------------
+İlk uygulamanızı yazın: https://aka.ms/dotnet-hello-world
+Yenilikleri öğrenin: https://aka.ms/dotnet-whats-new
+Belgeleri keşfedin: https://aka.ms/dotnet-docs
+Sorunları bildirin ve GitHub'da kaynak bulun: https://github.com/dotnet/core
+Kullanılabilir komutları görmek için 'dotnet --help' komutunu kullanın veya şu adresi ziyaret edin: https://aka.ms/dotnet-cli
+--------------------------------------------------------------------------------------
+İş yükleri doğrulanırken bir sorunla karşılaşıldı. Daha fazla bilgi için "dotnet workload update" komutunu çalıştırın.
+  Geri yüklenecek projeler belirleniyor...
+CSSM_ModuleLoad(): One or more parameters passed to a function were not valid.
+  /Users/yigitata/Desktop/BilsoftKuyumculuk/tests/Bilsoft.Kuyumculuk.PriceTests.csproj geri yüklendi (36 ms içinde).
+  /Users/yigitata/Desktop/BilsoftKuyumculuk/src/api/Bilsoft.Kuyumculuk.Api.csproj geri yüklendi (32 ms içinde).

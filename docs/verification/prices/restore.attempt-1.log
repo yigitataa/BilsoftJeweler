@@ -1,0 +1,25 @@
+Kimlik: restore
+Komut: dotnet restore tests/Bilsoft.Kuyumculuk.PriceTests.csproj --locked-mode
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-11-26T21:22:29+03:00
+Ortam: macOS 15.8.3 arm64, .NET SDK 10.0.404, Microsoft.AspNetCore.App 10.0.15
+Test hostu / saklama: NuGet, kilitli
+Git tabanı: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a
+Değişiklik kümesi SHA-256: 9163c6a3ff3d74941c8fc5a4c3884e63d1ddf61eb1bd1ecc4dca13b54d986ddb
+Girdi listesi: docs/verification/prices/inputs-9163c6a3ff3d.sha256
+Süre (s): 0.074
+Çıkış kodu: 1
+Kanıt: docs/verification/prices/restore.attempt-1.log
+
+System.UnauthorizedAccessException: Access to the path '/Users/yigitata/.dotnet' is denied.
+ ---> System.IO.IOException: Operation not permitted
+   --- End of inner exception stack trace ---
+   at System.IO.FileSystem.CreateDirectory(String fullPath, UnixFileMode unixCreateMode)
+   at System.IO.Directory.CreateDirectory(String path)
+   at Microsoft.Extensions.EnvironmentAbstractions.DirectoryWrapper.CreateDirectory(String path)
+   at Microsoft.DotNet.Configurer.FileSystemExtensions.<>c__DisplayClass0_0.<CreateIfNotExists>b__0()
+   at Microsoft.DotNet.Cli.Utils.FileAccessRetrier.RetryOnIOException(Action action)
+   at Microsoft.DotNet.Configurer.DotnetFirstTimeUseConfigurer.Configure()
+   at Microsoft.DotNet.Cli.Program.ConfigureDotNetForFirstTimeUse(IFirstTimeUseNoticeSentinel firstTimeUseNoticeSentinel, IAspNetCertificateSentinel aspNetCertificateSentinel, IFileSentinel toolPathSentinel, Boolean isDotnetBeingInvokedFromNativeInstaller, DotnetFirstRunConfiguration dotnetFirstRunConfiguration, IEnvironmentProvider environmentProvider, Dictionary`2 performanceMeasurements, Boolean skipFirstTimeUseCheck)
+   at Microsoft.DotNet.Cli.Program.ProcessArgs(String[] args, TimeSpan startupTime)
+   at Microsoft.DotNet.Cli.Program.Main(String[] args)

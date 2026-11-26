@@ -1,0 +1,22 @@
+Kimlik: U-08[older]
+Komut: dotnet tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll 'U-08[older]'
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-11-26T21:23:28+03:00
+Ortam: macOS 15.8.3 arm64, .NET SDK 10.0.404, Microsoft.AspNetCore.App 10.0.15
+Test hostu / saklama: .NET konsol; HTTP hostu yok / süreç içi bellek; TestClock
+Git tabanı: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a
+Değişiklik kümesi SHA-256: 9163c6a3ff3d74941c8fc5a4c3884e63d1ddf61eb1bd1ecc4dca13b54d986ddb
+Girdi listesi: docs/verification/prices/inputs-9163c6a3ff3d.sha256
+Süre (s): 0.035
+Çıkış kodu: 0
+Kanıt: docs/verification/prices/U-08.older.attempt-1.log
+
+U-08[older] — Geç gelen eski kur güncel yayını korur
+accepted = true
+newer accepted = true
+out-of-order accepted = false
+publicationVersion = 2
+amount = "5155.00"
+observedAt = "2026-11-26T09:00:05+00:00"
+receivedAt = "2026-11-26T09:00:05+00:00"
+U-08[older] Geçti (14,39 ms)

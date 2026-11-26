@@ -1,0 +1,36 @@
+Kimlik: API-02[91s]
+Komut: dotnet tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll 'API-02[91s]'
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-11-26T21:24:45+03:00
+Ortam: macOS 15.8.3 arm64, .NET SDK 10.0.404, Microsoft.AspNetCore.App 10.0.15
+Test hostu / saklama: ASP.NET Core Kestrel, Testing, 127.0.0.1 dinamik port / süreç içi bellek; TestClock
+Git tabanı: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a
+Değişiklik kümesi SHA-256: 9163c6a3ff3d74941c8fc5a4c3884e63d1ddf61eb1bd1ecc4dca13b54d986ddb
+Girdi listesi: docs/verification/prices/inputs-9163c6a3ff3d.sha256
+Süre (s): 0.171
+Çıkış kodu: 0
+Kanıt: docs/verification/prices/API-02.91s.attempt-1.log
+
+API-02[91s] — HTTP 200 ve STALE
+accepted = true
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:01:31+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":"5050.00","unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"STALE","publicationVersion":1,"observedAt":"2026-11-26T09:00:00+00:00","receivedAt":"2026-11-26T09:01:31+00:00","freshUntil":"2026-11-26T09:01:30+00:00"}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:01:31+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+status = "STALE"
+amount = "5050.00"
+publicationVersion = 1
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:01:31+00:00"
+receivedAt.offset = "00:00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+freshUntil.offset = "00:00:00"
+API-02[91s] Geçti (146,34 ms)

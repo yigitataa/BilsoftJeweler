@@ -1,0 +1,16 @@
+Kimlik: API-01[unknown]
+Komut: dotnet tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll 'API-01[unknown]'
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-11-26T21:24:45+03:00
+Ortam: macOS 15.8.3 arm64, .NET SDK 10.0.404, Microsoft.AspNetCore.App 10.0.15
+Test hostu / saklama: ASP.NET Core Kestrel, Testing, 127.0.0.1 dinamik port / süreç içi bellek; TestClock
+Git tabanı: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a
+Değişiklik kümesi SHA-256: 9163c6a3ff3d74941c8fc5a4c3884e63d1ddf61eb1bd1ecc4dca13b54d986ddb
+Girdi listesi: docs/verification/prices/inputs-9163c6a3ff3d.sha256
+Süre (s): 0.154
+Çıkış kodu: 0
+Kanıt: docs/verification/prices/API-01.unknown.attempt-1.log
+
+API-01[unknown] — Bilinmeyen şube HTTP 404
+HTTP status = 404
+API-01[unknown] Geçti (130,95 ms)

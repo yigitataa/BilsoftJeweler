@@ -1,0 +1,19 @@
+Kimlik: API-01[demo]
+Durum: Bloke
+Komut: dotnet tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll 'API-01[demo]'
+Kayıt komutu: python3 /tmp/bilsoft-price-verify.py API
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Ortam: macOS 15.8.3 arm64, .NET SDK 10.0.404, Microsoft.AspNetCore.App 10.0.15, kısıtlı çalışma ortamı
+Test hostu / saklama: ASP.NET Core Kestrel, Testing, 127.0.0.1 dinamik port / süreç içi bellek; TestClock
+Git tabanı: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a
+Değişiklik kümesi SHA-256: 9163c6a3ff3d74941c8fc5a4c3884e63d1ddf61eb1bd1ecc4dca13b54d986ddb
+Girdi listesi: docs/verification/prices/inputs-9163c6a3ff3d.sha256
+Beklenen: HTTP 200 ve fiyat sözleşmesi.
+Gözlenen: İlk HTTP örneği tamamlanmadan koşu durduruldu. Çalıştırıcı alt süreç çıktısını bekliyordu, HTTP yanıtı ve alt süreç çıkışı kayda ulaşmadı. Kalan HTTP örnekleri bu denemede başlamadı.
+Kayıt komutu çıkış kodu: 130 (SIGINT)
+Test çıkış kodu: kaydedilemedi
+Süre: kesinti nedeniyle ölçüm kaydedilemedi
+Kanıt: docs/verification/prices/API-01.demo.attempt-1.log
+
+subprocess.py, communicate -> self.stdout.read()
+KeyboardInterrupt

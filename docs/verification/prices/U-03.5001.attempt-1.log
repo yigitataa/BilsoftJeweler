@@ -1,0 +1,16 @@
+Kimlik: U-03[5001]
+Komut: dotnet tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll 'U-03[5001]'
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-11-26T21:23:27+03:00
+Ortam: macOS 15.8.3 arm64, .NET SDK 10.0.404, Microsoft.AspNetCore.App 10.0.15
+Test hostu / saklama: .NET konsol; HTTP hostu yok / süreç içi bellek; TestClock
+Git tabanı: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a
+Değişiklik kümesi SHA-256: 9163c6a3ff3d74941c8fc5a4c3884e63d1ddf61eb1bd1ecc4dca13b54d986ddb
+Girdi listesi: docs/verification/prices/inputs-9163c6a3ff3d.sha256
+Süre (s): 0.037
+Çıkış kodu: 0
+Kanıt: docs/verification/prices/U-03.5001.attempt-1.log
+
+U-03[5001] — Makas sonrası 5051,01 → 5055
+amount = 5055.00
+U-03[5001] Geçti (14,08 ms)
