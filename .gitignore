@@ -1,0 +1,5 @@
+# PDF reports and other PDF files are kept local.
+*.[pP][dD][fF]
+
+# macOS Finder metadata
+.DS_Store
