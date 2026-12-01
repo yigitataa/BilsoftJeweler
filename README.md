@@ -1,22 +1,58 @@
 # Bilsoft Kuyumculuk
 
-## Fiyat API’sini çalıştırma
+Yerel iskelet ASP.NET Core 10 API'yi ve Next.js App Router ile TypeScript web uygulamasını içerir. Mimari kararlar [docs/adr](docs/adr) altında, doğrulama kayıtları [docs/verification](docs/verification) altındadır.
 
-Proje kökünde .NET SDK 10.0.404 ile derle.
+## Gereksinimler
+
+- Git ve bir POSIX kabuğu
+- .NET SDK **10.0.404** (`global.json`)
+- Node.js **22.23.2** (`.nvmrc`) ve npm **10.9.8** (`src/web/package.json`)
+- İlk web kurulumu için npm kayıt defterine erişim veya gereken paketleri içeren bir npm önbelleği
+
+Kalıcı fiyat akışı için PostgreSQL ve `psql` gerekir. İlk .NET kurulumu Npgsql paketine erişir.
+
+## Kurulum ve derleme
+
+Proje kökünden çalıştır.
 
 ```sh
+git rev-parse --show-toplevel
+dotnet --version
+node --version
+npm --version
+cp .env.example .env
 dotnet restore src/api/Bilsoft.Kuyumculuk.Api.csproj --locked-mode
 dotnet build src/api/Bilsoft.Kuyumculuk.Api.csproj -c Release --no-restore
+npm --prefix src/web ci
+npm --prefix src/web run build
 ```
 
-Aşağıdaki PostgreSQL adımlarını uygulayıp `ConnectionStrings__Pricing` değişkenini ayarladıktan sonra API’yi başlat.
+## Çalıştırma
+
+Birinci terminalde proje kökünden API'yi başlat. `.env` yerel dinleme adresini içerir.
 
 ```sh
-dotnet run --project src/api/Bilsoft.Kuyumculuk.Api.csproj -c Release --no-build --no-launch-profile -- --urls http://127.0.0.1:5080
+set -a
+. ./.env
+set +a
+dotnet run --project src/api/Bilsoft.Kuyumculuk.Api.csproj -c Release --no-build --no-launch-profile
 ```
 
-- `GET /health/live` API süreci çalışırken HTTP 200 ve `{"status":"ok"}` döner.
+İkinci terminalde derlenmiş web uygulamasını başlat.
+
+```sh
+npm --prefix src/web run start -- --hostname 127.0.0.1 --port 3000
+```
+
+- API canlılık adresi `http://127.0.0.1:5080/health/live` bir `GET` isteğine HTTP 200 ve `{"status":"ok"}` döner. Bu kontrol yalnızca API sürecini ölçer.
 - `GET /health/ready` PostgreSQL bağlantısı, fiyat şeması ve uygulama izinleri hazırsa HTTP 200, diğer durumlarda HTTP 503 döner.
+- İlk sayfa `http://127.0.0.1:3000/` adresinde açılır.
+
+## TV ve vitrin
+
+`/tv` ve `/vitrin` varsayılan olarak `demo` şubesini gösterir. Başka bir şube için `/tv/<slug>` veya `/vitrin/<slug>` kullan. Web sunucusu aynı kamu REST adresini API'ye iletir. API farklı bir adreste çalışıyorsa web sürecini başlatırken `PRICING_API_URL` değerini ayarla. Varsayılan değer `http://127.0.0.1:5080`'dir.
+
+Her iki ekran açılır açılmaz fiyatı okur ve 5 saniyede bir sorgular. Ekranlar API'nin gönderdiği satış tutarını, kaynak zamanını (TSİ), yayın sürümünü ve güncelliği gösterir. Bağlantı kesilirse son fiyat kaynak süresi dolunca `STALE` olur. Bağlantı geri geldiğinde ekran yeniden okur. Geçerli bir yayın alınmadığında `UNAVAILABLE` görünür.
 
 ## PostgreSQL fiyat akışı
 
@@ -81,6 +117,31 @@ Yönetim testlerinden önce `dotnet build tests/Bilsoft.Kuyumculuk.PriceTests.cs
 ```
 
 Koşu kayıtları [PostgreSQL doğrulaması](docs/verification/postgres/README.md) ve [yetki doğrulaması](docs/verification/authorization/README.md) altında yer alır.
+
+## Duman testleri
+
+Web süreci çalışırken proje kökünden çalıştır. API sağlık uçları yukarıdaki S-02 koşusunda doğrulanır.
+
+```sh
+node --test tests/e2e/home.test.mjs
+```
+
+API entegrasyon testleri `tests/integration/`, web HTTP testleri `tests/e2e/` ve birim testleri `tests/unit/` altında yer alır.
+
+## Playwright fiyat ekranı testleri
+
+Release API ve web üretim derlemelerini hazırla. Her örnek kendi PostgreSQL kümesini, gerçek ASP.NET Core API'sini ve Next.js üretim sunucusunu açar. Playwright Chromium'u yükleyip proje kökünden örnekleri çalıştır.
+
+```sh
+npm --prefix src/web exec -- playwright install chromium
+(
+  for case in WEB-01 WEB-02 WEB-03 'WEB-04[older-http]' 'WEB-04[reconnect]' WEB-05; do
+    PYTHONDONTWRITEBYTECODE=1 python3 tests/e2e/run_price_screens.py "$case" --evidence /tmp/bilsoft-web-evidence || exit
+  done
+)
+```
+
+Kurulu Google Chrome ile koşmak için `PLAYWRIGHT_CHANNEL=chrome` kullan. [Koşu kayıtlarında](docs/verification/web/README.md) iki ekranın ölçümleri ve ekran görüntüleri yer alır.
 
 ## Demo fiyat testleri
 

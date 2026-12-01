@@ -1,0 +1,21 @@
+Kimlik: WEB-API-BUILD
+Beklenen: Gerçek API Release derlemesi uyarı ve hata olmadan tamamlanır.
+Komut: env DOTNET_CLI_HOME=/tmp/bilsoft-web-dotnet NUGET_PACKAGES=/tmp/bilsoft-web-packages DOTNET_CLI_TELEMETRY_OPTOUT=1 dotnet build src/api/Bilsoft.Kuyumculuk.Api.csproj -c Release --no-restore
+Başlangıç (Europe/Istanbul): 2026-12-01T14:16:17+03:00
+Ortam: macOS 15.8.3 arm64, Node 22.23.2, npm 10.9.8, Next.js 16.4.6, .NET SDK 10.0.404
+Git tabanı: 4406a633cff06fb988a0a6cbe0c3eb430dcdd84a
+Değişiklik kümesi SHA-256: 2ff697d12019a57037789f8f2597b38fc885145397f823d33f308f5e8ccb67f0
+Girdi listesi: docs/verification/web/inputs-2ff697d12019.sha256
+Çıkış kodu: 0
+Süre (s): 0.572
+Durum: Geçti
+Kanıt: docs/verification/web/WEB-API-BUILD.attempt-1.log
+
+Gözlenen çıktı:
+  Bilsoft.Kuyumculuk.Api -> /Users/yigitata/Desktop/BilsoftKuyumculuk/src/api/bin/Release/net10.0/Bilsoft.Kuyumculuk.Api.dll
+
+Oluşturma başarılı oldu.
+    0 Uyarı
+    0 Hata
+
+Geçen Süre 00:00:00.42

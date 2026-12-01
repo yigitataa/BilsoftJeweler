@@ -1,0 +1,39 @@
+Kimlik: WEB-BUILD
+Beklenen: Next.js üretim derlemesi, TypeScript kontrolü ve fiyat rotaları başarılı.
+Komut: env NEXT_TELEMETRY_DISABLED=1 npm --prefix src/web run build
+Başlangıç (Europe/Istanbul): 2026-12-01T14:16:17+03:00
+Ortam: macOS 15.8.3 arm64, Node 22.23.2, npm 10.9.8, Next.js 16.4.6, .NET SDK 10.0.404
+Git tabanı: 4406a633cff06fb988a0a6cbe0c3eb430dcdd84a
+Değişiklik kümesi SHA-256: 2ff697d12019a57037789f8f2597b38fc885145397f823d33f308f5e8ccb67f0
+Girdi listesi: docs/verification/web/inputs-2ff697d12019.sha256
+Çıkış kodu: 0
+Süre (s): 2.115
+Durum: Geçti
+Kanıt: docs/verification/web/WEB-BUILD.attempt-1.log
+
+Gözlenen çıktı:
+
+> bilsoft-kuyumculuk-web@0.1.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config took 7ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 251ms
+  Running TypeScript ...
+  Finished TypeScript in 812ms ...
+  Collecting page data using 6 workers ...
+  Generating static pages using 6 workers (0/3) ...
+✓ Generating static pages using 6 workers (3/3) in 194ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /[screen]/[[...store]]
+└ ƒ /api/v1/public/stores/[slug]/prices
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand

@@ -1,0 +1,58 @@
+Kimlik: WEB-02
+Beklenen: Aynı snapshot ile makas %1 → %2; iki ekranda 5050.00/v1 → 5100.00/v2; her ekran ≤ 10 saniye, 16:9 ve 9:16 PNG.
+Komut: env PYTHONDONTWRITEBYTECODE=1 PLAYWRIGHT_CHANNEL=chrome python3 tests/e2e/run_price_screens.py WEB-02 --evidence docs/verification/web/attempt-2
+Başlangıç (Europe/Istanbul): 2026-12-01T14:16:37+03:00
+Ortam: macOS 15.8.3 arm64, Node 22.23.2, npm 10.9.8, Next.js 16.4.6, .NET SDK 10.0.404
+Git tabanı: 4406a633cff06fb988a0a6cbe0c3eb430dcdd84a
+Değişiklik kümesi SHA-256: 2ff697d12019a57037789f8f2597b38fc885145397f823d33f308f5e8ccb67f0
+Girdi listesi: docs/verification/web/inputs-2ff697d12019.sha256
+Çıkış kodu: 0
+Süre (s): 8.903
+Durum: Geçti
+Kanıt: docs/verification/web/WEB-02.attempt-2.log
+
+Gözlenen çıktı:
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Şube 1 kur teslimi çıkış = 0
+Şube 1 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+ASP.NET Core: Production Kestrel; fiyat deposu: PostgreSQL; sağlayıcı verisi: sentetik.
+WEB-02 | Playwright 1.65.1 | Chromium 158.0.8127.37
+PostgreSQL operatör komutu (rule) = {"status":"updated","ruleVersion":2,"publicationVersion":2}
+TV: yayın değişimi 4864.4 ms / hedef ≤ 10000 ms {
+  before: {
+    amount: '5050.00',
+    version: '1',
+    status: 'FRESH',
+    observed: '2026-12-01T11:16:38.142+00:00'
+  },
+  after: {
+    amount: '5100.00',
+    version: '2',
+    status: 'FRESH',
+    observed: '2026-12-01T11:16:38.142+00:00'
+  }
+}
+Vitrin: yayın değişimi 4874.5 ms / hedef ≤ 10000 ms {
+  before: {
+    amount: '5050.00',
+    version: '1',
+    status: 'FRESH',
+    observed: '2026-12-01T11:16:38.142+00:00'
+  },
+  after: {
+    amount: '5100.00',
+    version: '2',
+    status: 'FRESH',
+    observed: '2026-12-01T11:16:38.142+00:00'
+  }
+}
+TV: 1920×1080 ekran görüntüsü kaydedildi.
+Vitrin: 900×1600 ekran görüntüsü kaydedildi.
+PostgreSQL snapshot sayısı ve makas geçmişi = "1|0.01,0.02"
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:53861
+- Network:       http://127.0.0.1:53861
+✓ Ready in 206ms
+✓ Running next.config took 14ms

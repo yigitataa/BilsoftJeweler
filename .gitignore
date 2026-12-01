@@ -3,3 +3,16 @@
 
 # macOS Finder metadata
 .DS_Store
+
+# .NET and Next.js build output
+[Bb]in/
+[Oo]bj/
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# Local environment files
+.env
+.env.*
+!.env.example
