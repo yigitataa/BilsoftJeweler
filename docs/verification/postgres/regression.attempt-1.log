@@ -1,0 +1,262 @@
+Kimlik: regression
+Komut: dotnet tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T13:25:14+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6
+Git tabanı: 7ad0054706a9279046f4c9eac543e0c8af01a68d
+Değişiklik kümesi SHA-256: a1b610a494eddd26e34424953026cd5d6c3f08b30f5efa826b0382fb7b6cb1d2
+Girdi listesi: docs/verification/postgres/inputs-a1b610a494ed.sha256
+Süre (s): 0.506
+Çıkış kodu: 0
+Durum: Geçti
+Kanıt: docs/verification/postgres/regression.attempt-1.log
+
+U-01 — 5000 × 1,01 = 5050
+amount = 5050.00
+U-01 Geçti (14,35 ms)
+U-02 — Aynı 5000 kurunda makas %1 → %2, fiyat 5050.00 → 5100.00 ve sürüm 1 → 2
+accepted = true
+initial.amount = "5050.00"
+initial.publicationVersion = 1
+spread accepted = true
+updated.amount = "5100.00"
+updated.publicationVersion = 2
+observedAt = "2026-11-26T09:00:00+00:00"
+receivedAt = "2026-11-26T09:00:00+00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+same spread accepted = true
+same spread publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5100.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":2,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+overflowing spread rejected = false
+preserved publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5100.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":2,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+U-02 Geçti (18,98 ms)
+U-03[5001] — Makas sonrası 5051,01 → 5055
+amount = 5055.00
+U-03[5001] Geçti (0,08 ms)
+U-03[5000] — Makas sonrası 5050 tam kat olarak korunur
+amount = 5050.00
+U-03[5000] Geçti (0,04 ms)
+U-04[0] — Sıfır ham kur reddedilir
+calculation = null
+initial accepted = true
+invalid accepted = false
+preserved publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5050.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":1,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+U-04[0] Geçti (0,25 ms)
+U-04[-1] — Negatif ham kur reddedilir
+calculation = null
+initial accepted = true
+invalid accepted = false
+preserved publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5050.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":1,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+U-04[-1] Geçti (0,04 ms)
+U-04[TRY_PER_OUNCE] — Uyumsuz birim reddedilir
+calculation = null
+initial accepted = true
+invalid accepted = false
+preserved publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5050.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":1,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+U-04[TRY_PER_OUNCE] Geçti (0,04 ms)
+U-04[decimal.MaxValue] — Taşan hesap reddedilir
+calculation = null
+initial accepted = true
+invalid accepted = false
+preserved publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5050.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":1,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+U-04[decimal.MaxValue] Geçti (0,09 ms)
+U-05[89s] — 89 saniye FRESH
+accepted = true
+status = "FRESH"
+serverTime = "2026-11-26T09:01:29+00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+amount = "5050.00"
+publicationVersion = 1
+U-05[89s] Geçti (0,93 ms)
+U-05[90s] — 90 saniye STALE
+accepted = true
+status = "STALE"
+serverTime = "2026-11-26T09:01:30+00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+amount = "5050.00"
+publicationVersion = 1
+U-05[90s] Geçti (0,05 ms)
+U-05[91s] — 91 saniye STALE
+accepted = true
+status = "STALE"
+serverTime = "2026-11-26T09:01:31+00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+amount = "5050.00"
+publicationVersion = 1
+U-05[91s] Geçti (0,04 ms)
+U-06 — 100 saniye önce gözlenen kur yeni teslim edilse de STALE
+accepted = true
+status = "STALE"
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:01:40+00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+U-06 Geçti (2,37 ms)
+U-07 — Geçerli kaynak oluşmadan fiyat ve sürüm boş, durum UNAVAILABLE
+invalid accepted = false
+status = "UNAVAILABLE"
+amount = null
+publicationVersion = null
+observedAt = null
+receivedAt = null
+freshUntil = null
+U-07 Geçti (0,19 ms)
+U-08[older] — Geç gelen eski kur güncel yayını korur
+accepted = true
+newer accepted = true
+out-of-order accepted = false
+publicationVersion = 2
+amount = "5155.00"
+observedAt = "2026-11-26T09:00:05+00:00"
+receivedAt = "2026-11-26T09:00:05+00:00"
+U-08[older] Geçti (0,25 ms)
+U-08[duplicate] — Aynı gözlem zamanının tekrarı güncel yayını korur
+accepted = true
+newer accepted = true
+out-of-order accepted = false
+publicationVersion = 2
+amount = "5155.00"
+observedAt = "2026-11-26T09:00:05+00:00"
+receivedAt = "2026-11-26T09:00:05+00:00"
+U-08[duplicate] Geçti (0,04 ms)
+U-08[future] — Teslimden ilerideki gözlem güncel yayını korur
+accepted = true
+newer accepted = true
+out-of-order accepted = false
+publicationVersion = 2
+amount = "5155.00"
+observedAt = "2026-11-26T09:00:05+00:00"
+receivedAt = "2026-11-26T09:00:05+00:00"
+U-08[future] Geçti (0,03 ms)
+API-01[demo] — HTTP 200, sözleşme alanları, 5050.00 → 5100.00 ve sürüm 1 → 2
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:00:00+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":"5050.00","unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"FRESH","publicationVersion":1,"observedAt":"2026-11-26T09:00:00+00:00","receivedAt":"2026-11-26T09:00:00+00:00","freshUntil":"2026-11-26T09:01:30+00:00"}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:00:00+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+amount = "5050.00"
+status = "FRESH"
+publicationVersion = 1
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:00:00+00:00"
+receivedAt.offset = "00:00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+freshUntil.offset = "00:00:00"
+spread accepted = true
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:00:01+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":"5100.00","unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"FRESH","publicationVersion":2,"observedAt":"2026-11-26T09:00:00+00:00","receivedAt":"2026-11-26T09:00:00+00:00","freshUntil":"2026-11-26T09:01:30+00:00"}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:00:01+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+updated.amount = "5100.00"
+updated.publicationVersion = 2
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:00:00+00:00"
+receivedAt.offset = "00:00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+freshUntil.offset = "00:00:00"
+API-01[demo] Geçti (161,70 ms)
+API-01[unknown] — Bilinmeyen şube HTTP 404
+HTTP status = 404
+API-01[unknown] Geçti (48,85 ms)
+API-02[89s] — HTTP 200 ve FRESH
+accepted = true
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:01:29+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":"5050.00","unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"FRESH","publicationVersion":1,"observedAt":"2026-11-26T09:00:00+00:00","receivedAt":"2026-11-26T09:01:29+00:00","freshUntil":"2026-11-26T09:01:30+00:00"}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:01:29+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+status = "FRESH"
+amount = "5050.00"
+publicationVersion = 1
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:01:29+00:00"
+receivedAt.offset = "00:00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+freshUntil.offset = "00:00:00"
+API-02[89s] Geçti (47,77 ms)
+API-02[90s] — HTTP 200 ve STALE
+accepted = true
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:01:30+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":"5050.00","unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"STALE","publicationVersion":1,"observedAt":"2026-11-26T09:00:00+00:00","receivedAt":"2026-11-26T09:01:30+00:00","freshUntil":"2026-11-26T09:01:30+00:00"}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:01:30+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+status = "STALE"
+amount = "5050.00"
+publicationVersion = 1
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:01:30+00:00"
+receivedAt.offset = "00:00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+freshUntil.offset = "00:00:00"
+API-02[90s] Geçti (42,93 ms)
+API-02[91s] — HTTP 200 ve STALE
+accepted = true
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:01:31+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":"5050.00","unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"STALE","publicationVersion":1,"observedAt":"2026-11-26T09:00:00+00:00","receivedAt":"2026-11-26T09:01:31+00:00","freshUntil":"2026-11-26T09:01:30+00:00"}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:01:31+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+status = "STALE"
+amount = "5050.00"
+publicationVersion = 1
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:01:31+00:00"
+receivedAt.offset = "00:00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+freshUntil.offset = "00:00:00"
+API-02[91s] Geçti (65,03 ms)
+API-02[no-source] — HTTP 200, UNAVAILABLE ve JSON null alanlar
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:00:00+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":null,"unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"UNAVAILABLE","publicationVersion":null,"observedAt":null,"receivedAt":null,"freshUntil":null}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:00:00+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+status = "UNAVAILABLE"
+amount = 7
+publicationVersion = 7
+observedAt = 7
+receivedAt = 7
+freshUntil = 7
+API-02[no-source] Geçti (73,62 ms)

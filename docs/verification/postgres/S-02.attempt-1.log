@@ -1,0 +1,37 @@
+Kimlik: S-02
+Komut: python3 tests/integration/postgres_pricing.py S-02
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T13:25:12+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6
+Git tabanı: 7ad0054706a9279046f4c9eac543e0c8af01a68d
+Değişiklik kümesi SHA-256: a1b610a494eddd26e34424953026cd5d6c3f08b30f5efa826b0382fb7b6cb1d2
+Girdi listesi: docs/verification/postgres/inputs-a1b610a494ed.sha256
+Süre (s): 1.387
+Çıkış kodu: 0
+Durum: Geçti
+Kanıt: docs/verification/postgres/S-02.attempt-1.log
+
+S-02 | Beklenen: Migration, yetki ve DB kesintisi hazırlığı etkiler, canlılığı etkilemez
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/live HTTP = 200
+/health/live = {"status": "ok"}
+GET /health/ready HTTP = 503
+/health/ready = {"status": "not_ready"}
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+GET /health/ready HTTP = 503
+/health/ready = {"status": "not_ready"}
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+GET /health/live HTTP = 200
+/health/live = {"status": "ok"}
+GET /health/ready HTTP = 503
+/health/ready = {"status": "not_ready"}
+GET /api/v1/public/stores/demo/prices HTTP = 503
+/api/v1/public/stores/demo/prices = {"status": "not_ready"}
+GET /health/live HTTP = 200
+/health/live = {"status": "ok"}
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Test boyunca aynı API süreci: 41716
+S-02 | Geçti

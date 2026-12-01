@@ -84,6 +84,7 @@ internal static class PriceApiTests
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
+        builder.Configuration["DemoPrices:Enabled"] = "true";
         builder.Configuration["DemoPrices:SeedEnabled"] = seed.ToString();
         builder.Configuration["DemoPrices:Spread"] = "0.01";
         builder.Configuration["DemoPrices:Amount"] = "5000";

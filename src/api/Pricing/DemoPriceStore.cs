@@ -1,14 +1,11 @@
-using System.Globalization;
-
 namespace Bilsoft.Kuyumculuk.Api.Pricing;
 
 public sealed class DemoPriceStore(TimeProvider clock, decimal initialSpread)
 {
     public const string Slug = "demo";
-    public const string Symbol = "XAU_FINE_GRAM";
-    public const string Direction = "SELL";
+    public const string Symbol = PricePresentation.Symbol;
+    public const string Direction = PricePresentation.Direction;
 
-    private static readonly TimeSpan Freshness = TimeSpan.FromSeconds(90);
     private readonly object gate = new();
     private decimal spread = initialSpread;
     private Publication? publication;
@@ -19,7 +16,7 @@ public sealed class DemoPriceStore(TimeProvider clock, decimal initialSpread)
         {
             if (snapshot.Symbol != Symbol || snapshot.Direction != Direction ||
                 snapshot.ObservedAt > snapshot.ReceivedAt ||
-                snapshot.ObservedAt > DateTimeOffset.MaxValue - Freshness ||
+                snapshot.ObservedAt > DateTimeOffset.MaxValue - PricePresentation.Freshness ||
                 (publication is not null && snapshot.ObservedAt <= publication.Snapshot.ObservedAt))
             {
                 return false;
@@ -66,20 +63,8 @@ public sealed class DemoPriceStore(TimeProvider clock, decimal initialSpread)
     {
         lock (gate)
         {
-            var serverTime = clock.GetUtcNow().ToUniversalTime();
-            if (publication is null)
-            {
-                return new PriceResponse(serverTime, [new PublishedPrice(
-                    Symbol, null, PriceCalculator.Unit, Direction, "UNAVAILABLE", null, null, null, null)]);
-            }
-
-            var snapshot = publication.Snapshot;
-            var freshUntil = snapshot.ObservedAt + Freshness;
-            var status = serverTime < freshUntil ? "FRESH" : "STALE";
-            return new PriceResponse(serverTime, [new PublishedPrice(
-                snapshot.Symbol, publication.Amount.ToString("F2", CultureInfo.InvariantCulture),
-                snapshot.Unit, snapshot.Direction, status, publication.Version,
-                snapshot.ObservedAt, snapshot.ReceivedAt, freshUntil)]);
+            return PricePresentation.Build(clock.GetUtcNow(), publication is null ? null : new PricePublication(
+                publication.Amount, publication.Version, publication.Snapshot.ObservedAt, publication.Snapshot.ReceivedAt));
         }
     }
 

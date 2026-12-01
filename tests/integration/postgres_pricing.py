@@ -1,0 +1,452 @@
+"""Exercise the CLI, HTTP API and durable rows in an isolated PostgreSQL cluster."""
+
+import argparse
+import getpass
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+
+ROOT = Path(__file__).resolve().parents[2]
+API = ROOT / "src/api/bin/Release/net10.0/Bilsoft.Kuyumculuk.Api.dll"
+BUSINESS_A = "a0000000-0000-4000-8000-000000000001"
+BUSINESS_B = "b0000000-0000-4000-8000-000000000002"
+APP_ROLE = "bilsoft_app"
+MIGRATION_ROLE = "bilsoft_migration"
+
+
+class Blocked(Exception):
+    pass
+
+
+def equal(label, expected, observed):
+    print(f"{label} = {json.dumps(observed, ensure_ascii=False, sort_keys=True)}", flush=True)
+    if observed != expected:
+        raise AssertionError(f"{label}: beklenen {expected!r}, gözlenen {observed!r}")
+
+
+def wait_for(probe, description):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        result = probe()
+        if result:
+            return result
+        time.sleep(0.05)
+    raise AssertionError(f"Zaman aşımı: {description}")
+
+
+def utc_now(offset=0):
+    return (datetime.now(timezone.utc) + timedelta(seconds=offset)).isoformat(timespec="milliseconds")
+
+
+class Cluster:
+    def __init__(self, directory):
+        self.directory = Path(directory)
+        self.admin = getpass.getuser()
+        self.env = {key: value for key, value in os.environ.items() if not key.startswith("PG")}
+        self.env.update(
+            LC_ALL="C",
+            ASPNETCORE_ENVIRONMENT="Production",
+            DOTNET_ENVIRONMENT="Production",
+            ConnectionStrings__Pricing=(
+                f"Host={directory};Port=55432;Database=pricing_test;Username={APP_ROLE};"
+                "Timeout=2;Command Timeout=20;Maximum Pool Size=1;Application Name=pricing-verification"
+            ),
+        )
+
+    def run(self, *args, check=True):
+        return subprocess.run(args, cwd=ROOT, env=self.env, capture_output=True, text=True, timeout=30, check=check)
+
+    def initialize(self):
+        result = self.run("initdb", "-D", str(self.directory / "data"), "--auth-local=trust",
+                          "--auth-host=reject", "--no-locale", "-E", "UTF8", check=False)
+        if result.returncode:
+            raise Blocked(f"initdb çıkış kodu {result.returncode}\n{result.stdout}{result.stderr}")
+
+    def control(self, action, *, check=True):
+        args = ("-o", f"-c listen_addresses='' -c unix_socket_directories={self.directory} "
+                "-c dynamic_shared_memory_type=mmap -p 55432") if action == "start" else ("-m", "fast")
+        return self.run("pg_ctl", "-D", str(self.directory / "data"), "-l", str(self.directory / "pg.log"),
+                        "-w", "-t", "10", *args, action, check=check)
+
+    def start(self):
+        result = self.control("start", check=False)
+        if result.returncode:
+            log = self.directory / "pg.log"
+            raise Blocked(f"pg_ctl start çıkış kodu {result.returncode}\n{result.stdout}{result.stderr}\n"
+                          f"{log.read_text() if log.exists() else ''}")
+
+    def psql(self, role=None, database="pricing_test"):
+        return ("psql", "-X", "-Aqt", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose",
+                "-h", str(self.directory), "-p", "55432", "-U", role or self.admin, "-d", database)
+
+    def sql(self, query, *, role=None, database="pricing_test", check=True):
+        result = self.run(*self.psql(role, database), "-c", query, check=check)
+        return result.stdout.strip() if check else result
+
+    def file(self, path, role=None, database="pricing_test"):
+        self.run(*self.psql(role, database), "-f", path)
+
+    def create_database(self):
+        print(f"PostgreSQL = {self.sql('SELECT version()', database='postgres')}", flush=True)
+        self.file("db/roles.sql", database="postgres")
+        self.sql("CREATE DATABASE pricing_test OWNER bilsoft_migration", database="postgres")
+
+    def migrate(self):
+        self.file("db/migrations/001_pricing.sql", MIGRATION_ROLE)
+
+    def seed_branches(self):
+        self.file("db/fixtures/001_synthetic_branches.sql", MIGRATION_ROLE)
+
+    def operator(self, command, business, branch, first, second):
+        return ("dotnet", str(API), "pricing", command, business, str(branch), str(first), str(second))
+
+    def price_command(self, label, *args, status, code=0, rule=None, publication=None):
+        return self.check_command(label, self.run(*self.operator(*args), check=False),
+                                  status=status, code=code, rule=rule, publication=publication)
+
+    @staticmethod
+    def check_command(label, result, *, status, code=0, rule=None, publication=None):
+        if result.stderr:
+            print(result.stderr.strip(), flush=True)
+        equal(f"{label} çıkış", code, result.returncode)
+        equal(label, {"status": status, "ruleVersion": rule, "publicationVersion": publication},
+              json.loads(result.stdout))
+        return result
+
+    def seed_rate(self, business=BUSINESS_A, branch=1, amount=5000, observed=None, rule=1, publication=1):
+        observed = observed or utc_now(-1)
+        self.price_command(f"Şube {branch} kur teslimi", "rate", business, branch, amount, observed,
+                           status="published", rule=rule, publication=publication)
+        return observed
+
+    def persisted_rows(self):
+        return json.loads(self.sql("""
+            SELECT jsonb_build_object(
+                'branches', (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.id) FROM pricing.branch x),
+                'rates', (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.branch_id, x.observed_at) FROM pricing.rate_snapshot x),
+                'rules', (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.branch_id, x.version) FROM pricing.price_rule x),
+                'publications', (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.branch_id) FROM pricing.current_publication x),
+                'audits', (SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.branch_id, x.rule_version), '[]'::jsonb)
+                           FROM pricing.rule_audit x))
+            """, role=MIGRATION_ROLE))
+
+    def counts(self):
+        return self.sql("""
+            SELECT (SELECT count(*) FROM pricing.branch), (SELECT count(*) FROM pricing.rate_snapshot),
+                   (SELECT count(*) FROM pricing.price_rule), (SELECT count(*) FROM pricing.current_publication),
+                   (SELECT count(*) FROM pricing.rule_audit)
+            """, role=MIGRATION_ROLE)
+
+    @contextmanager
+    def api(self):
+        with (self.directory / "api.log").open("w+") as log:
+            process = subprocess.Popen(("dotnet", str(API), "--urls", "http://127.0.0.1:0"),
+                                       cwd=ROOT, env=self.env, stdout=log, stderr=log)
+
+            def address():
+                output = Path(log.name).read_text()
+                if process.poll() is not None:
+                    raise AssertionError(f"API başlangıç çıkışı {process.returncode}\n{output}")
+                return re.search(r"Now listening on: (http://127\.0\.0\.1:\d+)", output)
+
+            try:
+                yield wait_for(address, "Kestrel dinleme adresi").group(1), process.pid
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait()
+
+
+def http(base, path, status, payload=None):
+    try:
+        response = urlopen(base + path, timeout=6)
+    except HTTPError as error:
+        response = error
+    with response:
+        equal(f"GET {path} HTTP", status, response.status)
+        body = response.read()
+        item = json.loads(body) if body else None
+        if payload is not None:
+            equal(path, payload, item)
+        return item
+
+
+def public_price(base, slug="demo"):
+    return http(base, f"/api/v1/public/stores/{slug}/prices", 200)["prices"][0]
+
+
+def migrate_empty(db):
+    equal("Başlangıç kullanıcı tablosu", "0",
+          db.sql("SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')",
+                 role=MIGRATION_ROLE))
+    db.migrate()
+    equal("Migration rolünün sahip olduğu tablolar",
+          "branch,current_publication,price_rule,rate_snapshot,rule_audit",
+          db.sql("SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables "
+                 "WHERE schemaname = 'pricing' AND tableowner = 'bilsoft_migration'"))
+    equal("Uygulama/şema/rol ayrıcalıkları", "bilsoft_app|f|f|f|f",
+          db.sql("SELECT current_user, has_schema_privilege('pricing', 'CREATE'), "
+                 "rolsuper, rolbypassrls, pg_has_role('bilsoft_migration','MEMBER') "
+                 "FROM pg_roles WHERE rolname = current_user", role=APP_ROLE))
+    equal("Migration sonrası boş satır adetleri", "0|0|0|0|0", db.counts())
+    db.seed_branches()
+    db.seed_branches()
+    equal("Yapay işletme/şube eşleşmeleri", f"1|{BUSINESS_A}|demo\n2|{BUSINESS_B}|demo-b",
+          db.sql("SELECT id, business_id, slug FROM pricing.branch ORDER BY id", role=APP_ROLE))
+    equal("Bağlamsız RLS sonucu", "0", db.sql("SELECT count(*) FROM pricing.price_rule", role=APP_ROLE))
+    equal("İşlem bittiğinde RLS kapsamı", "1\n0", db.sql("""
+        BEGIN;
+        SET LOCAL pricing.branch_id = '1';
+        SELECT branch_id FROM pricing.price_rule;
+        COMMIT;
+        SELECT count(*) FROM pricing.price_rule;
+        """, role=APP_ROLE))
+    for label, sql in [
+        ("DDL", "CREATE TABLE pricing.denied (id int)"),
+        ("Kural geçmişini değiştirme", "UPDATE pricing.price_rule SET spread = 0.9"),
+        ("Denetim okuma", "SELECT * FROM pricing.rule_audit"),
+        ("Şubeler arası RLS yazımı", "SET pricing.branch_id = '1'; INSERT INTO pricing.price_rule VALUES (2, 2, 0.5)"),
+    ]:
+        result = db.sql(sql, role=APP_ROLE, check=False)
+        equal(f"{label} psql çıkışı", 1, result.returncode)
+        equal(f"{label} SQLSTATE", True, "42501" in result.stderr)
+    equal("Yetki denemelerinden sonra satır adetleri", "2|0|2|0|0", db.counts())
+
+
+def restart_persistence(db):
+    db.seed_rate()
+    db.seed_rate(BUSINESS_B, 2, 6000)
+    db.price_command("Kural güncellemesi", "rule", BUSINESS_A, 1, 1, "0.02",
+                     status="updated", rule=2, publication=2)
+    equal("Kalıcı satır adetleri", "2|2|3|2|1", db.counts())
+    before_rows = db.persisted_rows()
+    with db.api() as (base, old_pid):
+        before_prices = [public_price(base), public_price(base, "demo-b")]
+        equal("Şubelerin tutarları", ["5100.00", "6120.00"], [p["amount"] for p in before_prices])
+        equal("Şubelerin yayın sürümleri", [2, 1], [p["publicationVersion"] for p in before_prices])
+        equal("Havuzda A → B → A okuması", before_prices[0], public_price(base))
+        http(base, "/api/v1/public/stores/unknown/prices", 404)
+    db.control("stop")
+    db.start()
+    with db.api() as (base, new_pid):
+        equal("API süreç kimliği değişti", True, old_pid != new_pid)
+        http(base, "/health/ready", 200, {"status": "ready"})
+        after_prices = [public_price(base), public_price(base, "demo-b")]
+        for before, after in zip(before_prices, after_prices):
+            # Freshness reflects the wall clock throughout the restart.
+            equal("Yeniden başlatmadan sonra yayın", {k: v for k, v in before.items() if k != "status"},
+                  {k: v for k, v in after.items() if k != "status"})
+    equal("Yeniden başlatmadan sonra beş tablonun satırları", before_rows, db.persisted_rows())
+    equal("Yeniden başlatmadan sonra satır adetleri", "2|2|3|2|1", db.counts())
+
+
+def rule_transaction(db):
+    observed = db.seed_rate()
+    with db.api() as (base, _):
+        fresh = public_price(base)
+        equal("İlk yayın tutarı ve durumu", ["5050.00", "FRESH"], [fresh["amount"], fresh["status"]])
+        equal("Kursuz şube", ["UNAVAILABLE", None], list(public_price(base, "demo-b")[key]
+              for key in ("status", "amount")))
+        db.price_command("Kural güncellemesi", "rule", BUSINESS_A, 1, 1, "0.02",
+                         status="updated", rule=2, publication=2)
+        updated = public_price(base)
+        equal("Güncel yayın", ["5100.00", 2], [updated["amount"], updated["publicationVersion"]])
+        for field in ("observedAt", "receivedAt", "freshUntil"):
+            equal(f"Korunan {field}", fresh[field], updated[field])
+    equal("Kural geçmişi", "1|0.01\n2|0.02", db.sql("SELECT version, spread FROM pricing.price_rule "
+          "WHERE branch_id=1 ORDER BY version"))
+    equal("Denetim satırı", "1|1|2|2", db.sql("SELECT branch_id, previous_rule_version, rule_version, "
+          "publication_version FROM pricing.rule_audit"))
+    rows = db.persisted_rows()
+    db.price_command("Eski beklenen sürüm", "rule", BUSINESS_A, 1, 1, "0.03",
+                     status="conflict", code=3, rule=2, publication=2)
+    db.price_command("Aynı makas", "rule", BUSINESS_A, 1, 2, "0.02",
+                     status="unchanged", rule=2, publication=2)
+    db.price_command("Hesaplanamayan tutar", "rule", BUSINESS_A, 1, 2, "-1",
+                     status="invalid_price", code=4, rule=2, publication=2)
+    db.price_command("Yanlış işletme", "rule", BUSINESS_B, 1, 2, "0.03", status="not_found", code=4)
+    db.price_command("Eksik kur", "rule", BUSINESS_B, 2, 1, "0.03", status="no_fresh_rate", code=4, rule=1)
+    db.price_command("Yinelenen gözlem", "rate", BUSINESS_A, 1, 6000, observed,
+                     status="invalid_rate", code=4, rule=2, publication=2)
+    db.price_command("Eski gözlem", "rate", BUSINESS_A, 1, 6000, utc_now(-120),
+                     status="invalid_rate", code=4, rule=2, publication=2)
+    db.price_command("Gelecekteki gözlem", "rate", BUSINESS_A, 1, 6000, utc_now(120),
+                     status="invalid_rate", code=4)
+    equal("Reddedilen veya etkisiz komutlardan sonra tüm satırlar", rows, db.persisted_rows())
+    db.seed_rate(BUSINESS_B, 2, 6000, utc_now(-120))
+    with db.api() as (base, _):
+        equal("Bayat kurla son geçerli yayın", "STALE", public_price(base, "demo-b")["status"])
+    db.price_command("Bayat kurla kural değişikliği", "rule", BUSINESS_B, 2, 1, "0.03",
+                     status="no_fresh_rate", code=4, rule=1, publication=1)
+    db.seed_rate(BUSINESS_B, 2, 6100, publication=2)
+    equal("Son satır adetleri", "2|3|3|2|1", db.counts())
+
+
+def race(db):
+    db.seed_rate()
+    lock_query = "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=1 AND "
+    with subprocess.Popen(db.psql(), cwd=ROOT, env=db.env, text=True, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as holder:
+        holder.stdin.write("BEGIN; SELECT pg_advisory_xact_lock(1);\n")
+        holder.stdin.flush()
+        wait_for(lambda: db.sql(lock_query + "granted") == "1", "deney kilidi")
+        contenders = []
+        try:
+            for spread in ("0.02", "0.03"):
+                contenders.append(subprocess.Popen(
+                    db.operator("rule", BUSINESS_A, 1, 1, spread), cwd=ROOT, env=db.env,
+                    text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE))
+            wait_for(lambda: db.sql(lock_query + "NOT granted") == "2", "iki eşzamanlı kilit bekleyeni")
+            equal("Aynı PostgreSQL kilidindeki bekleyenler", "2", db.sql(lock_query + "NOT granted"))
+            holder.communicate("COMMIT;\n", timeout=5)
+            equal("Deney kilidi çıkışı", 0, holder.returncode)
+            results = []
+            for spread, contender in zip(("0.02", "0.03"), contenders):
+                out, err = contender.communicate(timeout=10)
+                results.append((contender.returncode, spread, out, err))
+                print(f"Makas {spread}: çıkış {contender.returncode}, {out.strip()} {err.strip()}", flush=True)
+        finally:
+            if holder.poll() is None:
+                holder.kill()
+                holder.wait()
+            for contender in contenders:
+                if contender.poll() is None:
+                    contender.kill()
+                contender.wait()
+    results.sort()
+    equal("Yarış çıkış kodları", [0, 3], [result[0] for result in results])
+    for result, status in zip(results, ("updated", "conflict")):
+        equal(f"Yarış {status}", {"status": status, "ruleVersion": 2, "publicationVersion": 2},
+              json.loads(result[2]))
+    winning_spread = results[0][1]
+    amount = {"0.02": "5100", "0.03": "5150"}[winning_spread]
+    equal("Kazanan kural ve yayın", f"2|{winning_spread}|2|{amount}",
+          db.sql("SELECT r.version, r.spread, p.version, trim_scale(p.amount) FROM pricing.current_publication p "
+                 "JOIN pricing.price_rule r ON (r.branch_id,r.version)=(p.branch_id,p.rule_version) WHERE p.branch_id=1"))
+    equal("Yarış sonrası satır adetleri", "2|1|3|1|1", db.counts())
+
+
+def rollback(db):
+    db.seed_rate()
+    db.price_command("Önceki başarılı kural", "rule", BUSINESS_A, 1, 1, "0.02",
+                     status="updated", rule=2, publication=2)
+    before_rows = db.persisted_rows()
+    db.sql("""
+        CREATE FUNCTION pricing.fail_before_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF NOT EXISTS (SELECT FROM pricing.price_rule WHERE branch_id = NEW.branch_id
+                           AND version = 3 AND spread = 0.03)
+               OR NOT EXISTS (SELECT FROM pricing.current_publication WHERE branch_id = NEW.branch_id
+                              AND version = 3 AND rule_version = 3 AND amount = 5150)
+            THEN
+                RAISE EXCEPTION 'Rule and publication must already be written' USING ERRCODE = 'P0001';
+            END IF;
+            RAISE EXCEPTION 'Controlled failure before audit row' USING ERRCODE = '23514';
+        END;
+        $$;
+        CREATE TRIGGER fail_before_audit BEFORE INSERT ON pricing.rule_audit
+        FOR EACH ROW EXECUTE FUNCTION pricing.fail_before_audit();
+        """, role=MIGRATION_ROLE)
+    result = db.price_command("Kontrollü hata", "rule", BUSINESS_A, 1, 2, "0.03",
+                              status="database_error", code=1)
+    equal("Kural ve yayın yazıldıktan sonra denetim tetikleyicisi SQLSTATE", "PostgreSQL SQLSTATE 23514",
+          result.stderr.strip())
+    equal("Hata sonrası beş tablonun kalıcı satırları", before_rows, db.persisted_rows())
+    equal("Hata sonrası satır adetleri", "2|1|3|1|1", db.counts())
+    with db.api() as (base, _):
+        price = public_price(base)
+        equal("Hata sonrası HTTP yayını", ["5100.00", 2], [price["amount"], price["publicationVersion"]])
+    db.sql("DROP TRIGGER fail_before_audit ON pricing.rule_audit; DROP FUNCTION pricing.fail_before_audit()",
+           role=MIGRATION_ROLE)
+    db.price_command("Hata kaldırıldıktan sonra aynı sürümle tekrar", "rule", BUSINESS_A, 1, 2, "0.03",
+                     status="updated", rule=3, publication=3)
+    equal("Tekrar sonrası satır adetleri", "2|1|4|1|2", db.counts())
+    equal("Tekrar sonrası denetim geçmişi", "1|2|2\n2|3|3",
+          db.sql("SELECT previous_rule_version, rule_version, publication_version FROM pricing.rule_audit "
+                 "ORDER BY rule_version"))
+
+
+def readiness(db):
+    with db.api() as (base, pid):
+        live = "/health/live"
+        ready = "/health/ready"
+        http(base, live, 200, {"status": "ok"})
+        http(base, ready, 503, {"status": "not_ready"})
+        db.migrate()
+        http(base, ready, 200, {"status": "ready"})
+        db.sql("REVOKE INSERT ON pricing.rule_audit FROM bilsoft_app", role=MIGRATION_ROLE)
+        http(base, ready, 503, {"status": "not_ready"})
+        db.sql("GRANT INSERT ON pricing.rule_audit TO bilsoft_app", role=MIGRATION_ROLE)
+        http(base, ready, 200, {"status": "ready"})
+        db.control("stop")
+        http(base, live, 200, {"status": "ok"})
+        http(base, ready, 503, {"status": "not_ready"})
+        http(base, "/api/v1/public/stores/demo/prices", 503, {"status": "not_ready"})
+        db.start()
+        http(base, live, 200, {"status": "ok"})
+        http(base, ready, 200, {"status": "ready"})
+        print(f"Test boyunca aynı API süreci: {pid}", flush=True)
+
+
+CASES = {
+    "DB-01": ("Boş DB migration, iki yapay şube ve rol/RLS ayrımı", migrate_empty),
+    "DB-02": ("PostgreSQL ve API yeniden başlayınca yayın ve tüm kalıcı satırlar korunur", restart_persistence),
+    "DB-03": ("Kural, yayın ve denetim birlikte kaydedilir, geçersiz değişiklikler yazılmaz", rule_transaction),
+    "DB-04": ("Aynı beklenen sürümle iki eşzamanlı yazımdan biri kazanır", race),
+    "DB-05": ("Denetim öncesi hata kural ve yayını geri alır, denetim adedi korunur", rollback),
+    "S-02": ("Migration, yetki ve DB kesintisi hazırlığı etkiler, canlılığı etkilemez", readiness),
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("id", choices=CASES)
+    args = parser.parse_args()
+    expected, case = CASES[args.id]
+    print(f"{args.id} | Beklenen: {expected}", flush=True)
+    try:
+        missing = [binary for binary in ("initdb", "pg_ctl", "psql", "dotnet") if shutil.which(binary) is None]
+        if missing or not API.is_file():
+            raise Blocked(f"Eksik araç veya Release derlemesi: {missing or API}")
+        with tempfile.TemporaryDirectory(prefix="bkp-", dir="/tmp") as directory:
+            db = Cluster(directory)
+            db.initialize()
+            try:
+                db.start()
+                db.create_database()
+                if args.id not in ("DB-01", "S-02"):
+                    db.migrate()
+                    db.seed_branches()
+                case(db)
+            finally:
+                db.control("stop", check=False)
+    except Blocked as error:
+        print(f"{args.id} | Bloke: {error}", flush=True)
+        return 77
+    except subprocess.CalledProcessError as error:
+        print(f"{args.id} | Kaldı: {error}\n{error.stdout}{error.stderr}", flush=True)
+        return 1
+    except (AssertionError, OSError, ValueError, subprocess.TimeoutExpired) as error:
+        print(f"{args.id} | Kaldı: {error}", flush=True)
+        return 1
+    print(f"{args.id} | Geçti", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

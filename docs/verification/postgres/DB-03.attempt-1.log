@@ -1,0 +1,58 @@
+Kimlik: DB-03
+Komut: python3 tests/integration/postgres_pricing.py DB-03
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T13:25:10+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6
+Git tabanı: 7ad0054706a9279046f4c9eac543e0c8af01a68d
+Değişiklik kümesi SHA-256: a1b610a494eddd26e34424953026cd5d6c3f08b30f5efa826b0382fb7b6cb1d2
+Girdi listesi: docs/verification/postgres/inputs-a1b610a494ed.sha256
+Süre (s): 4.348
+Çıkış kodu: 0
+Durum: Geçti
+Kanıt: docs/verification/postgres/DB-03.attempt-1.log
+
+DB-03 | Beklenen: Kural, yayın ve denetim birlikte kaydedilir, geçersiz değişiklikler yazılmaz
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+Şube 1 kur teslimi çıkış = 0
+Şube 1 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+GET /api/v1/public/stores/demo/prices HTTP = 200
+İlk yayın tutarı ve durumu = ["5050.00", "FRESH"]
+GET /api/v1/public/stores/demo-b/prices HTTP = 200
+GET /api/v1/public/stores/demo-b/prices HTTP = 200
+Kursuz şube = ["UNAVAILABLE", null]
+Kural güncellemesi çıkış = 0
+Kural güncellemesi = {"publicationVersion": 2, "ruleVersion": 2, "status": "updated"}
+GET /api/v1/public/stores/demo/prices HTTP = 200
+Güncel yayın = ["5100.00", 2]
+Korunan observedAt = "2026-12-01T10:25:09.989+00:00"
+Korunan receivedAt = "2026-12-01T10:25:11.169518+00:00"
+Korunan freshUntil = "2026-12-01T10:26:39.989+00:00"
+Kural geçmişi = "1|0.01\n2|0.02"
+Denetim satırı = "1|1|2|2"
+Eski beklenen sürüm çıkış = 3
+Eski beklenen sürüm = {"publicationVersion": 2, "ruleVersion": 2, "status": "conflict"}
+Aynı makas çıkış = 0
+Aynı makas = {"publicationVersion": 2, "ruleVersion": 2, "status": "unchanged"}
+Hesaplanamayan tutar çıkış = 4
+Hesaplanamayan tutar = {"publicationVersion": 2, "ruleVersion": 2, "status": "invalid_price"}
+Yanlış işletme çıkış = 4
+Yanlış işletme = {"publicationVersion": null, "ruleVersion": null, "status": "not_found"}
+Eksik kur çıkış = 4
+Eksik kur = {"publicationVersion": null, "ruleVersion": 1, "status": "no_fresh_rate"}
+Yinelenen gözlem çıkış = 4
+Yinelenen gözlem = {"publicationVersion": 2, "ruleVersion": 2, "status": "invalid_rate"}
+Eski gözlem çıkış = 4
+Eski gözlem = {"publicationVersion": 2, "ruleVersion": 2, "status": "invalid_rate"}
+Gelecekteki gözlem çıkış = 4
+Gelecekteki gözlem = {"publicationVersion": null, "ruleVersion": null, "status": "invalid_rate"}
+Reddedilen veya etkisiz komutlardan sonra tüm satırlar = {"audits": [{"branch_id": 1, "changed_at": "2026-12-01T13:25:11.746344+03:00", "previous_rule_version": 1, "publication_version": 2, "rule_version": 2}], "branches": [{"business_id": "a0000000-0000-4000-8000-000000000001", "id": 1, "slug": "demo"}, {"business_id": "b0000000-0000-4000-8000-000000000002", "id": 2, "slug": "demo-b"}], "publications": [{"amount": 5100.0, "branch_id": 1, "rule_version": 2, "snapshot_observed_at": "2026-12-01T13:25:09.989+03:00", "version": 2}], "rates": [{"branch_id": 1, "observed_at": "2026-12-01T13:25:09.989+03:00", "raw_amount": 5000, "received_at": "2026-12-01T13:25:11.169518+03:00"}], "rules": [{"branch_id": 1, "spread": 0.01, "version": 1}, {"branch_id": 1, "spread": 0.02, "version": 2}, {"branch_id": 2, "spread": 0.02, "version": 1}]}
+Şube 2 kur teslimi çıkış = 0
+Şube 2 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+GET /api/v1/public/stores/demo-b/prices HTTP = 200
+Bayat kurla son geçerli yayın = "STALE"
+Bayat kurla kural değişikliği çıkış = 4
+Bayat kurla kural değişikliği = {"publicationVersion": 1, "ruleVersion": 1, "status": "no_fresh_rate"}
+Şube 2 kur teslimi çıkış = 0
+Şube 2 kur teslimi = {"publicationVersion": 2, "ruleVersion": 1, "status": "published"}
+Son satır adetleri = "2|3|3|2|1"
+DB-03 | Geçti

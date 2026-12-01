@@ -1,0 +1,39 @@
+Kimlik: DB-02
+Komut: python3 tests/integration/postgres_pricing.py DB-02
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T13:25:10+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6
+Git tabanı: 7ad0054706a9279046f4c9eac543e0c8af01a68d
+Değişiklik kümesi SHA-256: a1b610a494eddd26e34424953026cd5d6c3f08b30f5efa826b0382fb7b6cb1d2
+Girdi listesi: docs/verification/postgres/inputs-a1b610a494ed.sha256
+Süre (s): 2.514
+Çıkış kodu: 0
+Durum: Geçti
+Kanıt: docs/verification/postgres/DB-02.attempt-1.log
+
+DB-02 | Beklenen: PostgreSQL ve API yeniden başlayınca yayın ve tüm kalıcı satırlar korunur
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+Şube 1 kur teslimi çıkış = 0
+Şube 1 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+Şube 2 kur teslimi çıkış = 0
+Şube 2 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+Kural güncellemesi çıkış = 0
+Kural güncellemesi = {"publicationVersion": 2, "ruleVersion": 2, "status": "updated"}
+Kalıcı satır adetleri = "2|2|3|2|1"
+GET /api/v1/public/stores/demo/prices HTTP = 200
+GET /api/v1/public/stores/demo-b/prices HTTP = 200
+Şubelerin tutarları = ["5100.00", "6120.00"]
+Şubelerin yayın sürümleri = [2, 1]
+GET /api/v1/public/stores/demo/prices HTTP = 200
+Havuzda A → B → A okuması = {"amount": "5100.00", "direction": "SELL", "freshUntil": "2026-12-01T10:26:39.989+00:00", "observedAt": "2026-12-01T10:25:09.989+00:00", "publicationVersion": 2, "receivedAt": "2026-12-01T10:25:11.166525+00:00", "status": "FRESH", "symbol": "XAU_FINE_GRAM", "unit": "TRY_PER_FINE_GRAM"}
+GET /api/v1/public/stores/unknown/prices HTTP = 404
+API süreç kimliği değişti = true
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+GET /api/v1/public/stores/demo/prices HTTP = 200
+GET /api/v1/public/stores/demo-b/prices HTTP = 200
+Yeniden başlatmadan sonra yayın = {"amount": "5100.00", "direction": "SELL", "freshUntil": "2026-12-01T10:26:39.989+00:00", "observedAt": "2026-12-01T10:25:09.989+00:00", "publicationVersion": 2, "receivedAt": "2026-12-01T10:25:11.166525+00:00", "symbol": "XAU_FINE_GRAM", "unit": "TRY_PER_FINE_GRAM"}
+Yeniden başlatmadan sonra yayın = {"amount": "6120.00", "direction": "SELL", "freshUntil": "2026-12-01T10:26:40.242+00:00", "observedAt": "2026-12-01T10:25:10.242+00:00", "publicationVersion": 1, "receivedAt": "2026-12-01T10:25:11.378471+00:00", "symbol": "XAU_FINE_GRAM", "unit": "TRY_PER_FINE_GRAM"}
+Yeniden başlatmadan sonra beş tablonun satırları = {"audits": [{"branch_id": 1, "changed_at": "2026-12-01T13:25:11.653554+03:00", "previous_rule_version": 1, "publication_version": 2, "rule_version": 2}], "branches": [{"business_id": "a0000000-0000-4000-8000-000000000001", "id": 1, "slug": "demo"}, {"business_id": "b0000000-0000-4000-8000-000000000002", "id": 2, "slug": "demo-b"}], "publications": [{"amount": 5100.0, "branch_id": 1, "rule_version": 2, "snapshot_observed_at": "2026-12-01T13:25:09.989+03:00", "version": 2}, {"amount": 6120.0, "branch_id": 2, "rule_version": 1, "snapshot_observed_at": "2026-12-01T13:25:10.242+03:00", "version": 1}], "rates": [{"branch_id": 1, "observed_at": "2026-12-01T13:25:09.989+03:00", "raw_amount": 5000, "received_at": "2026-12-01T13:25:11.166525+03:00"}, {"branch_id": 2, "observed_at": "2026-12-01T13:25:10.242+03:00", "raw_amount": 6000, "received_at": "2026-12-01T13:25:11.378471+03:00"}], "rules": [{"branch_id": 1, "spread": 0.01, "version": 1}, {"branch_id": 1, "spread": 0.02, "version": 2}, {"branch_id": 2, "spread": 0.02, "version": 1}]}
+Yeniden başlatmadan sonra satır adetleri = "2|2|3|2|1"
+DB-02 | Geçti
