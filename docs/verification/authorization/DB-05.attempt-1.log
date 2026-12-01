@@ -1,0 +1,32 @@
+Kimlik: DB-05
+Komut: python3 tests/integration/postgres_pricing.py DB-05
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T14:04:26+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6, DOTNET_CLI_HOME=/private/tmp/bilsoft-pricing-dotnet, NUGET_PACKAGES=/private/tmp/bilsoft-pricing-nuget
+Git tabanı: 202f3862499b1569d0fba021b133475a94a55f84
+Değişiklik kümesi SHA-256: d327ba10653e02759c9e9cd11f37e73b58edc17046521547536415777f03a078
+Girdi listesi: docs/verification/authorization/inputs-d327ba10653e.sha256
+Süre (s): 1.954
+Çıkış kodu: 0
+Durum: Geçti
+Kanıt: docs/verification/authorization/DB-05.attempt-1.log
+
+DB-05 | Beklenen: Denetim öncesi hata kural ve yayını geri alır, denetim adedi korunur
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+Şube 1 kur teslimi çıkış = 0
+Şube 1 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+Önceki başarılı kural çıkış = 0
+Önceki başarılı kural = {"publicationVersion": 2, "ruleVersion": 2, "status": "updated"}
+PostgreSQL SQLSTATE 23514
+Kontrollü hata çıkış = 1
+Kontrollü hata = {"publicationVersion": null, "ruleVersion": null, "status": "database_error"}
+Kural ve yayın yazıldıktan sonra denetim tetikleyicisi SQLSTATE = "PostgreSQL SQLSTATE 23514"
+Hata sonrası beş tablonun kalıcı satırları = {"audits": [{"branch_id": 1, "changed_at": "2026-12-01T14:04:27.279855+03:00", "previous_rule_version": 1, "publication_version": 2, "rule_version": 2}], "branches": [{"business_id": "a0000000-0000-4000-8000-000000000001", "id": 1, "slug": "demo"}, {"business_id": "b0000000-0000-4000-8000-000000000002", "id": 2, "slug": "demo-b"}], "publications": [{"amount": 5100.0, "branch_id": 1, "rule_version": 2, "snapshot_observed_at": "2026-12-01T14:04:25.899+03:00", "version": 2}], "rates": [{"branch_id": 1, "observed_at": "2026-12-01T14:04:25.899+03:00", "raw_amount": 5000, "received_at": "2026-12-01T14:04:27.024595+03:00"}], "rules": [{"branch_id": 1, "spread": 0.01, "version": 1}, {"branch_id": 1, "spread": 0.02, "version": 2}, {"branch_id": 2, "spread": 0.02, "version": 1}]}
+Hata sonrası satır adetleri = "2|1|3|1|1"
+GET /api/v1/public/stores/demo/prices HTTP = 200
+Hata sonrası HTTP yayını = ["5100.00", 2]
+Hata kaldırıldıktan sonra aynı sürümle tekrar çıkış = 0
+Hata kaldırıldıktan sonra aynı sürümle tekrar = {"publicationVersion": 3, "ruleVersion": 3, "status": "updated"}
+Tekrar sonrası satır adetleri = "2|1|4|1|2"
+Tekrar sonrası denetim geçmişi = "1|2|2\n2|3|3"
+DB-05 | Geçti

@@ -1,0 +1,27 @@
+Kimlik: DB-04
+Komut: python3 tests/integration/postgres_pricing.py DB-04
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T14:04:24+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6, DOTNET_CLI_HOME=/private/tmp/bilsoft-pricing-dotnet, NUGET_PACKAGES=/private/tmp/bilsoft-pricing-nuget
+Git tabanı: 202f3862499b1569d0fba021b133475a94a55f84
+Değişiklik kümesi SHA-256: d327ba10653e02759c9e9cd11f37e73b58edc17046521547536415777f03a078
+Girdi listesi: docs/verification/authorization/inputs-d327ba10653e.sha256
+Süre (s): 1.360
+Çıkış kodu: 0
+Durum: Geçti
+Kanıt: docs/verification/authorization/DB-04.attempt-1.log
+
+DB-04 | Beklenen: Aynı beklenen sürümle iki eşzamanlı yazımdan biri kazanır
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+Şube 1 kur teslimi çıkış = 0
+Şube 1 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+Aynı PostgreSQL kilidindeki bekleyenler = "2"
+Deney kilidi çıkışı = 0
+Makas 0.02: çıkış 0, {"status":"updated","ruleVersion":2,"publicationVersion":2}
+Makas 0.03: çıkış 3, {"status":"conflict","ruleVersion":2,"publicationVersion":2}
+Yarış çıkış kodları = [0, 3]
+Yarış updated = {"publicationVersion": 2, "ruleVersion": 2, "status": "updated"}
+Yarış conflict = {"publicationVersion": 2, "ruleVersion": 2, "status": "conflict"}
+Kazanan kural ve yayın = "2|0.02|2|5100"
+Yarış sonrası satır adetleri = "2|1|3|1|1"
+DB-04 | Geçti

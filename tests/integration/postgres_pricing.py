@@ -14,11 +14,13 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parents[2]
 API = ROOT / "src/api/bin/Release/net10.0/Bilsoft.Kuyumculuk.Api.dll"
+TESTS = ROOT / "tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll"
+ADMIN_RULE = "/api/v1/admin/branches/{branch}/price-rule"
 BUSINESS_A = "a0000000-0000-4000-8000-000000000001"
 BUSINESS_B = "b0000000-0000-4000-8000-000000000002"
 APP_ROLE = "bilsoft_app"
@@ -58,6 +60,8 @@ class Cluster:
             LC_ALL="C",
             ASPNETCORE_ENVIRONMENT="Production",
             DOTNET_ENVIRONMENT="Production",
+            Authentication__Authority="",
+            Authentication__Audience="",
             ConnectionStrings__Pricing=(
                 f"Host={directory};Port=55432;Database=pricing_test;Username={APP_ROLE};"
                 "Timeout=2;Command Timeout=20;Maximum Pool Size=1;Application Name=pricing-verification"
@@ -104,6 +108,7 @@ class Cluster:
 
     def migrate(self):
         self.file("db/migrations/001_pricing.sql", MIGRATION_ROLE)
+        self.file("db/migrations/002_branch_authorization.sql", MIGRATION_ROLE)
 
     def seed_branches(self):
         self.file("db/fixtures/001_synthetic_branches.sql", MIGRATION_ROLE)
@@ -149,10 +154,12 @@ class Cluster:
             """, role=MIGRATION_ROLE)
 
     @contextmanager
-    def api(self):
+    def api(self, fixture=False):
+        args = ("dotnet", str(TESTS), "auth-host") if fixture else (
+            "dotnet", str(API), "--urls", "http://127.0.0.1:0")
+        env = self.env | ({"ASPNETCORE_ENVIRONMENT": "Testing", "DOTNET_ENVIRONMENT": "Testing"} if fixture else {})
         with (self.directory / "api.log").open("w+") as log:
-            process = subprocess.Popen(("dotnet", str(API), "--urls", "http://127.0.0.1:0"),
-                                       cwd=ROOT, env=self.env, stdout=log, stderr=log)
+            process = subprocess.Popen(args, cwd=ROOT, env=env, stdout=log, stderr=log)
 
             def address():
                 output = Path(log.name).read_text()
@@ -172,13 +179,18 @@ class Cluster:
                         process.wait()
 
 
-def http(base, path, status, payload=None):
+def http(base, path, status, payload=None, *, method="GET", body=None, headers=None):
+    headers = dict(headers or {})
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
     try:
-        response = urlopen(base + path, timeout=6)
+        response = urlopen(Request(base + path, method=method, data=data, headers=headers), timeout=6)
     except HTTPError as error:
         response = error
     with response:
-        equal(f"GET {path} HTTP", status, response.status)
+        equal(f"{method} {path} HTTP", status, response.status)
         body = response.read()
         item = json.loads(body) if body else None
         if payload is not None:
@@ -196,7 +208,7 @@ def migrate_empty(db):
                  role=MIGRATION_ROLE))
     db.migrate()
     equal("Migration rolünün sahip olduğu tablolar",
-          "branch,current_publication,price_rule,rate_snapshot,rule_audit",
+          "branch,branch_membership,current_publication,price_rule,rate_snapshot,rule_audit",
           db.sql("SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables "
                  "WHERE schemaname = 'pricing' AND tableowner = 'bilsoft_migration'"))
     equal("Uygulama/şema/rol ayrıcalıkları", "bilsoft_app|f|f|f|f",
@@ -207,7 +219,9 @@ def migrate_empty(db):
     db.seed_branches()
     db.seed_branches()
     equal("Yapay işletme/şube eşleşmeleri", f"1|{BUSINESS_A}|demo\n2|{BUSINESS_B}|demo-b",
-          db.sql("SELECT id, business_id, slug FROM pricing.branch ORDER BY id", role=APP_ROLE))
+          db.sql("SELECT id, business_id, slug FROM pricing.branch ORDER BY id", role=MIGRATION_ROLE))
+    equal("Uygulama rolünün kamu adresi çözümü", "1|demo\n2|demo-b",
+          db.sql("SELECT id, slug FROM pricing.branch ORDER BY id", role=APP_ROLE))
     equal("Bağlamsız RLS sonucu", "0", db.sql("SELECT count(*) FROM pricing.price_rule", role=APP_ROLE))
     equal("İşlem bittiğinde RLS kapsamı", "1\n0", db.sql("""
         BEGIN;
@@ -218,9 +232,10 @@ def migrate_empty(db):
         """, role=APP_ROLE))
     for label, sql in [
         ("DDL", "CREATE TABLE pricing.denied (id int)"),
+        ("Özel işletme kimliklerini toplu okuma", "SELECT business_id FROM pricing.branch"),
         ("Kural geçmişini değiştirme", "UPDATE pricing.price_rule SET spread = 0.9"),
         ("Denetim okuma", "SELECT * FROM pricing.rule_audit"),
-        ("Şubeler arası RLS yazımı", "SET pricing.branch_id = '1'; INSERT INTO pricing.price_rule VALUES (2, 2, 0.5)"),
+        ("Şubeler arası RLS yazımı", "SET LOCAL pricing.branch_id = '1'; INSERT INTO pricing.price_rule VALUES (2, 2, 0.5)"),
     ]:
         result = db.sql(sql, role=APP_ROLE, check=False)
         equal(f"{label} psql çıkışı", 1, result.returncode)
@@ -403,6 +418,142 @@ def readiness(db):
         print(f"Test boyunca aynı API süreci: {pid}", flush=True)
 
 
+def rule_http(base, branch, status, *, subject=None, changes=None, headers=None):
+    headers = dict(headers or {})
+    if subject:
+        headers["X-Test-Subject"] = subject
+    return http(base, ADMIN_RULE.format(branch=branch), status, method="PUT" if changes is not None else "GET",
+                body=changes, headers=headers)
+
+
+def unchanged_rows(db, before, label):
+    after = db.persisted_rows()
+    equal(f"{label} kural/yayın/denetim adetleri",
+          [len(before[key] or []) for key in ("rules", "publications", "audits")],
+          [len(after[key] or []) for key in ("rules", "publications", "audits")])
+    equal(f"{label} kalıcı satır değerleri aynı", True, after == before)
+
+
+def anonymous_rules(db):
+    db.seed_rate()
+    before = db.persisted_rows()
+    with db.api(fixture=True) as (base, _):
+        rule_http(base, 1, 401)
+        rule_http(base, 1, 401, changes={"expectedVersion": 1, "spread": 0.03})
+    unchanged_rows(db, before, "Oturumsuz istekler sonrası")
+    with db.api() as (base, _):
+        rule_http(base, 1, 401, subject="fixture-a")
+        rule_http(base, 1, 401, subject="fixture-a", changes={"expectedVersion": 1, "spread": 0.03},
+                  headers={"Authorization": "Bearer invalid-test-token"})
+    unchanged_rows(db, before, "Üretim hostunda test başlığı ve geçersiz token sonrası")
+
+
+def branch_permissions(db):
+    db.seed_rate()
+    db.seed_rate(BUSINESS_B, 2, 6000)
+    before = db.persisted_rows()
+    with db.api(fixture=True) as (base, _):
+        equal("A kendi kuralı", {"ruleVersion": 1, "spread": 0.01}, rule_http(base, 1, 200, subject="fixture-a"))
+        equal("B kendi kuralı", {"ruleVersion": 1, "spread": 0.02}, rule_http(base, 2, 200, subject="fixture-b"))
+        spoof = {"X-Business-Id": BUSINESS_B, "X-Branch-Id": "2"}
+        equal("A için B özel okumasının gövdesi", None, rule_http(base, 2, 404, subject="fixture-a", headers=spoof))
+        equal("A için B yazımının gövdesi", None, rule_http(base, 2, 404, subject="fixture-a", headers=spoof,
+              changes={"expectedVersion": 1, "spread": 0.03, "businessId": BUSINESS_B, "branchId": 2}))
+        unchanged_rows(db, before, "İşletmeler arası erişim denemesi sonrası")
+        equal("A salt okuma üyeliği", {"ruleVersion": 1, "spread": 0.01},
+              rule_http(base, 1, 200, subject="fixture-a-viewer"))
+        rule_http(base, 1, 404, subject="fixture-a-viewer", changes={"expectedVersion": 1, "spread": 0.03})
+        unchanged_rows(db, before, "Yönetim yetkisi olmayan üye sonrası")
+
+
+def pooled_isolation(db):
+    db.seed_rate()
+    db.seed_rate(BUSINESS_B, 2, 6000)
+    before = db.persisted_rows()
+    result = db.run("dotnet", str(TESTS), "auth-rls", check=False)
+    print(result.stdout + result.stderr, end="", flush=True)
+    equal("Npgsql havuz sınaması çıkışı", 0, result.returncode)
+    for label, query in [
+        ("Bağlamsız kural yazımı", "INSERT INTO pricing.price_rule VALUES (1, 2, 0.03)"),
+        ("A kimliğiyle doğrudan B kural yazımı", "SET LOCAL pricing.auth_subject = 'fixture-a'; "
+         "SET LOCAL pricing.branch_id = '2'; INSERT INTO pricing.price_rule VALUES (2, 2, 0.03)"),
+        ("Bağlamsız denetim okuması", "SELECT * FROM pricing.rule_audit"),
+    ]:
+        result = db.sql(query, role=APP_ROLE, check=False)
+        equal(f"{label} çıkış", 1, result.returncode)
+        equal(f"{label} SQLSTATE 42501", True, "42501" in result.stderr)
+        unchanged_rows(db, before, label)
+
+
+def public_contract(db):
+    db.seed_rate()
+    db.seed_rate(BUSINESS_B, 2, 6000)
+    price_fields = ["amount", "direction", "freshUntil", "observedAt", "publicationVersion", "receivedAt",
+                    "status", "symbol", "unit"]
+    with db.api() as (base, _):
+        for slug, amount in (("demo", "5050.00"), ("demo-b", "6120.00")):
+            body = http(base, f"/api/v1/public/stores/{slug}/prices", 200)
+            equal(f"{slug} yanıt alanları", ["prices", "serverTime"], sorted(body))
+            equal(f"{slug} fiyat sayısı", 1, len(body["prices"]))
+            price = body["prices"][0]
+            equal(f"{slug} fiyat alanları", price_fields, sorted(price))
+            equal(f"{slug} yayımlanan tutar", amount, price["amount"])
+
+
+def update_rule_http(db):
+    db.seed_rate()
+    db.seed_rate(BUSINESS_B, 2, 6000)
+    before = db.persisted_rows()
+    with db.api(fixture=True) as (base, _):
+        original = public_price(base)
+        equal("İlk kamu yayını", ["5050.00", 1], [original["amount"], original["publicationVersion"]])
+        equal("Yetkili PUT sonucu", {"status": "updated", "ruleVersion": 2, "publicationVersion": 2},
+              rule_http(base, 1, 200, subject="fixture-a", changes={"expectedVersion": 1, "spread": 0.02}))
+        equal("Özel GET sonucu", {"ruleVersion": 2, "spread": 0.02}, rule_http(base, 1, 200, subject="fixture-a"))
+        published = public_price(base)
+        equal("Yeni kamu yayını", ["5100.00", 2], [published["amount"], published["publicationVersion"]])
+        for field in ("observedAt", "receivedAt", "freshUntil"):
+            equal(f"Korunan {field}", original[field], published[field])
+    after = db.persisted_rows()
+    equal("Kalıcı kural", [{"branch_id": 1, "version": 2, "spread": 0.02}],
+          [row for row in after["rules"] if row not in before["rules"]])
+    equal("Kalıcı A yayını", [2, 2, 5100], [after["publications"][0][key] for key in ("version", "rule_version", "amount")])
+    equal("B yayını aynı", before["publications"][1], after["publications"][1])
+    equal("Denetim kaydı", "1|1|2|2", db.sql("SELECT branch_id, previous_rule_version, rule_version, "
+          "publication_version FROM pricing.rule_audit", role=MIGRATION_ROLE))
+    equal("Son satır adetleri", "2|2|3|2|1", db.counts())
+
+
+def reject_no_rate_http(db):
+    before = db.persisted_rows()
+    with db.api(fixture=True) as (base, _):
+        equal("Taze kur yok", {"status": "no_fresh_rate", "ruleVersion": 1, "publicationVersion": None},
+              rule_http(base, 1, 422, subject="fixture-a", changes={"expectedVersion": 1, "spread": 0.02}))
+        equal("Kamu fiyat durumu", "UNAVAILABLE", public_price(base)["status"])
+    unchanged_rows(db, before, "Kur yokken reddedilen yazım sonrası")
+
+
+def reject_partial_http(db):
+    db.seed_rate()
+    before = db.persisted_rows()
+    with db.api(fixture=True) as (base, _):
+        equal("Eksik makas", {"status": "invalid_request"},
+              rule_http(base, 1, 400, subject="fixture-a", changes={"expectedVersion": 1}))
+    unchanged_rows(db, before, "Eksik gövdeyle reddedilen yazım sonrası")
+
+
+def stale_rule_http(db):
+    db.seed_rate()
+    with db.api(fixture=True) as (base, _):
+        rule_http(base, 1, 200, subject="fixture-a", changes={"expectedVersion": 1, "spread": 0.02})
+        before = db.persisted_rows()
+        equal("Eski expectedVersion sonucu", {"status": "conflict", "ruleVersion": 2, "publicationVersion": 2},
+              rule_http(base, 1, 409, subject="fixture-a", changes={"expectedVersion": 1, "spread": 0.03}))
+        unchanged_rows(db, before, "409 sonrası")
+        price = public_price(base)
+        equal("409 sonrası kamu yayını", ["5100.00", 2], [price["amount"], price["publicationVersion"]])
+
+
 CASES = {
     "DB-01": ("Boş DB migration, iki yapay şube ve rol/RLS ayrımı", migrate_empty),
     "DB-02": ("PostgreSQL ve API yeniden başlayınca yayın ve tüm kalıcı satırlar korunur", restart_persistence),
@@ -410,6 +561,14 @@ CASES = {
     "DB-04": ("Aynı beklenen sürümle iki eşzamanlı yazımdan biri kazanır", race),
     "DB-05": ("Denetim öncesi hata kural ve yayını geri alır, denetim adedi korunur", rollback),
     "S-02": ("Migration, yetki ve DB kesintisi hazırlığı etkiler, canlılığı etkilemez", readiness),
+    "AUTH-01": ("Oturumsuz GET ve PUT 401; üretim hostunda test kimliği geçersiz; satırlar aynı", anonymous_rules),
+    "AUTH-02": ("A, B'nin özel kuralını okuyamaz veya değiştiremez; salt okuma üyesi yazamaz", branch_permissions),
+    "AUTH-03": ("Gerçek uygulama rolünde RLS ve tekrar kullanılan fiziksel bağlantının bağlam temizliği", pooled_isolation),
+    "AUTH-04": ("İki şubenin kamu fiyat JSON'u sözleşmedeki alanlarla sınırlıdır", public_contract),
+    "API-03": ("Yetkili PUT kuralı ve yayını sürümler, bir denetim kaydı yazar", update_rule_http),
+    "API-03[no-fresh-rate]": ("Taze kur yokken PUT 422 ve kalıcı satırlar aynı", reject_no_rate_http),
+    "API-03[missing-spread]": ("Makas eksikse PUT 400 ve kalıcı satırlar aynı", reject_partial_http),
+    "API-04": ("Yetkili yazımda eski expectedVersion 409 ve kalıcı satırlar aynı", stale_rule_http),
 }
 
 
@@ -423,6 +582,9 @@ def main():
         missing = [binary for binary in ("initdb", "pg_ctl", "psql", "dotnet") if shutil.which(binary) is None]
         if missing or not API.is_file():
             raise Blocked(f"Eksik araç veya Release derlemesi: {missing or API}")
+        auth_case = args.id.startswith(("AUTH-", "API-"))
+        if auth_case and not TESTS.is_file():
+            raise Blocked(f"Eksik test hostu Release derlemesi: {TESTS}")
         with tempfile.TemporaryDirectory(prefix="bkp-", dir="/tmp") as directory:
             db = Cluster(directory)
             db.initialize()
@@ -432,6 +594,8 @@ def main():
                 if args.id not in ("DB-01", "S-02"):
                     db.migrate()
                     db.seed_branches()
+                if auth_case:
+                    db.file("tests/integration/branch_memberships.sql", MIGRATION_ROLE)
                 case(db)
             finally:
                 db.control("stop", check=False)

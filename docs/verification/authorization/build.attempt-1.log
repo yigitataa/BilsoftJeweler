@@ -1,0 +1,21 @@
+Kimlik: build
+Komut: dotnet build tests/Bilsoft.Kuyumculuk.PriceTests.csproj -c Release --no-restore
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T14:03:23+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6, DOTNET_CLI_HOME=/private/tmp/bilsoft-pricing-dotnet, NUGET_PACKAGES=/private/tmp/bilsoft-pricing-nuget
+Git tabanı: 202f3862499b1569d0fba021b133475a94a55f84
+Değişiklik kümesi SHA-256: d327ba10653e02759c9e9cd11f37e73b58edc17046521547536415777f03a078
+Girdi listesi: docs/verification/authorization/inputs-d327ba10653e.sha256
+Süre (s): 42.416
+Çıkış kodu: 0
+Durum: Geçti
+Kanıt: docs/verification/authorization/build.attempt-1.log
+
+  Bilsoft.Kuyumculuk.Api -> /Users/yigitata/Desktop/BilsoftKuyumculuk/src/api/bin/Release/net10.0/Bilsoft.Kuyumculuk.Api.dll
+  Bilsoft.Kuyumculuk.PriceTests -> /Users/yigitata/Desktop/BilsoftKuyumculuk/tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll
+
+Oluşturma başarılı oldu.
+    0 Uyarı
+    0 Hata
+
+Geçen Süre 00:00:42.25

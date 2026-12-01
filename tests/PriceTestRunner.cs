@@ -8,6 +8,17 @@ internal static class PriceTestRunner
 {
     public static async Task<int> Main(string[] args)
     {
+        if (args is ["auth-host"])
+        {
+            return await PriceAuthorizationTests.RunHostAsync();
+        }
+
+        if (args is ["auth-rls"])
+        {
+            await PriceAuthorizationTests.CheckPoolAsync();
+            return 0;
+        }
+
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
         TestCase[] cases = [.. PriceUnitTests.Cases, .. PriceApiTests.Cases];
         var selected = args.Length == 0 ? cases : cases.Where(test => args.Contains(test.Id)).ToArray();

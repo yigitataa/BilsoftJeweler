@@ -1,0 +1,22 @@
+Kimlik: API-03[missing-spread]
+Komut: python3 tests/integration/postgres_pricing.py 'API-03[missing-spread]'
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T14:04:23+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6, DOTNET_CLI_HOME=/private/tmp/bilsoft-pricing-dotnet, NUGET_PACKAGES=/private/tmp/bilsoft-pricing-nuget
+Git tabanı: 202f3862499b1569d0fba021b133475a94a55f84
+Değişiklik kümesi SHA-256: d327ba10653e02759c9e9cd11f37e73b58edc17046521547536415777f03a078
+Girdi listesi: docs/verification/authorization/inputs-d327ba10653e.sha256
+Süre (s): 1.282
+Çıkış kodu: 0
+Durum: Geçti
+Kanıt: docs/verification/authorization/API-03[missing-spread].attempt-1.log
+
+API-03[missing-spread] | Beklenen: Makas eksikse PUT 400 ve kalıcı satırlar aynı
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+Şube 1 kur teslimi çıkış = 0
+Şube 1 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+PUT /api/v1/admin/branches/1/price-rule HTTP = 400
+Eksik makas = {"status": "invalid_request"}
+Eksik gövdeyle reddedilen yazım sonrası kural/yayın/denetim adetleri = [2, 1, 0]
+Eksik gövdeyle reddedilen yazım sonrası kalıcı satır değerleri aynı = true
+API-03[missing-spread] | Geçti

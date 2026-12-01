@@ -1,0 +1,34 @@
+Kimlik: AUTH-03
+Komut: python3 tests/integration/postgres_pricing.py AUTH-03
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T14:04:09+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6, DOTNET_CLI_HOME=/private/tmp/bilsoft-pricing-dotnet, NUGET_PACKAGES=/private/tmp/bilsoft-pricing-nuget
+Git tabanı: 202f3862499b1569d0fba021b133475a94a55f84
+Değişiklik kümesi SHA-256: d327ba10653e02759c9e9cd11f37e73b58edc17046521547536415777f03a078
+Girdi listesi: docs/verification/authorization/inputs-d327ba10653e.sha256
+Süre (s): 0.696
+Çıkış kodu: 77
+Durum: Bloke
+Kanıt: docs/verification/authorization/AUTH-03.attempt-1.log
+
+AUTH-03 | Beklenen: Gerçek uygulama rolünde RLS ve tekrar kullanılan fiziksel bağlantının bağlam temizliği
+AUTH-03 | Bloke: initdb çıkış kodu 1
+The files belonging to this database system will be owned by user "yigitata".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+creating directory /tmp/bkp-e0sgzh2n/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... sysv
+selecting default "max_connections" ... 20
+selecting default "shared_buffers" ... 400kB
+selecting default time zone ... Europe/Istanbul
+creating configuration files ... ok
+running bootstrap script ... 2026-12-01 14:04:10.612 +03 [44067] FATAL:  could not create shared memory segment: Operation not permitted
+2026-12-01 14:04:10.612 +03 [44067] DETAIL:  Failed system call was shmget(key=32460846, size=56, 03600).
+child process exited with exit code 1
+initdb: removing data directory "/tmp/bkp-e0sgzh2n/data"

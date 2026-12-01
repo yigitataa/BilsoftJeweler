@@ -26,24 +26,39 @@ PostgreSQL yöneticisiyle, proje kökünden rolleri bir kez oluştur. Örnekteki
 psql -X -d postgres -f db/roles.sql
 createdb --owner=bilsoft_migration bilsoft_pricing
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/001_pricing.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/002_branch_authorization.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 
 Son komut iki yapay işletme, `demo` ve `demo-b` şubeleri ve şube başına bir başlangıç kuralı yükler. API ve operatör komutları `ConnectionStrings__Pricing` ortam değişkeninden `bilsoft_app` bağlantısını alır. Npgsql bağlantı seçeneklerinden `Host`, `Database` ve `Username=bilsoft_app` değerlerini ayarla. Gerekiyorsa şifreyi ortamın gizli bilgi deposundan sağla. Şemanın sahibi migration rolüdür. Özel fiyat satırlarında şube kapsamı transaction sonunda temizlenir.
 
-API çalışırken ayrı bir terminalde, aynı bağlantı ayarıyla yapay has gram kurunu teslim et ve ilk kuralı değiştir.
+API çalışırken ayrı bir terminalde, aynı bağlantı ayarıyla yapay has gram kurunu teslim et.
 
 ```sh
 dotnet src/api/bin/Release/net10.0/Bilsoft.Kuyumculuk.Api.dll pricing rate a0000000-0000-4000-8000-000000000001 1 5000 "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-dotnet src/api/bin/Release/net10.0/Bilsoft.Kuyumculuk.Api.dll pricing rule a0000000-0000-4000-8000-000000000001 1 1 0.02
 curl -fsS http://127.0.0.1:5080/api/v1/public/stores/demo/prices
 ```
 
 `rate` işletme UUID’si, şube kimliği, pozitif ham tutar ve ISO-8601 gözlem zamanı alır. Geçerli bir teslim yeni snapshot ve güncel yayın yazar. Yinelenen, daha eski veya gelecekteki gözlem ve hesaplanamayan tutar reddedilir. Kamu fiyat adresi bilinen şube için 200 döner. Kur oluşmadan durum `UNAVAILABLE`, kaynak zamanı 90 saniyeye ulaşınca `STALE` olur. Bilinmeyen slug 404, DB erişim hatası 503 döner.
 
-`rule` işletme UUID’si, şube kimliği, beklenen kural sürümü ve ondalık makas oranı alır. Şube için işlem kilidi alınır ve kural sürümü doğrulanır. Makas değişiyorsa ve taze kur varsa aynı transaction içinde sırasıyla yeni kural sürümü eklenir, kur snapshot’ı korunarak güncel yayın güncellenir, sonra önceki/yeni kural ve yayın sürümüyle denetim kaydı eklenir. Her üç yazım başarıyla tamamlandığında commit yapılır. Bir yazım hata verirse transaction geri alınır.
+## Şube fiyat kuralı yönetimi
 
-Komutlar JSON olarak durum, kural sürümü ve yayın sürümü döndürür. Başarı ve aynı makas için çıkış kodu `0`, yanlış biçim için `2`, beklenen sürüm çakışması için `3`, bulunamayan kapsam, geçersiz veri veya taze kur eksikliği için `4`, veritabanı veya sayısal işlem hatası için `1` kullanılır. Yazımlar operatör komutlarıyla yürütülür.
+Yönetim API'si için `Authentication__Authority` değerine HTTPS kimlik sağlayıcısının adresini, `Authentication__Audience` değerine bu API'nin erişim belirteci hedef kitlesini ver. Her iki ayar da yönetim oturumu için gereklidir. Sağlayıcının doğrulanmış `sub` değeri `pricing.branch_membership.subject` ile eşleşir. Üyelikleri veritabanı sahibi rolü yönetir. Şube üyeliği özel okumaya izin verir ve `can_manage_price_rule = true` yazım yetkisi verir. Üyelikler yapılandırılan sağlayıcıya aittir. Sağlayıcı değişirse üyelikleri yeni sağlayıcının kimlikleriyle eşleştir.
+
+`GET /api/v1/admin/branches/{branchId}/price-rule` geçerli `ruleVersion` ve `spread` değerlerini döndürür. `PUT` aynı adreste pozitif `expectedVersion` ve ondalık `spread` alır. Örnekte `BILSOFT_ACCESS_TOKEN`, yetkili kullanıcının sağlayıcıdan aldığı API erişim belirtecidir.
+
+```sh
+curl --request PUT http://127.0.0.1:5080/api/v1/admin/branches/1/price-rule \
+  --header "Authorization: Bearer ${BILSOFT_ACCESS_TOKEN}" \
+  --header 'Content-Type: application/json' \
+  --data '{"expectedVersion":1,"spread":0.02}'
+```
+
+Geçerli oturum yoksa 401, şube yetkisi veya kural kaydı yoksa 404, istek alanları eksik ya da geçersizse 400 döner. Yetkili yazımda eski sürüm 409 döner. Yeni makasla geçerli fiyat üretilemiyorsa veya taze kur yoksa yazım 422 ile reddedilir. Fiyat deposu erişim hatası 503 döner. Başarılı işlem kuralı ve güncel yayını yeni sürüme taşır, kullanılan kur snapshot'ını korur ve denetim kaydını aynı transaction'da ekler. Aynı makas, güncel `expectedVersion` ile gönderilirse 200 ve `unchanged` döner. Makas değiştiren kullanıcı işlemlerinin giriş noktası bu API'dir. Yerel `pricing rule` operatör komutu DB regresyonlarında kullanılabilir.
+
+Yönetim oturumu kabulü [açık iş listesinde](docs/verification/authorization/README.md#gerçek-oturum-kabulü) kayıtlıdır. Yerel test hostu ayrı test derlemesini ve sentetik üyelikleri kullanır.
+
+## PostgreSQL ve yönetim API'si testleri
 
 `initdb`, `pg_ctl`, `psql`, Python 3 ve Release API derlemesiyle her gerçek DB senaryosu ayrı bir yerel test kümesinde çalıştırılabilir.
 
@@ -55,7 +70,17 @@ Komutlar JSON olarak durum, kural sürümü ve yayın sürümü döndürür. Ba�
 )
 ```
 
-Koşu kayıtları [PostgreSQL doğrulaması](docs/verification/postgres/README.md) altında yer alır.
+Yönetim testlerinden önce `dotnet build tests/Bilsoft.Kuyumculuk.PriceTests.csproj -c Release` komutuyla test hostunu ve API'yi derle.
+
+```sh
+(
+  for case in AUTH-01 AUTH-02 AUTH-03 AUTH-04 API-03 'API-03[no-fresh-rate]' 'API-03[missing-spread]' API-04; do
+    python3 tests/integration/postgres_pricing.py "$case" || exit
+  done
+)
+```
+
+Koşu kayıtları [PostgreSQL doğrulaması](docs/verification/postgres/README.md) ve [yetki doğrulaması](docs/verification/authorization/README.md) altında yer alır.
 
 ## Demo fiyat testleri
 

@@ -1,0 +1,35 @@
+Kimlik: DB-01
+Komut: python3 tests/integration/postgres_pricing.py DB-01
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T14:04:23+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6, DOTNET_CLI_HOME=/private/tmp/bilsoft-pricing-dotnet, NUGET_PACKAGES=/private/tmp/bilsoft-pricing-nuget
+Git tabanı: 202f3862499b1569d0fba021b133475a94a55f84
+Değişiklik kümesi SHA-256: d327ba10653e02759c9e9cd11f37e73b58edc17046521547536415777f03a078
+Girdi listesi: docs/verification/authorization/inputs-d327ba10653e.sha256
+Süre (s): 0.951
+Çıkış kodu: 0
+Durum: Geçti
+Kanıt: docs/verification/authorization/DB-01.attempt-1.log
+
+DB-01 | Beklenen: Boş DB migration, iki yapay şube ve rol/RLS ayrımı
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+Başlangıç kullanıcı tablosu = "0"
+Migration rolünün sahip olduğu tablolar = "branch,branch_membership,current_publication,price_rule,rate_snapshot,rule_audit"
+Uygulama/şema/rol ayrıcalıkları = "bilsoft_app|f|f|f|f"
+Migration sonrası boş satır adetleri = "0|0|0|0|0"
+Yapay işletme/şube eşleşmeleri = "1|a0000000-0000-4000-8000-000000000001|demo\n2|b0000000-0000-4000-8000-000000000002|demo-b"
+Uygulama rolünün kamu adresi çözümü = "1|demo\n2|demo-b"
+Bağlamsız RLS sonucu = "0"
+İşlem bittiğinde RLS kapsamı = "1\n0"
+DDL psql çıkışı = 1
+DDL SQLSTATE = true
+Özel işletme kimliklerini toplu okuma psql çıkışı = 1
+Özel işletme kimliklerini toplu okuma SQLSTATE = true
+Kural geçmişini değiştirme psql çıkışı = 1
+Kural geçmişini değiştirme SQLSTATE = true
+Denetim okuma psql çıkışı = 1
+Denetim okuma SQLSTATE = true
+Şubeler arası RLS yazımı psql çıkışı = 1
+Şubeler arası RLS yazımı SQLSTATE = true
+Yetki denemelerinden sonra satır adetleri = "2|0|2|0|0"
+DB-01 | Geçti

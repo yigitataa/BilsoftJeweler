@@ -1,0 +1,16 @@
+Kimlik: restore
+Komut: dotnet restore tests/Bilsoft.Kuyumculuk.PriceTests.csproj --locked-mode
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T14:04:48+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6, DOTNET_CLI_HOME=/private/tmp/bilsoft-pricing-dotnet, NUGET_PACKAGES=/private/tmp/bilsoft-pricing-nuget
+Git tabanı: 202f3862499b1569d0fba021b133475a94a55f84
+Değişiklik kümesi SHA-256: d327ba10653e02759c9e9cd11f37e73b58edc17046521547536415777f03a078
+Girdi listesi: docs/verification/authorization/inputs-d327ba10653e.sha256
+Süre (s): 0.540
+Çıkış kodu: 0
+Durum: Geçti
+Kanıt: docs/verification/authorization/restore.attempt-1.log
+
+  Geri yüklenecek projeler belirleniyor...
+  /Users/yigitata/Desktop/BilsoftKuyumculuk/tests/Bilsoft.Kuyumculuk.PriceTests.csproj geri yüklendi (102 ms içinde).
+  /Users/yigitata/Desktop/BilsoftKuyumculuk/src/api/Bilsoft.Kuyumculuk.Api.csproj geri yüklendi (102 ms içinde).

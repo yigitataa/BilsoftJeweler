@@ -1,4 +1,5 @@
 using Bilsoft.Kuyumculuk.Api.Pricing;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
@@ -9,6 +10,31 @@ public static class ApiApplication
     public static WebApplication Build(WebApplicationBuilder builder)
     {
         builder.Services.TryAddSingleton(TimeProvider.System);
+        var authority = builder.Configuration["Authentication:Authority"];
+        var audience = builder.Configuration["Authentication:Audience"];
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+        {
+            options.MapInboundClaims = false;
+            options.IncludeErrorDetails = false;
+            if (string.IsNullOrWhiteSpace(authority) || string.IsNullOrWhiteSpace(audience))
+            {
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        context.NoResult();
+                        return Task.CompletedTask;
+                    }
+                };
+                return;
+            }
+
+            options.Authority = authority;
+            options.Audience = audience;
+            options.TokenValidationParameters.ValidateIssuerSigningKey = true;
+        });
+        builder.Services.AddAuthorization();
+
         var connectionString = builder.Configuration.GetConnectionString("Pricing");
         var database = ApplicationDatabaseSettings(connectionString);
         if (database is not null)
@@ -34,6 +60,7 @@ public static class ApiApplication
 
         app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
         app.MapGet("/health/ready", (Delegate)CheckReadinessAsync);
+        app.MapPriceRuleEndpoints();
 
         if (useTestStore)
         {
@@ -98,7 +125,7 @@ public static class ApiApplication
         return NotReady();
     }
 
-    private static IResult NotReady() => Results.Json(new { status = "not_ready" },
+    internal static IResult NotReady() => Results.Json(new { status = "not_ready" },
         statusCode: StatusCodes.Status503ServiceUnavailable);
 
     private static async Task<IResult> GetPricesAsync(string slug, HttpContext context)

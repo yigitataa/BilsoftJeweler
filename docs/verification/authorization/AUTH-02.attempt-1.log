@@ -1,0 +1,35 @@
+Kimlik: AUTH-02
+Komut: python3 tests/integration/postgres_pricing.py AUTH-02
+Dizin: /Users/yigitata/Desktop/BilsoftKuyumculuk
+Başlangıç (Europe/Istanbul): 2026-12-01T14:04:20+03:00
+Ortam: Darwin 15.8.3 arm64, .NET SDK 10.0.404, psql (PostgreSQL) 18.6 (Homebrew), Python 3.9.6, DOTNET_CLI_HOME=/private/tmp/bilsoft-pricing-dotnet, NUGET_PACKAGES=/private/tmp/bilsoft-pricing-nuget
+Git tabanı: 202f3862499b1569d0fba021b133475a94a55f84
+Değişiklik kümesi SHA-256: d327ba10653e02759c9e9cd11f37e73b58edc17046521547536415777f03a078
+Girdi listesi: docs/verification/authorization/inputs-d327ba10653e.sha256
+Süre (s): 1.752
+Çıkış kodu: 0
+Durum: Geçti
+Kanıt: docs/verification/authorization/AUTH-02.attempt-1.log
+
+AUTH-02 | Beklenen: A, B'nin özel kuralını okuyamaz veya değiştiremez; salt okuma üyesi yazamaz
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+Şube 1 kur teslimi çıkış = 0
+Şube 1 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+Şube 2 kur teslimi çıkış = 0
+Şube 2 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+GET /api/v1/admin/branches/1/price-rule HTTP = 200
+A kendi kuralı = {"ruleVersion": 1, "spread": 0.01}
+GET /api/v1/admin/branches/2/price-rule HTTP = 200
+B kendi kuralı = {"ruleVersion": 1, "spread": 0.02}
+GET /api/v1/admin/branches/2/price-rule HTTP = 404
+A için B özel okumasının gövdesi = null
+PUT /api/v1/admin/branches/2/price-rule HTTP = 404
+A için B yazımının gövdesi = null
+İşletmeler arası erişim denemesi sonrası kural/yayın/denetim adetleri = [2, 2, 0]
+İşletmeler arası erişim denemesi sonrası kalıcı satır değerleri aynı = true
+GET /api/v1/admin/branches/1/price-rule HTTP = 200
+A salt okuma üyeliği = {"ruleVersion": 1, "spread": 0.01}
+PUT /api/v1/admin/branches/1/price-rule HTTP = 404
+Yönetim yetkisi olmayan üye sonrası kural/yayın/denetim adetleri = [2, 2, 0]
+Yönetim yetkisi olmayan üye sonrası kalıcı satır değerleri aynı = true
+AUTH-02 | Geçti

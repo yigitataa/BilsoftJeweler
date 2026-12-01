@@ -9,8 +9,12 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
     {
         await using var command = dataSource.CreateCommand("""
             SELECT NOT current_setting('transaction_read_only')::boolean
+                AND current_user = 'bilsoft_app'
                 AND has_schema_privilege('pricing', 'USAGE')
-                AND has_table_privilege('pricing.branch', 'SELECT')
+                AND has_column_privilege('pricing.branch', 'id', 'SELECT')
+                AND has_column_privilege('pricing.branch', 'slug', 'SELECT')
+                AND has_function_privilege('pricing.branch_in_business(uuid, bigint)', 'EXECUTE')
+                AND has_table_privilege('pricing.branch_membership', 'SELECT')
                 AND has_table_privilege('pricing.rate_snapshot', 'SELECT')
                 AND has_table_privilege('pricing.rate_snapshot', 'INSERT')
                 AND has_table_privilege('pricing.price_rule', 'SELECT')
@@ -19,6 +23,11 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
                 AND has_table_privilege('pricing.current_publication', 'INSERT')
                 AND has_table_privilege('pricing.current_publication', 'UPDATE')
                 AND has_table_privilege('pricing.rule_audit', 'INSERT')
+                AND row_security_active('pricing.branch_membership')
+                AND row_security_active('pricing.rate_snapshot')
+                AND row_security_active('pricing.price_rule')
+                AND row_security_active('pricing.current_publication')
+                AND row_security_active('pricing.rule_audit')
             """);
         return await command.ExecuteScalarAsync(cancellationToken) is true;
     }
@@ -48,6 +57,38 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         return PricePresentation.Build(clock.GetUtcNow(), publication);
     }
 
+    public async Task<PrivatePriceRule?> GetRuleAsync(string subject, long branchId, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        if (!await HasBranchPermissionAsync(transaction, subject, branchId, write: false, cancellationToken))
+        {
+            return null;
+        }
+
+        await SetBranchScopeAsync(transaction, branchId, cancellationToken);
+        await using var command = Command(transaction, """
+            SELECT version, spread FROM pricing.price_rule WHERE branch_id = $1
+            ORDER BY version DESC LIMIT 1
+            """, branchId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? new(reader.GetInt64(0), reader.GetDecimal(1)) : null;
+    }
+
+    public async Task<PricingResult> ChangeRuleAsync(
+        string subject, long branchId, long expectedVersion, decimal spread, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        if (!await HasBranchPermissionAsync(transaction, subject, branchId, write: true, cancellationToken))
+        {
+            return new("not_found");
+        }
+
+        await LockAndScopeBranchAsync(transaction, branchId, cancellationToken);
+        return await ChangeScopedRuleAsync(transaction, branchId, expectedVersion, spread, cancellationToken);
+    }
+
     public async Task<PricingResult> ChangeRuleAsync(
         Guid businessId, long branchId, long expectedVersion, decimal spread, CancellationToken cancellationToken)
     {
@@ -58,6 +99,12 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
             return new("not_found");
         }
 
+        return await ChangeScopedRuleAsync(transaction, branchId, expectedVersion, spread, cancellationToken);
+    }
+
+    private async Task<PricingResult> ChangeScopedRuleAsync(NpgsqlTransaction transaction,
+        long branchId, long expectedVersion, decimal spread, CancellationToken cancellationToken)
+    {
         var state = await ReadWriteStateAsync(transaction, branchId, cancellationToken);
         if (state is null)
         {
@@ -144,19 +191,35 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
     private static DateTimeOffset ToPostgresTimestamp(DateTimeOffset time) =>
         new(time.UtcTicks - time.UtcTicks % 10, TimeSpan.Zero);
 
+    private static async Task<bool> HasBranchPermissionAsync(NpgsqlTransaction transaction,
+        string subject, long branchId, bool write, CancellationToken cancellationToken)
+    {
+        await ExecuteAsync(transaction, cancellationToken, "SELECT set_config('pricing.auth_subject', $1, true)", subject);
+        await using var command = Command(transaction, """
+            SELECT EXISTS (SELECT FROM pricing.branch_membership
+                           WHERE subject = $1 AND branch_id = $2 AND (NOT $3 OR can_manage_price_rule))
+            """, subject, branchId, write);
+        return await command.ExecuteScalarAsync(cancellationToken) is true;
+    }
+
     private static async Task<bool> LockBranchAsync(
         NpgsqlTransaction transaction, Guid businessId, long branchId, CancellationToken cancellationToken)
     {
-        await using var branch = Command(transaction,
-            "SELECT id FROM pricing.branch WHERE business_id = $1 AND id = $2", businessId, branchId);
-        if (await branch.ExecuteScalarAsync(cancellationToken) is null)
+        await using var branch = Command(transaction, "SELECT pricing.branch_in_business($1, $2)", businessId, branchId);
+        if (await branch.ExecuteScalarAsync(cancellationToken) is not true)
         {
             return false;
         }
 
+        await LockAndScopeBranchAsync(transaction, branchId, cancellationToken);
+        return true;
+    }
+
+    private static async Task LockAndScopeBranchAsync(
+        NpgsqlTransaction transaction, long branchId, CancellationToken cancellationToken)
+    {
         await ExecuteAsync(transaction, cancellationToken, "SELECT pg_advisory_xact_lock($1)", branchId);
         await SetBranchScopeAsync(transaction, branchId, cancellationToken);
-        return true;
     }
 
     private static Task SetBranchScopeAsync(NpgsqlTransaction transaction, long branchId, CancellationToken cancellationToken) =>
@@ -213,4 +276,5 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         long RuleVersion, decimal Spread, long? PublicationVersion, DateTimeOffset? ObservedAt, decimal? RawAmount);
 }
 
+internal sealed record PrivatePriceRule(long RuleVersion, decimal Spread);
 internal sealed record PricingResult(string Status, long? RuleVersion = null, long? PublicationVersion = null);
