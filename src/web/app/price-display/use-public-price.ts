@@ -12,30 +12,47 @@ type Publication = {
   status: "FRESH" | "STALE";
 };
 
-// Şube için son geçerli yayını tutan React kancası. Geçerli bir yayın gelene kadar null döner.
+type ReadStatus = "loading" | "ready" | "error";
+
+// Şubenin son geçerli yayını ve en son tamamlanan isteğin durumu.
 export function usePublicPrice(slug: string) {
   const [publication, setPublication] = useState<Publication | null>(null);
+  const [readStatus, setReadStatus] = useState<ReadStatus>("loading");
 
   useEffect(() => {
     const lifetime = new AbortController();
     const url = `/api/v1/public/stores/${encodeURIComponent(slug)}/prices`;
+    let started = 0;
+    let completed = 0;
+
+    function finish(sequence: number, status: ReadStatus) {
+      if (sequence < completed || lifetime.signal.aborted) return;
+      completed = sequence;
+      setReadStatus(status);
+    }
 
     // Bir sorgunun başlangıç anı güncellik hesabında kullanılır. Ağ ve JSON hatalarında mevcut yayın korunur.
     async function refresh() {
+      const sequence = ++started;
       const startedAt = performance.now();
       try {
         const response = await fetch(url, {
           cache: "no-store",
           signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(12_000)]),
         });
-        if (!response.ok) return;
+        if (!response.ok) {
+          finish(sequence, "error");
+          return;
+        }
 
         const next = readPublication(await response.json(), startedAt);
+        finish(sequence, next === null ? "error" : "ready");
         if (next && !lifetime.signal.aborted) {
           setPublication((current) => acceptPublication(current, next));
         }
       } catch {
-        // Keep the last publication and let its freshness deadline run.
+        // Son geçerli yayın kendi güncellik süresiyle korunur.
+        finish(sequence, "error");
       }
     }
 
@@ -63,11 +80,11 @@ export function usePublicPrice(slug: string) {
     return () => window.clearTimeout(timer);
   }, [publication]);
 
-  return publication;
+  return { publication, readStatus };
 }
 
-// Kamu JSON'unu doğrular ve ilk has gram satış satırından ekranda kullanılacak alanları çıkarır.
-function readPublication(payload: unknown, startedAt: number): Publication | null {
+// undefined geçerli boş yayını, null sözleşmeye uymayan yanıtı belirtir.
+function readPublication(payload: unknown, startedAt: number): Publication | null | undefined {
   if (typeof payload !== "object" || payload === null || !("prices" in payload)
     || !("serverTime" in payload) || typeof payload.serverTime !== "string"
     || !Array.isArray(payload.prices)) return null;
@@ -75,6 +92,8 @@ function readPublication(payload: unknown, startedAt: number): Publication | nul
   const price = payload.prices.find((item) =>
     item?.symbol === "XAU_FINE_GRAM" && item.unit === "TRY_PER_FINE_GRAM" && item.direction === "SELL",
   );
+  if (price?.status === "UNAVAILABLE" && price.amount === null && price.publicationVersion === null
+    && price.observedAt === null) return undefined;
   if (!price || (price.status !== "FRESH" && price.status !== "STALE")
     || typeof price.amount !== "string" || !/^\d+\.\d{2}$/.test(price.amount)
     || !Number.isSafeInteger(price.publicationVersion) || price.publicationVersion <= 0

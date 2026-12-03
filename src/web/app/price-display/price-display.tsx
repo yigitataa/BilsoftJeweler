@@ -1,25 +1,12 @@
 "use client";
 
 import { usePublicPrice } from "./use-public-price";
+import { freshnessLabels, sourceTime } from "./price-presentation";
 import styles from "./price-display.module.css";
-
-// Kaynak zamanını ekranın yerel ayarlarından bağımsız olarak Türkçe ve İstanbul saatinde göster.
-const sourceTime = new Intl.DateTimeFormat("tr-TR", {
-  dateStyle: "medium",
-  timeStyle: "medium",
-  timeZone: "Europe/Istanbul",
-});
-
-// API durumlarının ekranda gösterilen Türkçe açıklamaları.
-const freshnessLabels = {
-  FRESH: "Güncel",
-  STALE: "Son bilinen fiyat",
-  UNAVAILABLE: "Fiyat verisi yok",
-};
 
 // Ekran tipini ve şubeyi alır. Geçerli fiyat yoksa UNAVAILABLE ve tire ile boş alanlar gösterir.
 export default function PriceDisplay({ screen, slug }: { screen: "tv" | "vitrin"; slug: string }) {
-  const publication = usePublicPrice(slug);
+  const { publication } = usePublicPrice(slug);
   const status = publication?.status ?? "UNAVAILABLE";
 
   return (

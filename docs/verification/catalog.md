@@ -44,10 +44,14 @@ Kimlikler Mimari Başlangıç ve Test Rehberi’nin ortam tablosundan (s. 4) ve 
 | WEB-05 | Yatay ve dikey boyutlarda tutar/durum sığar, ekran görüntüsü saklanır. | Playwright `WEB-05[16x9]`, `WEB-05[9x16]`. Eski `WEB-05` adı veri yokluğu regresyonunu korur. Gerçek TV’de okunabilirlik ayrıca manuel kontrol edilir. |
 | WEB-GOLD[refresh] | GoldAPI XAU/TRY gram tutarı ve kaynak zamanı PostgreSQL üzerinden iki ekrana ulaşır. Yeni kur ikinci yayın oluşturur ve istek sınırı uygulanır. | Kontrollü sağlayıcı taşımasıyla Playwright `WEB-GOLD[refresh]`. |
 | WEB-GOLD[retention] | Yinelenen, gelecekteki ve geçersiz kur veya sağlayıcı hatası son yayını değiştirmez. Yetki/kota reddi çekimi durdurur. İki ekran 90 saniye eşiğinde `STALE` olur. | Kontrollü sağlayıcı taşımasıyla Playwright `WEB-GOLD[retention]`. |
+| PANEL-SALE | Sol menü dikey, panel içeriği sol hizalı ve ana sayfa ortalıdır. Klavyeyle barkoda erişilir. Boş, bilinmeyen ve yinelenen barkod hataları görünür. Uzun ürün adı, sepet ve ödeme tutarı okunur. | Playwright `PANEL-SALE[1366x768]` ve `PANEL-SALE[1920x1080]` |
+| PANEL-STOCK | Ayar, fiziksel gram, has gram ve adet ayrı sütunlarda görünür. Barkod araması filtreler, eşleşme yoksa boş durum gösterilir. | Playwright `PANEL-STOCK[1366x768]` ve `PANEL-STOCK[1920x1080]` |
+| PANEL-CASH | Beklenen, sayılan ve fark gösterilir. Boş ve hatalı sayımda fark boş kalır. Geçerli sayımla fark güncellenir. | Playwright `PANEL-CASH[1366x768]` ve `PANEL-CASH[1920x1080]` |
+| PANEL-PRICES | Panel, gerçek kamu ucu üzerinden kontrollü yayının tutar, zaman, sürüm ve durumunu gösterir. İlk HTTP 503 açıkça belirtilir. | Playwright `PANEL-PRICES[1366x768]` ve `PANEL-PRICES[1920x1080]` |
 
 Yetki testleri iki sentetik işletme ve şubeyi gerçek PostgreSQL üzerinde kullanır. Yönetim yazımı test hostunun sentetik oturumunu kullanır. Tarayıcı testleri üretim derlemesi, gerçek Kestrel ve PostgreSQL ile çalışır.
 
 - [.NET birim testleri](../../tests/unit/PriceUnitTests.cs) ve [demo API testleri](../../tests/integration/PriceApiTests.cs)
 - [API duman testi](../../tests/integration/live.test.mjs) ve [web duman testi](../../tests/e2e/home.test.mjs)
 - [PostgreSQL ve yönetim API koşucusu](../../tests/integration/postgres_pricing.py)
-- [Playwright senaryoları](../../tests/e2e/price_screens.mjs) ve [ortak yerel/CI koşucusu](../../tests/verify.py)
+- [TV ve vitrin senaryoları](../../tests/e2e/price_screens.mjs), [panel senaryoları](../../tests/e2e/panel_screens.mjs) ve [ortak yerel/CI koşucusu](../../tests/verify.py)

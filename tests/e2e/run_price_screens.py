@@ -33,6 +33,18 @@ CASES = {
     "S-03[playwright-failure]": "Kontrollü Playwright assertion hatası oluşur",
 }
 
+PANEL_CASES = {
+    "PANEL-SALE": "Panel yerleşimi, klavye odağı, uzun ürün, sepet ve ödeme özeti; boş ve hatalı barkod",
+    "PANEL-STOCK": "Ayar, fiziksel gram, has gram ve adet ayrı sütunlar; uzun ürün ve boş arama sonucu",
+    "PANEL-CASH": "Beklenen, sayılan ve fark; boş, geçersiz ve geçerli sayım",
+    "PANEL-PRICES": "Gerçek kamu API'siyle boş, taze ve eski yayın; ilk HTTP hatasında UNAVAILABLE",
+}
+CASES.update({
+    f"{case}[{viewport}]": expected
+    for case, expected in PANEL_CASES.items()
+    for viewport in ("1366x768", "1920x1080")
+})
+
 
 # Boş bir yerel port seçer, derlenmiş Next.js'i başlatır ve senaryo bitince süreci kapatır.
 @contextmanager
@@ -96,7 +108,7 @@ def run_case(case, evidence):
                 if gold_fixture:
                     wait_for(lambda: public_price(api)["publicationVersion"] == 1, "GoldAPI ilk yayını")
                     equal("Hedef dışında kalan şube", "UNAVAILABLE", public_price(api, "demo-b")["status"])
-                elif case != "WEB-05":
+                elif case != "WEB-05" and not case.startswith("PANEL-"):
                     age = -78 if case in ("WEB-03", "WEB-04[reconnect]") else -1
                     db.seed_rate(observed=utc_now(age))
                 env = db.env | {
@@ -108,8 +120,9 @@ def run_case(case, evidence):
                 }
                 print("ASP.NET Core: Production Kestrel; fiyat deposu: PostgreSQL; sağlayıcı verisi: sentetik.",
                       flush=True)
+                script = "panel_screens" if case.startswith("PANEL-") else "price_screens"
                 result = subprocess.run(
-                    ("node", "tests/e2e/price_screens.mjs", case), cwd=ROOT, env=env, timeout=55,
+                    ("node", f"tests/e2e/{script}.mjs", case), cwd=ROOT, env=env, timeout=55,
                 )
                 # Makas senaryolarında ekran sonucu geçince kalıcı snapshot sayısını ve makas geçmişini de kontrol et.
                 if result.returncode == 0 and case in ("WEB-02", "WEB-04[older-http]"):
