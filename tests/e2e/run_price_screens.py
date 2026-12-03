@@ -39,7 +39,7 @@ CASES = {
 PANEL_CASES = {
     "PANEL-SALE": "Panel yerleşimi, klavye odağı, uzun ürün, sepet ve ödeme özeti; boş ve hatalı barkod",
     "PANEL-STOCK": "Kalıcı kart, ağırlıkları ayrı tekil stok, Code 128 etiket ve barkod arama",
-    "PANEL-CASH": "Beklenen, sayılan ve fark; boş, geçersiz ve geçerli sayım",
+    "PANEL-CASH": "Kalıcı açılış, nakit hareketleri, ayrı POS, sayım farkı ve kapanış",
     "PANEL-PRICES": "Gerçek kamu API'siyle boş, taze ve eski yayın; ilk HTTP hatasında UNAVAILABLE",
 }
 CASES.update({
@@ -61,6 +61,7 @@ PANEL_ACCESS_CASES = {
 }
 CASES.update(PANEL_ACCESS_CASES)
 CASES["I04-UI[states]"] = "Stok açılışında yükleniyor, boş, hata ve yetkisiz durumları."
+CASES["C05-UI[overnight]"] = "Önceki açık iş günü gösterilir ve kapatılmadan yeni gün açılmaz."
 
 
 # Boş bir yerel port seçer, derlenmiş Next.js'i başlatır ve senaryo bitince süreci kapatır.
@@ -108,7 +109,7 @@ def web_server(directory, api_url, *, port=None, extra_env=None):
 
 # Her örnekte bağımsız ve sentetik DB, üretim API'si ve Next.js süreçlerini açıp Playwright'ı çağırır.
 def run_case(case, evidence):
-    if case.startswith(("PANEL-", "P03-", "I04-")):
+    if case.startswith(("PANEL-", "P03-", "I04-", "C05-")):
         return run_panel_case(case, evidence)
     if not API.is_file() or not (ROOT / "src/web/.next/BUILD_ID").is_file():
         raise Blocked("Release API ve Next.js üretim derlemeleri gerekli.")
@@ -170,6 +171,12 @@ def run_panel_case(case, evidence):
                 db.seed_rate(business=BUSINESS_B, branch=2, amount=6000)
             if case == "P03-RATE[stale]":
                 db.seed_rate(business=BUSINESS_A, branch=3, amount=5000, observed=utc_now(-91))
+            if case == "C05-UI[overnight]":
+                db.sql("""
+                    INSERT INTO cash.register_day (branch_id, id, business_date, opening_amount, opened_by, opened_at)
+                    VALUES (1, gen_random_uuid(), (now() AT TIME ZONE 'Europe/Istanbul')::date - 1,
+                            2000, 'fixture-cashier', now() - interval '1 day')
+                    """, role="bilsoft_migration")
             before = db.persisted_rows()
             env = db.env | {
                 "WEB_BASE_URL": web, "WEB_API_URL": api, "WEB_EVIDENCE_DIR": str(evidence),
@@ -180,6 +187,8 @@ def run_panel_case(case, evidence):
                   "PostgreSQL, HTTPS OIDC ve varsa kur girdileri sentetik.", flush=True)
             if case.startswith(("PANEL-STOCK", "I04-")):
                 script = "inventory_screens"
+            elif case.startswith(("PANEL-CASH", "C05-")):
+                script = "cash_screens"
             else:
                 script = "panel_access" if case in PANEL_ACCESS_CASES else "panel_screens"
             result = subprocess.run(("node", f"tests/e2e/{script}.mjs", case), cwd=ROOT, env=env, timeout=50)

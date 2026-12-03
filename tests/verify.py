@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tests/integration"), str(ROOT / "tests/e2e")]
 from postgres_pricing import CASES as DATABASE_CASES, Cluster
 from postgres_inventory import CASES as INVENTORY_CASES
+from postgres_cash import CASES as CASH_CASES
 from run_price_screens import CASES as BROWSER_CASES, web_server
 
 
@@ -157,13 +158,14 @@ def verify(run, browser_dependencies):
             run.skip([test_id], "Migration veya gerekli Release derlemesi tamamlanmadı.")
             succeeded = False
 
-    for test_id in INVENTORY_CASES:
-        if migration and api and test_host:
-            succeeded = run.execute(test_id, PYTHON, "tests/integration/postgres_inventory.py", test_id,
-                                    blocked=(77,)) and succeeded
-        else:
-            run.skip([test_id], "Migration veya test API derlemesi gerekli.")
-            succeeded = False
+    for cases, script in ((INVENTORY_CASES, "postgres_inventory.py"), (CASH_CASES, "postgres_cash.py")):
+        for test_id in cases:
+            if migration and api and test_host:
+                succeeded = run.execute(test_id, PYTHON, f"tests/integration/{script}", test_id,
+                                        blocked=(77,)) and succeeded
+            else:
+                run.skip([test_id], "Migration veya test API derlemesi gerekli.")
+                succeeded = False
 
     # Normal koşuda kontrollü hata senaryosunu çalıştırma. Tarayıcı kurulumu yerel veya CI ortamına göre seçilir.
     cases = [test_id for test_id in BROWSER_CASES if not test_id.startswith("S-03")]
@@ -177,7 +179,7 @@ def verify(run, browser_dependencies):
             browser_ready = run.execute("install-browser", *install, "chromium")
         if browser_ready:
             for test_id in cases:
-                if test_id.startswith(("WEB-GOLD", "PANEL-", "P03-", "I04-")) and not test_host:
+                if test_id.startswith(("WEB-GOLD", "PANEL-", "P03-", "I04-", "C05-")) and not test_host:
                     run.skip([test_id], "Tarayıcı senaryosunun fixture'ı için test derlemesi gerekli.")
                     succeeded = False
                     continue

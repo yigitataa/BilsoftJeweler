@@ -1,0 +1,292 @@
+using System.Data;
+using Npgsql;
+using static Bilsoft.Kuyumculuk.Api.DatabaseCommands;
+
+namespace Bilsoft.Kuyumculuk.Api.Cash;
+
+internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
+{
+    private const string DayColumns = """
+        id, business_date, opening_amount, opened_by, opened_at, closed_at, closed_by, counted_amount,
+        closing_expected_amount, closing_card_amount
+        """;
+    private const string MovementColumns = "id, day_id, kind, amount, reason, operation_reference, actor_subject, occurred_at";
+
+    public async Task<CashSnapshot?> ReadAsync(string subject, long branchId, CancellationToken cancel)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancel);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancel);
+        var access = await ScopeAsync(transaction, subject, branchId, cancel);
+        if (access is null)
+        {
+            return null;
+        }
+
+        var today = CashClock.BusinessDate(clock.UtcNow());
+        var day = await FindVisibleDayAsync(transaction, branchId, today, cancel);
+        if (day is null)
+        {
+            return new(today, access.Permissions, null);
+        }
+
+        var totals = day.ClosedAt is null
+            ? await ReadTotalsAsync(transaction, branchId, day, cancel)
+            : new CashTotals(day.ClosingExpected!.Value, day.ClosingCard!.Value);
+        var movements = await ReadMovementsAsync(transaction, branchId, day, cancel);
+        return new(today, access.Permissions, ToDay(day, totals, movements));
+    }
+
+    public Task<CashResult<CashDay>> OpenAsync(string subject, long branchId, decimal opening, CancellationToken cancel) =>
+        WriteAsync<CashDay>(subject, branchId, access => access.Permissions.CanOpen, async (transaction, now) =>
+        {
+            var today = CashClock.BusinessDate(now);
+            var current = await FindVisibleDayAsync(transaction, branchId, today, cancel);
+            if (current is not null)
+            {
+                return new(current.BusinessDate != today ? "previous_day_open" : "day_already_exists",
+                    BusinessDate: current.BusinessDate);
+            }
+
+            await using var command = Command(transaction, $"""
+                INSERT INTO cash.register_day (branch_id, id, business_date, opening_amount, opened_by, opened_at)
+                VALUES ($1, $2, $3, $4, $5, $6) RETURNING {DayColumns}
+                """, branchId, Guid.NewGuid(), today, opening, subject, now);
+            await using var reader = await command.ExecuteReaderAsync(cancel);
+            await reader.ReadAsync(cancel);
+            return new("created", ToDay(ReadDay(reader), new(opening, 0), []));
+        }, cancel);
+
+    public Task<CashResult<CashMovement>> MoveAsync(string subject, long branchId, Guid dayId,
+        CashMovementInput input, CancellationToken cancel) =>
+        WriteAsync<CashMovement>(subject, branchId, access => access.Permissions.CanWriteMovement,
+            (transaction, now) => AddMovementAsync(transaction, subject, branchId, dayId, now, input, cancel), cancel);
+
+    public Task<CashResult<CashDay>> CloseAsync(string subject, long branchId, Guid dayId, decimal counted, CancellationToken cancel) =>
+        WriteAsync<CashDay>(subject, branchId, access => access.Permissions.CanClose, async (transaction, now) =>
+        {
+            var day = await FindDayAsync(transaction, branchId, dayId, cancel);
+            if (day is null)
+            {
+                return new("not_found");
+            }
+            if (day.ClosedAt is not null)
+            {
+                return new("cash_closed", BusinessDate: day.BusinessDate);
+            }
+
+            var totals = await ReadTotalsAsync(transaction, branchId, day, cancel);
+            if (counted != totals.Expected)
+            {
+                return new("count_mismatch", BusinessDate: day.BusinessDate, Reconciliation:
+                    new(CashAmounts.Format(totals.Expected), CashAmounts.Format(counted), CashAmounts.Format(counted - totals.Expected)));
+            }
+
+            await using var close = Command(transaction, """
+                UPDATE cash.register_day SET closed_by = $3, closed_at = $4, counted_amount = $5,
+                    closing_expected_amount = $5, closing_card_amount = $6
+                WHERE branch_id = $1 AND id = $2 RETURNING id
+                """, branchId, dayId, subject, now, counted, totals.Card);
+            if (await close.ExecuteScalarAsync(cancel) is not Guid)
+            {
+                return new("forbidden");
+            }
+            var movements = await ReadMovementsAsync(transaction, branchId, day, cancel);
+            return new("closed", ToDay(day with { ClosedAt = now, ClosedBy = subject, Counted = counted }, totals, movements));
+        }, cancel);
+
+    // The sales/refunds caller owns the open transaction and commits or rolls it back with its other writes.
+    // Call before locking sale/stock records to maintain a consistent lock order. No HTTP route publishes these kinds.
+    public async Task<CashResult<CashMovement>> AppendCommerceMovementAsync(NpgsqlTransaction transaction,
+        string subject, long branchId, CommerceCashInput entry, CancellationToken cancel)
+    {
+        if (entry.Id == Guid.Empty || !CashAmounts.IsMovementAmount(entry.Amount) ||
+            entry.Reference.Trim() is not { Length: > 0 and <= 80 } || entry.Reference.Any(char.IsControl))
+        {
+            return new("invalid_movement");
+        }
+        if (transaction.IsolationLevel != IsolationLevel.ReadCommitted)
+        {
+            throw new InvalidOperationException("Cash writes require a read-committed transaction.");
+        }
+
+        var access = await ScopeAsync(transaction, subject, branchId, cancel);
+        if (access is null)
+        {
+            return new("not_found");
+        }
+
+        var (kind, permitted, reason) = entry.Kind switch
+        {
+            CommerceCashKind.SaleCash => ("sale_cash", access.CanSell, "Satış tahsilatı"),
+            CommerceCashKind.SaleCard => ("sale_card", access.CanSell, "Satış tahsilatı"),
+            CommerceCashKind.RefundCash => ("refund_cash", access.CanRefund, "Satış iadesi"),
+            CommerceCashKind.RefundCard => ("refund_card", access.CanRefund, "Satış iadesi"),
+            _ => throw new ArgumentOutOfRangeException(nameof(entry)),
+        };
+        if (!permitted)
+        {
+            return new("forbidden");
+        }
+
+        await LockBranchAsync(transaction, branchId, cancel);
+        var now = clock.UtcNow();
+        var day = await FindVisibleDayAsync(transaction, branchId, CashClock.BusinessDate(now), cancel);
+        return day is null ? new("cash_not_open") : await AddMovementAsync(transaction, subject, branchId, day.Id, now,
+            new(entry.Id, kind, entry.Amount, reason, entry.Reference.Trim()), cancel);
+    }
+
+    private async Task<CashResult<T>> WriteAsync<T>(string subject, long branchId, Func<CashAccess, bool> allowed,
+        Func<NpgsqlTransaction, DateTimeOffset, Task<CashResult<T>>> write, CancellationToken cancel) where T : class
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancel);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancel);
+        var access = await ScopeAsync(transaction, subject, branchId, cancel);
+        if (access is null || !allowed(access))
+        {
+            return new(access is null ? "not_found" : "forbidden");
+        }
+
+        await LockBranchAsync(transaction, branchId, cancel);
+        var result = await write(transaction, clock.UtcNow());
+        await transaction.CommitAsync(cancel);
+        return result;
+    }
+
+    private static async Task<CashResult<CashMovement>> AddMovementAsync(NpgsqlTransaction transaction, string subject,
+        long branchId, Guid dayId, DateTimeOffset now, CashMovementInput input, CancellationToken cancel)
+    {
+        var day = await FindDayAsync(transaction, branchId, dayId, cancel);
+        if (day is null)
+        {
+            return new("not_found");
+        }
+
+        // A retry can acknowledge a write already committed even after the day has closed.
+        await using (var command = Command(transaction, $"""
+            SELECT {MovementColumns} FROM cash.movement WHERE branch_id = $1 AND id = $2
+            """, branchId, input.Id))
+        await using (var reader = await command.ExecuteReaderAsync(cancel))
+        {
+            if (await reader.ReadAsync(cancel))
+            {
+                var saved = ReadMovement(reader, branchId, day.BusinessDate);
+                return saved.DayId == dayId && saved.ActorSubject == subject && saved.Kind == input.Kind &&
+                    saved.Amount == CashAmounts.Format(input.Amount) && saved.Reason == input.Reason && saved.Reference == input.Reference
+                    ? new("replayed", saved) : new("movement_conflict");
+            }
+        }
+
+        if (day.ClosedAt is not null)
+        {
+            return new("cash_closed", BusinessDate: day.BusinessDate);
+        }
+        if (day.BusinessDate != CashClock.BusinessDate(now))
+        {
+            return new("previous_day_open", BusinessDate: day.BusinessDate);
+        }
+
+        await using var insert = Command(transaction, $"""
+            INSERT INTO cash.movement (branch_id, day_id, id, kind, amount, reason, operation_reference, actor_subject, occurred_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            ON CONFLICT DO NOTHING RETURNING {MovementColumns}
+            """, branchId, dayId, input.Id, input.Kind, input.Amount, input.Reason, input.Reference, subject, now);
+        await using var written = await insert.ExecuteReaderAsync(cancel);
+        return await written.ReadAsync(cancel) ? new("created", ReadMovement(written, branchId, day.BusinessDate)) :
+            new("movement_conflict");
+    }
+
+    private static Task LockBranchAsync(NpgsqlTransaction transaction, long branchId, CancellationToken cancel) =>
+        // Pricing holds positive branch keys. Cash uses the corresponding negative keys for all its writes.
+        ExecuteAsync(transaction, cancel, "SELECT pg_advisory_xact_lock(-$1::bigint)", branchId);
+
+    private static async Task<CashAccess?> ScopeAsync(NpgsqlTransaction transaction, string subject, long branchId,
+        CancellationToken cancel)
+    {
+        await SetSubjectAsync(transaction, subject, cancel);
+        await SetBranchScopeAsync(transaction, branchId, cancel);
+        await using var command = Command(transaction, """
+            SELECT can_open_cash, can_write_cash_movement, can_close_cash, can_create_sale, can_return_sale
+            FROM pricing.branch_membership WHERE subject = $1 AND branch_id = $2
+            """, subject, branchId);
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        return await reader.ReadAsync(cancel)
+            ? new(new(reader.GetBoolean(0), reader.GetBoolean(1), reader.GetBoolean(2)), reader.GetBoolean(3), reader.GetBoolean(4))
+            : null;
+    }
+
+    private static async Task<DayRow?> FindVisibleDayAsync(NpgsqlTransaction transaction, long branchId, DateOnly date,
+        CancellationToken cancel)
+    {
+        await using var command = Command(transaction, $"""
+            SELECT {DayColumns} FROM cash.register_day WHERE branch_id = $1
+                AND (closed_at IS NULL OR business_date = $2)
+            ORDER BY (closed_at IS NULL) DESC LIMIT 1
+            """, branchId, date);
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        return await reader.ReadAsync(cancel) ? ReadDay(reader) : null;
+    }
+
+    private static async Task<DayRow?> FindDayAsync(NpgsqlTransaction transaction, long branchId, Guid dayId,
+        CancellationToken cancel)
+    {
+        await using var command = Command(transaction,
+            $"SELECT {DayColumns} FROM cash.register_day WHERE branch_id = $1 AND id = $2", branchId, dayId);
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        return await reader.ReadAsync(cancel) ? ReadDay(reader) : null;
+    }
+
+    private static async Task<CashTotals> ReadTotalsAsync(NpgsqlTransaction transaction, long branchId, DayRow day,
+        CancellationToken cancel)
+    {
+        await using var command = Command(transaction, """
+            SELECT COALESCE(sum(CASE
+                WHEN kind IN ('cash_in', 'sale_cash') THEN amount
+                WHEN kind IN ('cash_out', 'expense', 'refund_cash') THEN -amount ELSE 0 END), 0),
+                   COALESCE(sum(CASE
+                WHEN kind IN ('card_in', 'sale_card') THEN amount
+                WHEN kind = 'refund_card' THEN -amount ELSE 0 END), 0)
+            FROM cash.movement WHERE branch_id = $1 AND day_id = $2
+            """, branchId, day.Id);
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        await reader.ReadAsync(cancel);
+        return new(day.Opening + reader.GetDecimal(0), reader.GetDecimal(1));
+    }
+
+    private static async Task<List<CashMovement>> ReadMovementsAsync(NpgsqlTransaction transaction, long branchId, DayRow day,
+        CancellationToken cancel)
+    {
+        var movements = new List<CashMovement>();
+        await using var command = Command(transaction, $"""
+            SELECT {MovementColumns} FROM cash.movement
+            WHERE branch_id = $1 AND day_id = $2 ORDER BY occurred_at DESC, id DESC
+            """, branchId, day.Id);
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        while (await reader.ReadAsync(cancel))
+        {
+            movements.Add(ReadMovement(reader, branchId, day.BusinessDate));
+        }
+        return movements;
+    }
+
+    private static DayRow ReadDay(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetFieldValue<DateOnly>(1),
+        reader.GetDecimal(2), reader.GetString(3), reader.GetFieldValue<DateTimeOffset>(4),
+        reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5), reader.IsDBNull(6) ? null : reader.GetString(6),
+        ReadOptionalDecimal(reader, 7), ReadOptionalDecimal(reader, 8), ReadOptionalDecimal(reader, 9));
+
+    private static decimal? ReadOptionalDecimal(NpgsqlDataReader reader, int index) =>
+        reader.IsDBNull(index) ? null : reader.GetDecimal(index);
+
+    private static CashDay ToDay(DayRow day, CashTotals totals, List<CashMovement> movements) =>
+        new(day.Id, day.BusinessDate, CashAmounts.Format(day.Opening), day.OpenedBy, day.OpenedAt,
+            CashAmounts.Format(totals.Expected), CashAmounts.Format(totals.Card),
+            day.ClosedAt, day.ClosedBy, day.Counted is { } counted ? CashAmounts.Format(counted) : null, movements);
+
+    private static CashMovement ReadMovement(NpgsqlDataReader reader, long branchId, DateOnly businessDate) =>
+        new(reader.GetGuid(0), branchId, reader.GetGuid(1), businessDate, reader.GetString(2), CashAmounts.Format(reader.GetDecimal(3)),
+            reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetFieldValue<DateTimeOffset>(7));
+
+    private sealed record CashAccess(CashPermissions Permissions, bool CanSell, bool CanRefund);
+    private sealed record CashTotals(decimal Expected, decimal Card);
+    private sealed record DayRow(Guid Id, DateOnly BusinessDate, decimal Opening, string OpenedBy, DateTimeOffset OpenedAt,
+        DateTimeOffset? ClosedAt, string? ClosedBy, decimal? Counted, decimal? ClosingExpected, decimal? ClosingCard);
+}

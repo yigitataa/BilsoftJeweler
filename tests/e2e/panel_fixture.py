@@ -35,6 +35,8 @@ ACCOUNTS = {
     "fixture-short": "A · Kısa oturum",
     "fixture-none": "Şube üyeliği olmayan hesap",
     "fixture-stock": "A · Stok görevlisi",
+    "fixture-cashier": "A · Kasiyer",
+    "fixture-cash-manager": "A · Şube yöneticisi",
 }
 
 
@@ -200,6 +202,13 @@ def panel_fixture(directory, web_server, *, production_api=False, manual=False):
                 ('fixture-short', 1, true, false, false),
                 ('fixture-stock', 1, false, true, true);
             UPDATE pricing.branch_membership SET can_write_catalog = true, can_receive_stock = true
+                WHERE subject IN ('fixture-a', 'fixture-b');
+            INSERT INTO pricing.branch_membership
+                (subject, branch_id, can_open_cash, can_write_cash_movement, can_close_cash, can_create_sale, can_return_sale)
+                VALUES ('fixture-cashier', 1, true, true, false, true, false),
+                       ('fixture-cash-manager', 1, true, true, true, true, true);
+            UPDATE pricing.branch_membership SET can_open_cash = true, can_write_cash_movement = true,
+                can_close_cash = true, can_create_sale = true, can_return_sale = true
                 WHERE subject IN ('fixture-a', 'fixture-b');
             """, role="bilsoft_migration")
         with PanelProvider(directory, web_origin, short_lifetime=20 if manual else 8).serve() as provider:

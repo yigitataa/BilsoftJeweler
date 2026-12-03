@@ -136,6 +136,7 @@ class Cluster:
         self.file("db/migrations/001_pricing.sql", MIGRATION_ROLE)
         self.file("db/migrations/002_branch_authorization.sql", MIGRATION_ROLE)
         self.file("db/migrations/003_inventory.sql", MIGRATION_ROLE)
+        self.file("db/migrations/004_cash_register.sql", MIGRATION_ROLE)
 
     # Sentetik şubeleri ve başlangıç makaslarını yükler.
     def seed_branches(self):

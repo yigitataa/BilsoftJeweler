@@ -30,12 +30,6 @@ export const previewProducts: readonly PreviewProduct[] = [
   },
 ];
 
-export const previewCashMovements = [
-  { label: "Açılış bakiyesi", cents: 200000 },
-  { label: "Nakit satış", cents: 125000 },
-  { label: "Nakit iade", cents: -125000 },
-];
-
 const tryNumber = new Intl.NumberFormat("tr-TR", {
   minimumFractionDigits: 2, maximumFractionDigits: 2,
 });
@@ -49,10 +43,4 @@ export function formatLira(cents: number) {
 
 export function formatGrams(milligrams: number) {
   return `${gramNumber.format(milligrams / 1000)} g`;
-}
-
-export function parseCountedCents(input: string): number | null {
-  const match = /^(\d{1,7})(?:[,.](\d{1,2}))?$/.exec(input.trim());
-  if (!match) return null;
-  return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
 }

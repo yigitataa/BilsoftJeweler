@@ -1,0 +1,324 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { usePanelBranch } from "../panel-session";
+import panel from "../panel.module.css";
+import styles from "./cash.module.css";
+
+type Permissions = { canOpen: boolean; canWriteMovement: boolean; canClose: boolean };
+type Movement = {
+  id: string; branchId: number; dayId: string; businessDate: string; kind: string; amount: string;
+  reason: string; reference: string; actorSubject: string; occurredAt: string;
+};
+type RegisterDay = {
+  id: string; businessDate: string; openingAmount: string; expectedCash: string; cardTotal: string;
+  closedAt: string | null; countedCash: string | null; movements: Movement[];
+};
+type Snapshot = { businessDate: string; permissions: Permissions; day: RegisterDay | null };
+type Reconciliation = { expectedCash: string; countedCash: string; difference: string };
+type Problem = { status?: string; businessDate?: string; reconciliation?: Reconciliation };
+type Notice = { text: string; error?: boolean };
+type Action = "open" | "movement" | "close";
+
+const manualKinds = {
+  cash_in: "Nakit girişi", cash_out: "Nakit çıkışı", expense: "Gider", card_in: "Kart/POS tahsilatı",
+};
+const kindLabels: Record<string, string> = {
+  ...manualKinds, sale_cash: "Nakit satış", sale_card: "Kartla satış", refund_cash: "Nakit iade", refund_card: "Kart iadesi",
+};
+const businessTime = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short",
+});
+const integers = new Intl.NumberFormat("tr-TR");
+const zero = BigInt(0);
+const centsPerLira = BigInt(100);
+
+function localDate(date: string) {
+  return date.split("-").reverse().join(".");
+}
+
+function toCents(text: string): bigint {
+  const [whole, decimal] = text.replace(/^-/, "").split(".");
+  const amount = BigInt(whole) * centsPerLira + BigInt((decimal ?? "").padEnd(2, "0"));
+  return text.startsWith("-") ? -amount : amount;
+}
+
+function formatCents(minor: bigint, showPositive = false) {
+  const sign = minor < zero ? "−" : showPositive && minor > zero ? "+" : "";
+  const absolute = minor < zero ? -minor : minor;
+  return `${sign}${integers.format(absolute / centsPerLira)},${String(absolute % centsPerLira).padStart(2, "0")} TL`;
+}
+
+function money(text: string) {
+  return formatCents(toCents(text));
+}
+
+function inputAmount(value: string, maxInteger: number, allowZero: boolean) {
+  const amount = value.trim().replace(",", ".");
+  const match = /^(\d+)(?:\.\d{1,2})?$/.exec(amount);
+  return match && match[1].length <= maxInteger && (allowZero || toCents(amount) > zero) ? amount : null;
+}
+
+function messageFor(status: number, problem: Problem) {
+  switch (problem.status) {
+    case "previous_day_open":
+      return `${problem.businessDate ? localDate(problem.businessDate) + " tarihli" : "Önceki"} kasa açık. Önce bu günü kapatın.`;
+    case "day_already_exists": return "Bu iş günü için kasa zaten açılmış.";
+    case "cash_closed": return "Bu kasa günü kapatılmış.";
+    case "movement_conflict": return "Bu hareket kimliği farklı bilgilerle kullanılmış. Kayıtları kontrol edin.";
+    case "count_mismatch": {
+      const count = problem.reconciliation;
+      return count
+        ? `Kasa açık kaldı. Beklenen ${money(count.expectedCash)}, sayılan ${money(count.countedCash)}, fark ${formatCents(toCents(count.difference), true)}.`
+        : "Sayım farkı sıfır olmadığı için kasa açık kaldı.";
+    }
+  }
+  if (status === 403) return "Bu kasa işlemi için şube yetkiniz yok.";
+  if (status === 404) return "Kasa günü bulunamadı veya şube erişiminiz değişti.";
+  if (status === 400) return "Tutarı, gerekçeyi ve girdi alanlarını kontrol edin.";
+  return "Kasa hizmetine ulaşılamadı. Tekrar deneyin.";
+}
+
+export function CashRegister() {
+  const { branch, expire, refreshSession } = usePanelBranch();
+  const base = `/api/panel/branches/${branch.id}/cash`;
+  const lifetime = useRef<AbortController | null>(null);
+  const readNumber = useRef(0);
+  const movementAttempt = useRef<{ key: string; requestId: string } | null>(null);
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "denied" | "error">("loading");
+  const [active, setActive] = useState<Action>();
+  const [notice, setNotice] = useState<Notice>();
+  const [count, setCount] = useState("");
+
+  const load = useCallback(async (signal: AbortSignal, showLoading = false) => {
+    const request = ++readNumber.current;
+    if (showLoading) setLoadState("loading");
+    try {
+      const response = await fetch(base, { cache: "no-store",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]) });
+      if (signal.aborted || request !== readNumber.current) return;
+      if (response.status === 401) return expire();
+      if (response.status === 403 || response.status === 404) {
+        setSnapshot(undefined);
+        setLoadState("denied");
+        refreshSession();
+        return;
+      }
+      if (!response.ok) throw new Error("Cash register unavailable");
+      const data: Snapshot = await response.json();
+      if (signal.aborted || request !== readNumber.current) return;
+      setSnapshot(data);
+      setLoadState("ready");
+    } catch {
+      if (!signal.aborted && request === readNumber.current) setLoadState("error");
+    }
+  }, [base, expire, refreshSession]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = controller;
+    void load(controller.signal, true);
+    const timer = window.setInterval(() => { if (!document.hidden) void load(controller.signal); }, 30_000);
+    const refresh = () => { if (!document.hidden) void load(controller.signal); };
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [load]);
+
+  const day = snapshot?.day;
+  const previous = Boolean(day && snapshot && !day.closedAt && day.businessDate !== snapshot.businessDate);
+  const validCount = inputAmount(count, 20, true);
+  const counted = day?.countedCash ?? validCount;
+  const difference = day && counted !== null ? toCents(counted) - toCents(day.expectedCash) : null;
+  const invalidCount = count.trim() !== "" && validCount === null;
+
+  async function write(action: Action, path: string, body: object, success: string) {
+    const signal = lifetime.current?.signal;
+    if (!signal || active) return false;
+    setActive(action);
+    setNotice(undefined);
+    try {
+      const response = await fetch(base + path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+      });
+      if (signal.aborted) return false;
+      if (response.status === 401) {
+        expire();
+        return false;
+      }
+      if (!response.ok) {
+        const problem: Problem = await response.json().catch(() => ({}));
+        if (signal.aborted) return false;
+        setNotice({ text: messageFor(response.status, problem), error: true });
+        if (response.status === 409) await load(signal);
+        return false;
+      }
+      setNotice({ text: success });
+      await load(signal);
+      return !signal.aborted;
+    } catch {
+      if (!signal.aborted) setNotice({ text: messageFor(503, {}), error: true });
+      return false;
+    } finally {
+      if (!signal.aborted) setActive(undefined);
+    }
+  }
+
+  async function open(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const amount = inputAmount(String(form.get("opening") ?? ""), 12, true);
+    if (amount === null) {
+      setNotice({ text: "Açılış tutarı sıfır veya daha büyük ve en çok iki ondalıklı olmalı.", error: true });
+      return;
+    }
+    if (await write("open", "/open", { openingAmount: amount }, "Kasa açıldı.")) setCount("");
+  }
+
+  async function move(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!day) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const amount = inputAmount(String(form.get("amount") ?? ""), 12, false);
+    if (!amount) {
+      setNotice({ text: "Hareket tutarı sıfırdan büyük ve en çok iki ondalıklı olmalı.", error: true });
+      return;
+    }
+    const body = { kind: form.get("kind"), amount,
+      reason: String(form.get("reason") ?? "").trim(), reference: String(form.get("reference") ?? "").trim() };
+    const key = JSON.stringify([day.id, body]);
+    if (movementAttempt.current?.key !== key) movementAttempt.current = { key, requestId: crypto.randomUUID() };
+    if (await write("movement", `/${day.id}/movements`,
+      { ...body, requestId: movementAttempt.current.requestId }, "Hareket kaydedildi.")) {
+      movementAttempt.current = null;
+      formElement.reset();
+    }
+  }
+
+  async function close(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!day || validCount === null) return;
+    if (await write("close", `/${day.id}/close`, { countedCash: validCount }, "Kasa günü kapatıldı.")) setCount("");
+  }
+
+  if (!snapshot || loadState !== "ready") {
+    return (
+      <section className={`${panel.surface} ${styles.state}`} aria-label="Kasa durumu">
+        {loadState === "loading" ? <p role="status">Kasa yükleniyor…</p> :
+          <p role="alert">{loadState === "denied" ? "Bu şubenin kasa kayıtlarına erişiminiz yok." : "Kasa hizmetine ulaşılamadı."}</p>}
+        {loadState === "error" && <button className={panel.secondaryButton} type="button"
+          onClick={() => { if (lifetime.current) void load(lifetime.current.signal, true); }}>Tekrar dene</button>}
+      </section>
+    );
+  }
+
+  const { permissions } = snapshot;
+  const status = day?.closedAt ? "Kapalı" : day ? "Açık" : "Kasa açılmadı";
+  return (
+    <div className={panel.stack}>
+      <section className={panel.surface} aria-labelledby="day-title">
+        <header className={panel.sectionBar}>
+          <div className={panel.sectionTitle}>
+            <h2 id="day-title">{localDate(day?.businessDate ?? snapshot.businessDate)}</h2>
+            <span className={panel.counter}>{status}</span>
+          </div>
+          <button className={panel.secondaryButton} type="button" disabled={Boolean(active)} onClick={() => {
+            if (lifetime.current) void load(lifetime.current.signal);
+          }}>Yenile</button>
+        </header>
+        {previous && day && <p className={`${styles.message} ${panel.error}`} role="status">
+          {localDate(day.businessDate)} tarihli kasa hâlâ açık. Bugünün kasasını açmadan önce bu günü kapatın.
+        </p>}
+        {day ? (
+          <p className={styles.message}>
+            Açılış bakiyesi <strong>{money(day.openingAmount)}</strong>
+            {day.closedAt && <> · Kapanış {businessTime.format(new Date(day.closedAt))}</>}
+          </p>
+        ) : permissions.canOpen ? (
+          <form className={`${styles.form} ${styles.inline}`} aria-label="Kasa açılışı" onSubmit={open}>
+            <label>Açılış bakiyesi (TL)<input name="opening" inputMode="decimal" required maxLength={15} /></label>
+            <button className={panel.primaryButton} type="submit" disabled={Boolean(active)}>Kasayı aç</button>
+          </form>
+        ) : <p className={styles.message}>Bu iş günü için kasa kaydı yok. Açılışı yetkili kullanıcı yapabilir.</p>}
+        {notice && <p className={`${styles.message} ${notice.error ? panel.error : ""}`}
+          role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+      </section>
+
+      {day && (
+        <>
+          <section className={`${panel.cashMetrics} ${styles.metrics}`} aria-label="Kasa mutabakatı">
+            <dl>
+              <div><dt>Beklenen nakit</dt><dd>{money(day.expectedCash)}</dd></div>
+              <div><dt>Kart/POS toplamı</dt><dd>{money(day.cardTotal)}</dd></div>
+              <div><dt>Sayılan nakit</dt><dd>{counted === null ? "—" : money(counted)}</dd></div>
+              <div><dt>Fark</dt><dd aria-live="polite" data-difference={difference === null || difference === zero ? undefined : difference < zero ? "-1" : "1"}>
+                {difference === null ? "—" : formatCents(difference, true)}
+              </dd></div>
+            </dl>
+          </section>
+          {!day.closedAt && ((permissions.canWriteMovement && !previous) || permissions.canClose) && (
+            <div className={styles.actions}>
+              {permissions.canWriteMovement && !previous && (
+                <section className={panel.surface} aria-labelledby="move-title">
+                  <header className={panel.sectionBar}><h2 id="move-title">Hareket kaydet</h2></header>
+                  <form className={`${styles.form} ${styles.movementForm}`} aria-label="Kasa hareketi" onSubmit={move}>
+                    <label>Hareket türü<select name="kind">
+                      {Object.entries(manualKinds).map(([value, caption]) => <option key={value} value={value}>{caption}</option>)}
+                    </select></label>
+                    <label>Tutar (TL)<input name="amount" inputMode="decimal" required maxLength={15} /></label>
+                    <label>Gerekçe<input name="reason" required maxLength={240} /></label>
+                    <label>İşlem referansı (isteğe bağlı)<input name="reference" maxLength={80} /></label>
+                    <button className={panel.primaryButton} type="submit" disabled={Boolean(active)}>Hareketi kaydet</button>
+                  </form>
+                </section>
+              )}
+              {permissions.canClose && (
+                <section className={panel.surface} aria-labelledby="close-title">
+                  <header className={panel.sectionBar}><h2 id="close-title">Nakit sayımı</h2></header>
+                  <form className={styles.form} aria-label="Kasa kapanışı" onSubmit={close}>
+                    <label>Sayılan nakit (TL)<input value={count} inputMode="decimal" autoComplete="off" required maxLength={23}
+                      aria-invalid={invalidCount} aria-describedby={invalidCount ? "cash-count-error" : undefined}
+                      onChange={(event) => setCount(event.target.value)} /></label>
+                    {invalidCount && <p className={panel.error} id="cash-count-error" role="alert">
+                      Sıfır veya daha büyük, en çok iki ondalıklı tutar girin.
+                    </p>}
+                    <button className={panel.primaryButton} type="submit" disabled={Boolean(active) || validCount === null}>Günü kapat</button>
+                  </form>
+                </section>
+              )}
+            </div>
+          )}
+          <section className={panel.surface} aria-labelledby="movements-title">
+            <header className={panel.sectionBar}><h2 id="movements-title">Kasa hareketleri</h2></header>
+            <div className={styles.table}>
+              <table className={panel.table} aria-labelledby="movements-title">
+                <thead><tr><th scope="col">Hareket / Gerekçe</th><th scope="col" className={panel.numeric}>Tutar</th>
+                  <th scope="col">Kullanıcı / Zaman</th><th scope="col">İşlem referansı</th></tr></thead>
+                <tbody>
+                  {day.movements.map((item) => (
+                    <tr key={item.id}>
+                      <th scope="row">{Object.hasOwn(kindLabels, item.kind) ? kindLabels[item.kind] : item.kind}
+                        <span className={styles.detail}>{item.reason}</span></th>
+                      <td className={panel.numeric}>{money(item.amount)}</td>
+                      <td>{item.actorSubject}<time className={styles.detail} dateTime={item.occurredAt}>
+                        {businessTime.format(new Date(item.occurredAt))}
+                      </time></td>
+                      <td><code>{item.reference}</code></td>
+                    </tr>
+                  ))}
+                  {day.movements.length === 0 && <tr><td colSpan={4} className={panel.empty}>Henüz hareket yok.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

@@ -142,32 +142,6 @@ async function sale(page) {
     "Menü solda, bağlantılar dikey, panel başlığı içeriğin solunda ve ana sayfa başlığı ortada.");
 }
 
-async function cash(page) {
-  await open(page, "/panel/kasa", "Kasa");
-  const metrics = page.getByRole("region", { name: "Nakit mutabakatı" });
-  const count = page.getByRole("textbox", { name: "Sayılan nakit (TL)" });
-  const table = page.getByRole("table", { name: "Örnek kasa hareketleri" });
-  assert.equal(await page.getByText("Sentetik veri", { exact: true }).count(), 1);
-  assert.deepEqual(await metrics.locator("dt").allTextContents(), ["Beklenen", "Sayılan", "Fark"]);
-  assert.deepEqual(await metrics.locator("dd").allTextContents(), ["2.000,00 TL", "1.990,00 TL", "-10,00 TL"]);
-  await capture(page, "kasa", metrics, table, count);
-  await count.fill("");
-  assert.deepEqual(await metrics.locator("dd").allTextContents(), ["2.000,00 TL", "—", "—"]);
-  await count.fill("1.99,0");
-  await page.getByRole("region", { name: "Nakit sayımı" }).getByRole("alert").waitFor();
-  assert.equal(await count.getAttribute("aria-invalid"), "true");
-  assert.deepEqual(await metrics.locator("dd").allTextContents(), ["2.000,00 TL", "—", "—"]);
-  await capture(page, "sayim-hata", metrics, table, count);
-  await count.fill("2000,01");
-  assert.deepEqual(await metrics.locator("dd").allTextContents(), ["2.000,00 TL", "2.000,01 TL", "+0,01 TL"]);
-  await count.fill("2000,00");
-  assert.deepEqual(await metrics.locator("dd").allTextContents(), ["2.000,00 TL", "2.000,00 TL", "0,00 TL"]);
-  await page.reload();
-  assert.equal(await count.inputValue(), "1990,00");
-  console.log("2.000,00 TL beklenen, 1.990,00 TL sayılan, -10,00 TL fark. Boş ve hatalı sayımda —, " +
-    "geçerli sayımda +0,01 TL ve 0,00 TL; yeniden yüklemede örnek başlangıca döndü.");
-}
-
 async function readPrice(url) {
   const response = await fetch(url + pricePath);
   assert.equal(response.status, 200);
@@ -230,7 +204,7 @@ async function prices(page) {
     "İlk 503 sonrasında UNAVAILABLE, boş alanlar ve bağlantı açıklaması.");
 }
 
-const cases = { "PANEL-SALE": sale, "PANEL-CASH": cash, "PANEL-PRICES": prices };
+const cases = { "PANEL-SALE": sale, "PANEL-PRICES": prices };
 await mkdir(WEB_EVIDENCE_DIR, { recursive: true });
 const browser = await chromium.launch(PLAYWRIGHT_CHANNEL ? { channel: PLAYWRIGHT_CHANNEL } : {});
 console.log(`${testId} | Playwright ${require("playwright/package.json").version} | Chromium ${browser.version()}`);

@@ -25,6 +25,12 @@ internal static class PriceTestRunner
             return await PanelAuthenticationFixture.RunAsync();
         }
 
+        if (args is ["cash-commerce-fixture"])
+        {
+            await CashCommerceFixture.RunAsync();
+            return 0;
+        }
+
         if (args is ["gold-api-host", var scenario, var directory])
         {
             return await GoldApiFixture.RunHostAsync(scenario, directory);

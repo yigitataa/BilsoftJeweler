@@ -1,11 +1,12 @@
 import { PanelHeading } from "../panel-components";
-import { CashPreview } from "./cash-preview";
+import { CashRegister } from "./cash-register";
 
 export default function CashPage() {
   return (
     <>
-      <PanelHeading title="Kasa" description="Örnek nakit hareketlerini ve sayım farkını inceleyin." />
-      <CashPreview />
+      <PanelHeading title="Kasa" description="Şubenin TL hareketlerini kaydedin ve gün sonunda nakit sayımını tamamlayın."
+        source="Şube kasası" />
+      <CashRegister />
     </>
   );
 }

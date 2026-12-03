@@ -1,3 +1,4 @@
+using Bilsoft.Kuyumculuk.Api.Cash;
 using Bilsoft.Kuyumculuk.Api.Inventory;
 using Bilsoft.Kuyumculuk.Api.Pricing;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -48,6 +49,8 @@ public static class ApiApplication
             builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(database.ConnectionString));
             builder.Services.AddSingleton<PostgresPriceStore>();
             builder.Services.AddSingleton<InventoryStore>();
+            builder.Services.AddSingleton<CashClock>();
+            builder.Services.AddSingleton<CashStore>();
         }
 
         var demo = builder.Configuration.GetSection("DemoPrices");
@@ -93,6 +96,7 @@ public static class ApiApplication
         app.MapBranchEndpoints();
         app.MapPriceRuleEndpoints();
         app.MapInventoryEndpoints();
+        app.MapCashEndpoints();
 
         if (useTestStore)
         {

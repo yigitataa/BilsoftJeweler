@@ -8,6 +8,7 @@
   </PropertyGroup>
   <!-- Yönetim JWT doğrulaması ve PostgreSQL bağlantısı için doğrudan paket bağımlılıkları. -->
   <ItemGroup>
+    <InternalsVisibleTo Include="Bilsoft.Kuyumculuk.PriceTests" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="Npgsql" Version="10.0.4" />
   </ItemGroup>

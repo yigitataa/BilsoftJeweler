@@ -88,6 +88,12 @@ python3 -B scripts/local_ports.py 3000 && PRICING_API_URL=http://127.0.0.1:5080 
 
 Ürün kartında SKU, ad, kategori, milyem ve sabit TL satış fiyatı tutulur. Stokta fiziksel ağırlık, metal ağırlığı ve PostgreSQL'de hesaplanan has gram ayrı görünür. Barkod arama formu yazılan veya klavye okuyucusundan gelen kodu Enter ile gönderir. Etiket tek sayfalık 50 × 25 mm şablon kullanır. Baskıda %100 ölçek ve başlık/altbilgi kapalı olmalıdır. [04 manuel kabul ve örnek girdiler](docs/verification/panel-04.md#manuel-kabul)
 
+## TL kasa
+
+`/panel/kasa` şubenin Europe/Istanbul iş günü için açılış bakiyesini, hareketlerini, fiziksel nakit ve ayrı kart/POS toplamını gösterir. Açık kalan önceki iş günü ekranda tarihini korur ve önce kapatılır. Kapanış için sayılan nakit beklenen tutara eşit olmalıdır.
+
+Mevcut kurulumda envanterden sonra `004_cash_register.sql` uygulanır. API, üyelikteki `can_open_cash`, `can_write_cash_movement` ve `can_close_cash` izinlerini kullanır. [05 manuel kabul ve örnek değerler](docs/verification/panel-05.md#manuel-kabul)
+
 ## TV ve vitrin
 
 `/tv` ve `/vitrin` varsayılan olarak `demo` şubesini gösterir. Başka bir şube için `/tv/<slug>` veya `/vitrin/<slug>` kullan. Web sunucusu aynı kamu REST adresini API'ye iletir. API farklı bir adreste çalışıyorsa web sürecini başlatırken `PRICING_API_URL` değerini ayarla. Varsayılan değer `http://127.0.0.1:5080`'dir.
@@ -124,6 +130,7 @@ createdb --owner=bilsoft_migration bilsoft_pricing
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/001_pricing.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/002_branch_authorization.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/003_inventory.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/004_cash_register.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 

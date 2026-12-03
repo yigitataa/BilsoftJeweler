@@ -20,6 +20,10 @@ internal static class PriceAuthorizationTests
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        if (builder.Configuration["CashFixture:ClockFile"] is { Length: > 0 } clockFile)
+        {
+            builder.Services.AddSingleton<TimeProvider>(new CashFixtureClock(clockFile));
+        }
         builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, FixtureAuthentication>(
             FixtureAuthentication.SchemeName, _ => { });
         builder.Services.PostConfigure<AuthenticationOptions>(options =>
@@ -115,7 +119,7 @@ internal static class PriceAuthorizationTests
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
             var subject = Request.Headers["X-Test-Subject"].ToString();
-            if (subject is not ("fixture-a" or "fixture-a-viewer" or "fixture-b"))
+            if (subject is not ("fixture-a" or "fixture-a-viewer" or "fixture-b" or "fixture-cashier"))
             {
                 return Task.FromResult(AuthenticateResult.NoResult());
             }
