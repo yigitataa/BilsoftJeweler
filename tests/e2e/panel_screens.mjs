@@ -9,11 +9,10 @@ import { signIn } from "./panel_sign_in.mjs";
 const require = createRequire(new URL("../../src/web/package.json", import.meta.url));
 const { chromium } = require("playwright");
 const [testId] = process.argv.slice(2);
-const [, scenario, width, height] = /^(PANEL-\w+)\[(\d+)x(\d+)\]$/.exec(testId);
+const [, width, height] = /^PANEL-PRICES\[(\d+)x(\d+)\]$/.exec(testId);
 const viewport = { width: Number(width), height: Number(height) };
 const { WEB_BASE_URL, WEB_API_URL, WEB_PRICE_API_DLL, WEB_EVIDENCE_DIR, PLAYWRIGHT_CHANNEL } = process.env;
 const pricePath = "/api/v1/public/stores/demo/prices";
-const longName = "El işçiliği çift sıra burgu desenli, ince zincir detaylı sarı altın bileklik";
 const run = promisify(execFile);
 
 async function open(page, path, title) {
@@ -60,86 +59,6 @@ async function capture(page, suffix, ...locators) {
   const filename = `${testId}-${suffix}.png`;
   await page.screenshot({ path: join(WEB_EVIDENCE_DIR, filename), animations: "disabled" });
   console.log(`${filename} | görünüm ${width}×${height} | belge ${size.width}×${size.height}`);
-}
-
-async function sale(page) {
-  await open(page, "/panel", "Hızlı Satış");
-  const barcode = page.getByRole("textbox", { name: "Ürün barkodu" });
-  const table = page.getByRole("table", { name: "Sepet" });
-  const totals = page.getByRole("region", { name: "Fiyat dökümü" });
-  const payment = page.getByRole("region", { name: "Ödeme özeti" });
-  assert.equal(await page.getByText("Sentetik veri", { exact: true }).count(), 1);
-  assert.equal(await table.getByRole("rowheader").count(), 1);
-  assert.equal(await totals.getByText("1.250,00 TL", { exact: true }).innerText(), "1.250,00 TL");
-
-  await page.keyboard.press("Tab");
-  assert.equal(await page.locator(":focus").innerText(), "İçeriğe geç");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Tab");
-  const focus = await barcode.evaluate((input) => {
-    const styles = getComputedStyle(input);
-    return { active: document.activeElement === input, ring: styles.outlineStyle, width: styles.outlineWidth };
-  });
-  assert.deepEqual(focus, { active: true, ring: "solid", width: "2px" });
-
-  await page.keyboard.press("Enter");
-  await page.getByRole("alert").getByText("Barkod girin.").waitFor();
-  await page.keyboard.type("BK-BILINMEYEN");
-  await page.keyboard.press("Enter");
-  await page.getByRole("alert").getByText("Bu barkodla eşleşen örnek ürün bulunamadı.").waitFor();
-  assert.equal(await table.getByRole("rowheader").count(), 1);
-  await capture(page, "barkod-hata", table, totals, payment);
-
-  await barcode.fill(" bk-d000002 ");
-  await page.keyboard.press("Enter");
-  const longRow = table.getByRole("row", { name: new RegExp(longName) });
-  await longRow.waitFor();
-  assert.equal(await longRow.getByRole("cell", { name: "6,284 g", exact: true }).count(), 1);
-  assert.equal(await longRow.getByRole("cell", { name: "30.285,00 TL", exact: true }).count(), 1);
-  const fits = await longRow.getByRole("rowheader").evaluate((cell) => {
-    const range = document.createRange();
-    range.selectNode(cell.firstChild);
-    const bounds = cell.getBoundingClientRect();
-    return [...range.getClientRects()].every((rect) => rect.right <= bounds.right && rect.bottom <= bounds.bottom);
-  });
-  assert.ok(fits, "Uzun ürün adı hücreye sığmalı.");
-  await payment.getByLabel("Ödeme yöntemi").selectOption("Kart");
-  await payment.getByText("Kart tutarı", { exact: true }).waitFor();
-  assert.equal(await payment.getByText("31.535,00 TL", { exact: true }).count(), 1);
-  await barcode.focus();
-  await capture(page, "uzun-urun", table, totals, payment);
-
-  await barcode.fill("BK-D000002");
-  await page.keyboard.press("Enter");
-  await page.getByRole("alert").getByText("Bu örnek ürün zaten sepette.").waitFor();
-  assert.equal(await table.getByRole("rowheader").count(), 2);
-  await longRow.getByRole("button", { name: /ürününü çıkar/ }).click();
-  assert.equal(await table.getByRole("rowheader").count(), 1);
-  await page.getByRole("button", { name: "Sepeti temizle" }).click();
-  await table.getByText("Sepet boş", { exact: true }).waitFor();
-  assert.equal(await payment.getByText("0,00 TL", { exact: true }).count(), 1);
-  await capture(page, "bos-sepet", table, totals, payment);
-  await page.getByRole("navigation").getByRole("link", { name: "Stok", exact: true }).click();
-  await page.getByRole("heading", { level: 1, name: "Stok", exact: true }).waitFor();
-  await page.getByText("Henüz ürün kartı yok.").waitFor();
-  await page.getByRole("navigation").getByRole("link", { name: "Hızlı Satış", exact: true }).click();
-  await table.getByRole("rowheader", { name: /Gümüş kolye ucu/ }).waitFor();
-  assert.equal(new URL(page.url()).pathname, "/panel/satis");
-  assert.equal(await table.getByRole("rowheader").count(), 1);
-
-  assert.equal((await page.goto(WEB_BASE_URL + "/")).status(), 200);
-  const homeHeading = page.getByRole("heading", { level: 1, name: "Bilsoft Kuyumculuk" });
-  const homeLayout = await homeHeading.evaluate((heading) => ({
-    display: getComputedStyle(heading.closest("main")).display,
-    justifyItems: getComputedStyle(heading.closest("main")).justifyItems,
-    textAlign: getComputedStyle(heading).textAlign,
-  }));
-  assert.deepEqual(homeLayout, { display: "grid", justifyItems: "center", textAlign: "center" });
-  await capture(page, "ana-sayfa", homeHeading);
-
-  console.log("Örnek başlangıç 1.250,00 TL. Klavyeyle 2 px odak, boş/bilinmeyen/yinelenen barkod hatası, " +
-    "uzun ürün 6,284 g ve 30.285,00 TL, kart toplamı 31.535,00 TL; boş sepet 0,00 TL, yeniden açılışta 1 örnek ürün. " +
-    "Menü solda, bağlantılar dikey, panel başlığı içeriğin solunda ve ana sayfa başlığı ortada.");
 }
 
 async function readPrice(url) {
@@ -204,7 +123,6 @@ async function prices(page) {
     "İlk 503 sonrasında UNAVAILABLE, boş alanlar ve bağlantı açıklaması.");
 }
 
-const cases = { "PANEL-SALE": sale, "PANEL-PRICES": prices };
 await mkdir(WEB_EVIDENCE_DIR, { recursive: true });
 const browser = await chromium.launch(PLAYWRIGHT_CHANNEL ? { channel: PLAYWRIGHT_CHANNEL } : {});
 console.log(`${testId} | Playwright ${require("playwright/package.json").version} | Chromium ${browser.version()}`);
@@ -219,20 +137,17 @@ try {
   context.on("request", (request) => {
     const url = new URL(request.url());
     const session = url.pathname === "/api/panel/session";
-    const priceRead = scenario === "PANEL-PRICES" &&
-      [pricePath, "/api/panel/branches/1/price-rule"].includes(url.pathname);
-    const stockRead = scenario === "PANEL-SALE" && url.pathname === "/api/panel/branches/1/inventory" &&
-      new URL(request.frame().url()).pathname === "/panel/stok";
-    if (request.method() !== "GET" || (url.pathname.startsWith("/api/") && !session && !priceRead && !stockRead)) {
+    const priceRead = [pricePath, "/api/panel/branches/1/price-rule"].includes(url.pathname);
+    if (request.method() !== "GET" || (url.pathname.startsWith("/api/") && !session && !priceRead)) {
       forbidden.push(`${request.method()} ${url.pathname}`);
     }
   });
   page.on("pageerror", (error) => pageErrors.push(error.message));
   try {
-    await cases[scenario](page);
+    await prices(page);
     assert.deepEqual(forbidden, []);
     assert.deepEqual(pageErrors, []);
-    console.log("Panel önizlemelerinde yazım gönderilmedi. Oturum, fiyat ve stok okumaları ziyaret edilen ekranlarla sınırlı.");
+    console.log("Fiyat ekranında yalnız oturum ve fiyat okumaları gönderildi.");
     await context.tracing.stop();
   } catch (error) {
     await context.tracing.stop({ path: join(WEB_EVIDENCE_DIR, `${testId}-trace.zip`) });

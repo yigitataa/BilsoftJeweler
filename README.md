@@ -94,6 +94,12 @@ python3 -B scripts/local_ports.py 3000 && PRICING_API_URL=http://127.0.0.1:5080 
 
 Mevcut kurulumda envanterden sonra `004_cash_register.sql` uygulanır. API, üyelikteki `can_open_cash`, `can_write_cash_movement` ve `can_close_cash` izinlerini kullanır. [05 manuel kabul ve örnek değerler](docs/verification/panel-05.md#manuel-kabul)
 
+## Barkodla nakit satış ve tam iade
+
+`/panel/satis` seçili şubede tek fiziksel parçayı barkodla bulur. Ürün kartının sabit TL fiyatı onaylanınca sunucu tutarı satış satırına kaydeder. `sales.create` izni ve bugünün İstanbul iş gününe ait açık kasa gerekir. Satışın referansı stok çıkışı ve nakit tahsilatıyla bağlantılıdır.
+
+`sales.return` izni olan yönetici asıl satış referansıyla parçanın tam iadesini kaydeder. Orijinal tutar bugünün açık kasasından düşer ve parça yeniden satılabilir. Mevcut kurulumda `004_cash_register.sql` sonrasında `005_sales.sql` uygulanır. [06 manuel kabul](docs/verification/panel-06.md#manuel-kabul)
+
 ## TV ve vitrin
 
 `/tv` ve `/vitrin` varsayılan olarak `demo` şubesini gösterir. Başka bir şube için `/tv/<slug>` veya `/vitrin/<slug>` kullan. Web sunucusu aynı kamu REST adresini API'ye iletir. API farklı bir adreste çalışıyorsa web sürecini başlatırken `PRICING_API_URL` değerini ayarla. Varsayılan değer `http://127.0.0.1:5080`'dir.
@@ -131,6 +137,7 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/001_pricing.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/002_branch_authorization.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/003_inventory.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/004_cash_register.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/005_sales.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 

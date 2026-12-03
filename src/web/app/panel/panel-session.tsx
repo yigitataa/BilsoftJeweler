@@ -196,7 +196,6 @@ export function PanelSession({ children }: { children: ReactNode }) {
           <button className={styles.secondaryButton} type="button" disabled={loggingOut} onClick={logout}>Çıkış yap</button>
           {logoutError && <p className={styles.error} role="alert">Çıkış tamamlanamadı. Tekrar deneyin.</p>}
         </div>
-        <span className={styles.previewBadge}>Tezgâh önizlemesi</span>
       </aside>
       <main className={styles.main} id="panel-content" tabIndex={-1}>
         {branch ? (

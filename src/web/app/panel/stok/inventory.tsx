@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
 import panel from "../panel.module.css";
 import { stockBarcode } from "./code128";
@@ -8,16 +9,11 @@ import { StockLabel } from "./stock-label";
 import styles from "./stock.module.css";
 
 type Product = { id: string; sku: string; name: string; category: string; fineness: number; salePriceTry: string };
-type Piece = { productId: string; barcode: string; fineness: number; physicalGrams: string; metalGrams: string; fineGrams: string };
+type Piece = { productId: string; barcode: string; fineness: number; physicalGrams: string; metalGrams: string; fineGrams: string; available: boolean };
 type Snapshot = { permissions: { canWriteCatalog: boolean; canReceiveStock: boolean }; products: Product[]; pieces: Piece[] };
 type Notice = { text: string; error?: boolean };
 type Action = "product" | "receipt" | "search" | "label";
 
-const integers = new Intl.NumberFormat("tr-TR");
-const decimalText = (value: string, unit: string) => {
-  const [whole, fraction] = value.split(".");
-  return `${integers.format(BigInt(whole))},${fraction} ${unit}`;
-};
 const formText = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const decimalInput = (form: FormData, key: string) => formText(form, key).replace(",", ".");
 
@@ -184,7 +180,10 @@ export function Inventory() {
   const { products, pieces, permissions } = snapshot;
   const productMap = new Map(products.map((item) => [item.id, item]));
   const counts = new Map<string, number>();
-  for (const piece of pieces) counts.set(piece.productId, (counts.get(piece.productId) ?? 0) + 1);
+  for (const piece of pieces) {
+    if (piece.available) counts.set(piece.productId, (counts.get(piece.productId) ?? 0) + 1);
+  }
+  const availableCount = pieces.filter((piece) => piece.available).length;
   const visiblePieces = found ? [found] : searchMessage ? [] : pieces;
   const toggle = (form: "product" | "receipt") => {
     setNotice(undefined);
@@ -258,7 +257,7 @@ export function Inventory() {
       <section className={panel.surface} aria-labelledby="pieces-title">
         <header className={`${panel.sectionBar} ${styles.piecesHeader}`}>
           <div className={panel.sectionTitle}>
-            <h2 id="pieces-title">Tekil parçalar</h2><span className={panel.counter} data-testid="stock-total">{pieces.length} parça</span>
+            <h2 id="pieces-title">Tekil parçalar</h2><span className={panel.counter} data-testid="stock-total">{availableCount} parça</span>
           </div>
           <form className={styles.search} aria-label="Barkod arama" onSubmit={search}>
             <label htmlFor="stock-barcode">Barkod</label>
@@ -278,7 +277,7 @@ export function Inventory() {
             <tbody>
               {visiblePieces.map((piece) => (
                 <tr key={piece.barcode}>
-                  <th scope="row" className={styles.product}>{productMap.get(piece.productId)?.name ?? "Parça"}<code>{piece.barcode}</code></th>
+                  <th scope="row" className={styles.product}>{productMap.get(piece.productId)?.name ?? "Parça"}<code>{piece.barcode}</code>{!piece.available && <span>Satıldı</span>}</th>
                   <td className={panel.numeric}>{decimalText(piece.physicalGrams, "g")}</td>
                   <td className={panel.numeric}>{decimalText(piece.metalGrams, "g")}</td>
                   <td className={panel.numeric}>{decimalText(piece.fineGrams, "g")}</td>

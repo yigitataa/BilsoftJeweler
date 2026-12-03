@@ -62,6 +62,20 @@ def verify_layout(db):
     equal("Boş envanter", "0|0|0", totals(db))
 
 
+def seed_legacy_stock(db):
+    db.sql("""
+        INSERT INTO inventory.product (branch_id, id, sku, name, category, fineness, sale_price_try)
+        VALUES (1, '04000000-0000-4000-8000-000000000001', 'DEMO-GMS-01', 'Gümüş kolye ucu', 'Kolye ucu', 925, 1250);
+        WITH piece AS (
+            INSERT INTO inventory.piece (branch_id, product_id, request_id, fineness, physical_grams, metal_grams)
+            VALUES (1, '04000000-0000-4000-8000-000000000001', gen_random_uuid(), 925, 2.5, 2.5)
+            RETURNING id
+        )
+        INSERT INTO inventory.stock_movement (branch_id, piece_id, kind, actor_subject)
+        SELECT 1, id, 'received', 'fixture-a' FROM piece;
+        """, role=MIGRATION_ROLE)
+
+
 def migrate_existing(db):
     db.file("db/migrations/001_pricing.sql", MIGRATION_ROLE)
     db.file("db/migrations/002_branch_authorization.sql", MIGRATION_ROLE)
@@ -75,6 +89,8 @@ def migrate_existing(db):
         SELECT count(*) FROM pricing.branch_membership WHERE can_write_catalog OR can_receive_stock
         """))
     verify_layout(db)
+    for migration in ("004_cash_register.sql", "005_sales.sql"):
+        db.file("db/migrations/" + migration, MIGRATION_ROLE)
     with db.api(fixture=True) as (api, _):
         equal("Eski üyelik fiyat yetkisi", {"ruleVersion": 1, "spread": 0.01},
               http(api, f"{BASE}/1/price-rule", 200, headers={"X-Test-Subject": "fixture-a"}))
@@ -91,6 +107,7 @@ def completed_receipt(db, api):
     equal("Parça, bağımsız ağırlıklar ve dört ondalık gösterim", {
         "productId": item["id"], "barcode": "BK-D000001", "fineness": 925,
         "physicalGrams": "2.500", "metalGrams": "2.500", "fineGrams": "2.3125",
+        "available": True,
     }, piece)
     equal("PostgreSQL altı ondalık has gram ve bir giriş hareketi",
           "2.312500|received|fixture-a", db.sql("""
@@ -99,7 +116,8 @@ def completed_receipt(db, api):
         """, role=MIGRATION_ROLE))
     equal("Parça ve hareket sayısı", "1|1|1", totals(db))
     for path in ("/pieces/BK-D000001", "/pieces/BK-D000001/label", "/pieces/BK-D000001/label"):
-        equal("Aynı parça ve barkod", piece, call(api, path))
+        equal("Aynı parça ve barkod, ürün adı ve fiyat",
+              piece | {"productName": item["name"], "salePriceTry": item["salePriceTry"]}, call(api, path))
     equal("Yeniden baskı sonrasında sayaçlar", "1|1|1", totals(db))
 
     second = call(api, "/pieces", 201, data=receipt(item, physical="2.500", metal="1.001"))

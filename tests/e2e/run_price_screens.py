@@ -37,7 +37,7 @@ CASES = {
 }
 
 PANEL_CASES = {
-    "PANEL-SALE": "Panel yerleşimi, klavye odağı, uzun ürün, sepet ve ödeme özeti; boş ve hatalı barkod",
+    "PANEL-SALE": "Klavye barkodu, sabit fiyat, nakit satış, aynı anahtarla tekrar, tam iade ve kapalı kasada ret",
     "PANEL-STOCK": "Kalıcı kart, ağırlıkları ayrı tekil stok, Code 128 etiket ve barkod arama",
     "PANEL-CASH": "Kalıcı açılış, nakit hareketleri, ayrı POS, sayım farkı ve kapanış",
     "PANEL-PRICES": "Gerçek kamu API'siyle boş, taze ve eski yayın; ilk HTTP hatasında UNAVAILABLE",
@@ -187,6 +187,8 @@ def run_panel_case(case, evidence):
                   "PostgreSQL, HTTPS OIDC ve varsa kur girdileri sentetik.", flush=True)
             if case.startswith(("PANEL-STOCK", "I04-")):
                 script = "inventory_screens"
+            elif case.startswith("PANEL-SALE"):
+                script = "sale_screens"
             elif case.startswith(("PANEL-CASH", "C05-")):
                 script = "cash_screens"
             else:

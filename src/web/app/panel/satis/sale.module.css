@@ -1,0 +1,57 @@
+.content {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+
+.content p {
+  margin: 0;
+}
+
+.content dl {
+  padding-inline: 0;
+}
+
+.content .paymentTotal {
+  padding-inline: 0.75rem;
+}
+
+.content > button,
+.receipt > button {
+  justify-self: start;
+}
+
+.reference,
+.receipt {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.reference,
+.refundDetails {
+  max-width: 33rem;
+}
+
+.reference input,
+.receipt input {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.receipt {
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+}
+
+@media (max-width: 1050px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

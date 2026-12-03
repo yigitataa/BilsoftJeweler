@@ -7,7 +7,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from postgres_inventory import product, receipt, call as inventory_call
+from postgres_inventory import seed_legacy_stock, totals as stock_totals, call as inventory_call
 from postgres_pricing import APP_ROLE, MIGRATION_ROLE, ROOT, TESTS, Blocked, Cluster, equal, http, wait_for
 
 NEW_MIGRATION = "db/migrations/004_cash_register.sql"
@@ -73,14 +73,19 @@ def existing(db):
            role=MIGRATION_ROLE)
     db.seed_rate()
     before_prices = db.persisted_rows()
+    seed_legacy_stock(db)
+    before = stock_totals(db)
+    db.file(NEW_MIGRATION, MIGRATION_ROLE)
+    verify_layout(db)
+    equal("Mevcut fiyat verileri aynı", before_prices, db.persisted_rows())
+    equal("Ürün, tekil parça ve hareket sayısı aynı", before, stock_totals(db))
+    db.file("db/migrations/005_sales.sql", MIGRATION_ROLE)
     with db.api(fixture=True) as (api, _):
-        item = product(api)
-        inventory_call(api, "/pieces", 201, data=receipt(item))
-        before = inventory_call(api)
-        db.file(NEW_MIGRATION, MIGRATION_ROLE)
-        verify_layout(db)
-        equal("Mevcut fiyat verileri aynı", True, db.persisted_rows() == before_prices)
-        equal("Ürün, tekil parça, üyelik ve yetki aynı", before, inventory_call(api))
+        inventory = inventory_call(api)
+        equal("Eski kart, barkod, stok ve üyelik erişilebilir",
+              ["DEMO-GMS-01", "BK-D000001", True, {"canWriteCatalog": True, "canReceiveStock": True}],
+              [inventory["products"][0]["sku"], inventory["pieces"][0]["barcode"],
+               inventory["pieces"][0]["available"], inventory["permissions"]])
         equal("Yeni kasa izinleri varsayılan kapalı", {"canOpen": False, "canWriteMovement": False, "canClose": False},
               call(api)["permissions"])
 

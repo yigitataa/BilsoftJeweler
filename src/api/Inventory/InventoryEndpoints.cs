@@ -33,8 +33,8 @@ internal static partial class InventoryEndpoints
     private static Task<IResult> ReadPieceAsync(long branchId, string barcode, HttpContext context, bool label) =>
         UseStoreAsync(context, async (store, subject, cancel) =>
         {
-            var code = barcode.Trim().ToUpperInvariant();
-            if (!BarcodeFormat().IsMatch(code))
+            var code = NormalizeBarcode(barcode);
+            if (code is null)
             {
                 return Results.BadRequest(new { status = "invalid_barcode" });
             }
@@ -130,6 +130,12 @@ internal static partial class InventoryEndpoints
 
     [GeneratedRegex(@"\ABK-D[0-9]{6}(?:[0-9]{2}){0,3}\z")]
     private static partial Regex BarcodeFormat();
+
+    internal static string? NormalizeBarcode(string? value)
+    {
+        var code = value?.Trim().ToUpperInvariant();
+        return code is not null && BarcodeFormat().IsMatch(code) ? code : null;
+    }
 
     [GeneratedRegex(@"\A[0-9]+(?:\.[0-9]+)?\z")]
     private static partial Regex DecimalFormat();

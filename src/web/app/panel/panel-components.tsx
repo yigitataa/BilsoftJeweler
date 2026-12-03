@@ -1,7 +1,7 @@
 import styles from "./panel.module.css";
 
 export function PanelHeading({
-  title, description, source = "Sentetik veri",
+  title, description, source,
 }: {
   title: string;
   description: string;
@@ -13,7 +13,7 @@ export function PanelHeading({
         <h1 className={styles.title}>{title}</h1>
         <p>{description}</p>
       </div>
-      <span className={styles.sourceLabel}>{source}</span>
+      {source && <span className={styles.sourceLabel}>{source}</span>}
     </header>
   );
 }

@@ -1,6 +1,7 @@
 using Bilsoft.Kuyumculuk.Api.Cash;
 using Bilsoft.Kuyumculuk.Api.Inventory;
 using Bilsoft.Kuyumculuk.Api.Pricing;
+using Bilsoft.Kuyumculuk.Api.Sales;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
@@ -51,6 +52,7 @@ public static class ApiApplication
             builder.Services.AddSingleton<InventoryStore>();
             builder.Services.AddSingleton<CashClock>();
             builder.Services.AddSingleton<CashStore>();
+            builder.Services.AddSingleton<SaleStore>();
         }
 
         var demo = builder.Configuration.GetSection("DemoPrices");
@@ -97,6 +99,7 @@ public static class ApiApplication
         app.MapPriceRuleEndpoints();
         app.MapInventoryEndpoints();
         app.MapCashEndpoints();
+        app.MapSaleEndpoints();
 
         if (useTestStore)
         {

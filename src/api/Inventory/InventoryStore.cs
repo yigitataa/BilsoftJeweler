@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Npgsql;
 using static Bilsoft.Kuyumculuk.Api.DatabaseCommands;
 
@@ -8,7 +9,10 @@ namespace Bilsoft.Kuyumculuk.Api.Inventory;
 internal sealed class InventoryStore(NpgsqlDataSource dataSource)
 {
     private const string ProductColumns = "id, sku, name, category, fineness, sale_price_try";
-    private const string PieceColumns = "product_id, barcode, fineness, physical_grams, metal_grams, fine_grams";
+    private const string PieceColumns = """
+        piece.product_id, piece.barcode, piece.fineness, piece.physical_grams, piece.metal_grams,
+        piece.fine_grams, piece.active_sale_id IS NULL
+        """;
 
     public async Task<InventorySnapshot?> ReadAsync(string subject, long branchId, CancellationToken cancellationToken)
     {
@@ -56,10 +60,25 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
             return new(permissions is null ? "not_found" : "forbidden");
         }
 
-        await using var command = Command(transaction,
-            $"SELECT {PieceColumns} FROM inventory.piece WHERE branch_id = $1 AND barcode = $2", branchId, barcode);
+        var match = await FindByBarcodeAsync(transaction, branchId, barcode, cancellationToken);
+        return match is null ? new("not_found") : new("found", match.Piece with
+        {
+            ProductName = match.ProductName,
+            SalePriceTry = match.SalePrice.ToString("F2", CultureInfo.InvariantCulture)
+        });
+    }
+
+    internal static async Task<InventoryMatch?> FindByBarcodeAsync(NpgsqlTransaction transaction, long branchId,
+        string barcode, CancellationToken cancellationToken)
+    {
+        await using var command = Command(transaction, $"""
+            SELECT {PieceColumns}, piece.id, product.name, product.sale_price_try
+            FROM inventory.piece JOIN inventory.product ON (product.branch_id, product.id) = (piece.branch_id, piece.product_id)
+            WHERE piece.branch_id = $1 AND piece.barcode = $2
+            """, branchId, barcode);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? new("found", ReadPiece(reader)) : new("not_found");
+        return await reader.ReadAsync(cancellationToken) ?
+            new(reader.GetInt64(7), ReadPiece(reader), reader.GetString(8), reader.GetDecimal(9)) : null;
     }
 
     public async Task<InventoryResult<Product>> CreateProductAsync(string subject, long branchId,
@@ -119,7 +138,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
             if (await reader.ReadAsync(cancellationToken))
             {
                 piece = ReadPiece(reader);
-                pieceId = reader.GetInt64(6);
+                pieceId = reader.GetInt64(7);
             }
         }
 
@@ -136,7 +155,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
                 return new("not_found");
             }
 
-            return reader.GetBoolean(6) ? new("replayed", ReadPiece(reader)) : new("receipt_conflict");
+            return reader.GetBoolean(7) ? new("replayed", ReadPiece(reader)) : new("receipt_conflict");
         }
 
         await ExecuteAsync(transaction, cancellationToken, """
@@ -164,7 +183,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
         reader.GetString(2), reader.GetString(3), reader.GetInt16(4), Format(reader, 5, "F2"));
 
     private static StockPiece ReadPiece(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetString(1),
-        reader.GetInt16(2), Format(reader, 3, "F3"), Format(reader, 4, "F3"), Format(reader, 5, "0.0000##"));
+        reader.GetInt16(2), Format(reader, 3, "F3"), Format(reader, 4, "F3"), Format(reader, 5, "0.0000##"), reader.GetBoolean(6));
 
     private static string Format(NpgsqlDataReader reader, int index, string format) =>
         reader.GetDecimal(index).ToString(format, CultureInfo.InvariantCulture);
@@ -173,7 +192,11 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
 internal sealed record InventoryPermissions(bool CanWriteCatalog, bool CanReceiveStock);
 internal sealed record InventorySnapshot(InventoryPermissions Permissions, List<Product> Products, List<StockPiece> Pieces);
 internal sealed record Product(Guid Id, string Sku, string Name, string Category, short Fineness, string SalePriceTry);
-internal sealed record StockPiece(Guid ProductId, string Barcode, short Fineness, string PhysicalGrams, string MetalGrams, string FineGrams);
+internal sealed record StockPiece(Guid ProductId, string Barcode, short Fineness, string PhysicalGrams, string MetalGrams,
+    string FineGrams, bool Available,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProductName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SalePriceTry = null);
+internal sealed record InventoryMatch(long PieceId, StockPiece Piece, string ProductName, decimal SalePrice);
 internal sealed record ProductInput(string Sku, string Name, string Category, short Fineness, decimal SalePrice);
 internal sealed record ReceiptInput(Guid ProductId, Guid RequestId, decimal PhysicalGrams, decimal MetalGrams);
 internal sealed record InventoryResult<T>(string Status, T? Value = default) where T : class;

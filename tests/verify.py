@@ -22,6 +22,7 @@ sys.path[:0] = [str(ROOT / "tests/integration"), str(ROOT / "tests/e2e")]
 from postgres_pricing import CASES as DATABASE_CASES, Cluster
 from postgres_inventory import CASES as INVENTORY_CASES
 from postgres_cash import CASES as CASH_CASES
+from postgres_sales import CASES as SALES_CASES
 from run_price_screens import CASES as BROWSER_CASES, web_server
 
 
@@ -158,7 +159,8 @@ def verify(run, browser_dependencies):
             run.skip([test_id], "Migration veya gerekli Release derlemesi tamamlanmadı.")
             succeeded = False
 
-    for cases, script in ((INVENTORY_CASES, "postgres_inventory.py"), (CASH_CASES, "postgres_cash.py")):
+    for cases, script in ((INVENTORY_CASES, "postgres_inventory.py"), (CASH_CASES, "postgres_cash.py"),
+                          (SALES_CASES, "postgres_sales.py")):
         for test_id in cases:
             if migration and api and test_host:
                 succeeded = run.execute(test_id, PYTHON, f"tests/integration/{script}", test_id,

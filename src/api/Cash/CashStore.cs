@@ -95,7 +95,7 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
         }, cancel);
 
     // The sales/refunds caller owns the open transaction and commits or rolls it back with its other writes.
-    // Call before locking sale/stock records to maintain a consistent lock order. No HTTP route publishes these kinds.
+    // Acquire the branch lock before taking any sale or stock locks. No cash HTTP route publishes these kinds.
     public async Task<CashResult<CashMovement>> AppendCommerceMovementAsync(NpgsqlTransaction transaction,
         string subject, long branchId, CommerceCashInput entry, CancellationToken cancel)
     {
@@ -195,7 +195,7 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
             new("movement_conflict");
     }
 
-    private static Task LockBranchAsync(NpgsqlTransaction transaction, long branchId, CancellationToken cancel) =>
+    internal static Task LockBranchAsync(NpgsqlTransaction transaction, long branchId, CancellationToken cancel) =>
         // Pricing holds positive branch keys. Cash uses the corresponding negative keys for all its writes.
         ExecuteAsync(transaction, cancel, "SELECT pg_advisory_xact_lock(-$1::bigint)", branchId);
 
