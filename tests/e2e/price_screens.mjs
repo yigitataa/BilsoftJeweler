@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -262,6 +262,33 @@ async function unavailable(displays) {
   }
 }
 
+async function goldApiPublication(displays, refresh) {
+  const first = await readApi();
+  const original = { amount: "5265.00", version: "1", status: "FRESH", observed: first.observedAt };
+  assert.deepEqual([first.symbol, first.unit, first.direction, first.status],
+    ["XAU_FINE_GRAM", "TRY_PER_FINE_GRAM", "SELL", "FRESH"]);
+  for (const { page, initial, name } of displays) {
+    assert.deepEqual(initial, first);
+    await waitForPrice(page, original);
+    assert.deepEqual(await readPrice(page), original);
+    console.log(`${name} ilk GoldAPI yayını`, original);
+  }
+
+  if (refresh) await writeFile(process.env.WEB_GOLD_REFRESH_PATH, "refresh");
+  const final = refresh ? { amount: "5355.00", version: "2", status: "FRESH" } : { ...original, status: "STALE" };
+  await Promise.all(displays.map(({ page }) => waitForPrice(page, final, 20_000)));
+  if (!refresh) await new Promise((resolve) => setTimeout(resolve, 250));
+  const api = await readApi();
+  assert.deepEqual([api.amount, String(api.publicationVersion), api.status], [final.amount, final.version, final.status]);
+  assert.equal(refresh, Date.parse(api.observedAt) > Date.parse(first.observedAt));
+  for (const { page, name } of displays) {
+    const observed = await readPrice(page);
+    assert.deepEqual(observed, { ...final, observed: api.observedAt });
+    console.log(`${name} son GoldAPI yayını`, observed);
+  }
+  await Promise.all(displays.map((display) => captureViewport(display, `${testId}-${display.aspect}.png`)));
+}
+
 // Katalog kimliğini senaryoya bağlar. Kontrollü hata yalnız ayrı CI denemesinde seçilir.
 const cases = {
   "WEB-01": firstRead,
@@ -272,6 +299,8 @@ const cases = {
   "WEB-05": unavailable,
   "WEB-05[16x9]": viewport,
   "WEB-05[9x16]": viewport,
+  "WEB-GOLD[refresh]": (displays) => goldApiPublication(displays, true),
+  "WEB-GOLD[retention]": (displays) => goldApiPublication(displays, false),
   "S-03[playwright-failure]": async ([{ page }]) => {
     assert.equal(await page.title(), "Kontrollü CI hatası", "Playwright CI failure probe");
   },

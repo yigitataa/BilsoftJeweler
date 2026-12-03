@@ -42,6 +42,8 @@ Kimlikler Mimari Başlangıç ve Test Rehberi’nin ortam tablosundan (s. 4) ve 
 | WEB-03 | Son geçerli yayın, 90 sn eşiğinde `STALE` gösterilir. | Playwright `WEB-03` |
 | WEB-04 | Kesintide son değer korunur ve gecikmiş v1, v2’yi ezmez. | Playwright `WEB-04[older-http]`, `WEB-04[reconnect]` |
 | WEB-05 | Yatay ve dikey boyutlarda tutar/durum sığar, ekran görüntüsü saklanır. | Playwright `WEB-05[16x9]`, `WEB-05[9x16]`. Eski `WEB-05` adı veri yokluğu regresyonunu korur. Gerçek TV’de okunabilirlik ayrıca manuel kontrol edilir. |
+| WEB-GOLD[refresh] | GoldAPI XAU/TRY gram tutarı ve kaynak zamanı PostgreSQL üzerinden iki ekrana ulaşır. Yeni kur ikinci yayın oluşturur ve istek sınırı uygulanır. | Kontrollü sağlayıcı taşımasıyla Playwright `WEB-GOLD[refresh]`. |
+| WEB-GOLD[retention] | Yinelenen, gelecekteki ve geçersiz kur veya sağlayıcı hatası son yayını değiştirmez. Yetki/kota reddi çekimi durdurur. İki ekran 90 saniye eşiğinde `STALE` olur. | Kontrollü sağlayıcı taşımasıyla Playwright `WEB-GOLD[retention]`. |
 
 Yetki testleri iki sentetik işletme ve şubeyi gerçek PostgreSQL üzerinde kullanır. Yönetim yazımı test hostunun sentetik oturumunu kullanır. Tarayıcı testleri üretim derlemesi, gerçek Kestrel ve PostgreSQL ile çalışır.
 

@@ -57,10 +57,31 @@ public static class ApiApplication
             builder.Services.AddSingleton<DemoRateProvider>();
         }
 
+        var goldApi = builder.Configuration.GetSection("GoldApi");
+        var goldApiRequested = !useTestStore && !string.IsNullOrWhiteSpace(goldApi["ApiKey"]);
+        var goldApiSettings = goldApiRequested && database is not null ? GoldApiSettings.Read(goldApi) : null;
+        if (goldApiSettings is not null)
+        {
+            builder.Services.AddSingleton(goldApiSettings);
+            builder.Services.AddHttpClient(GoldApiFeed.ClientName, client =>
+                {
+                    client.Timeout = TimeSpan.FromSeconds(10);
+                    client.MaxResponseContentBufferSize = 64 * 1024;
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .RemoveAllLoggers();
+            builder.Services.AddHostedService<GoldApiFeed>();
+        }
+
         var app = builder.Build();
         if (!string.IsNullOrWhiteSpace(connectionString) && database is null)
         {
             app.Logger.LogWarning("Pricing database settings must use the application role.");
+        }
+
+        if (goldApiRequested && goldApiSettings is null)
+        {
+            app.Logger.LogWarning("GoldAPI is inactive. Check the pricing database and GoldApi settings.");
         }
 
         // Canlılık süreçle, hazırlık fiyat veritabanına erişim ve izinlerle ilgilidir.

@@ -88,6 +88,16 @@ npm --prefix src/web run start -- --hostname 127.0.0.1 --port 3000
 
 Her iki ekran açılır açılmaz fiyatı okur ve 5 saniyede bir sorgular. Ekranlar API'nin gönderdiği satış tutarını, kaynak zamanını (TSİ), yayın sürümünü ve güncelliği gösterir. Bağlantı kesilirse son fiyat kaynak süresi dolunca `STALE` olur. Bağlantı geri geldiğinde ekran yeniden okur. Geçerli bir yayın alınmadığında `UNAVAILABLE` görünür.
 
+## GoldAPI.io canlı kur bağlantısı
+
+[GoldAPI.io](https://www.goldapi.io/) anahtarını proje kökündeki yerel `.env` dosyasında `GoldApi__ApiKey` alanına ekle. `GoldApi__BusinessId` ve `GoldApi__BranchId` yayınlanacak şubeyi belirler. `.env.example` içindeki değerler, aşağıdaki sentetik fixture ile oluşturulan `demo` şubesine aittir. `ConnectionStrings__Pricing` bu şubenin yer aldığı yerel PostgreSQL'e `bilsoft_app` rolüyle bağlanmalı. `.env` dosyasını kabuğa yükledikten sonra API'yi yeniden başlat. Anahtar yalnızca API sürecinde kullanılır.
+
+API açılışta `XAU/TRY` spot kurunu çeker ve varsayılan olarak 45 saniyede bir sorgular. Geliştirme için varsayılan bütçe süreç başına 5 istektir. `GoldApi__PollIntervalSeconds` ve `GoldApi__MaxRequestsPerRun` ile ikisini de ayarlayabilirsin. Süreç her başlatıldığında bütçe yeniden başlar. `GoldApi__MaxRequestsPerRun=0` süreç sınırını kaldırır. Sürekli çekim için sağlayıcı kotasını kontrol et ve tek bir API örneğinde etkinleştir.
+
+Sağlayıcının `price_per_unit.gram` alanı ham tutar, `timestamp` alanı UTC gözlem zamanıdır. Yayına mevcut şube makası ve 5 TL yuvarlama kuralı uygulanır. `/tv` ve `/vitrin` bu yayını mevcut kamu fiyat adresinden okur. Sağlayıcı yanıtı geçersizse veya erişim kesilirse son yayın korunur ve kaynak zamanı 90 saniyeye ulaşınca `STALE` olur. İlk kur kaydı yoksa `UNAVAILABLE` görünür. Anahtar boşken otomatik çekim devre dışıdır. HTTP 401 veya 403 gelirse çekim durur. API logları sağlayıcı durumunu ve yayın sürümünü gösterir.
+
+Yerel kabul için iki ekranı aç, API logunda `GoldAPI publication updated` mesajını bekle ve iki ekranda tutarın, kaynak zamanının ve yayın sürümünün eşleştiğini doğrula. `FRESH` durumunu görmek için sağlayıcının kaynak zamanı 90 saniyeden genç olmalı. Üretimde herkese açık yayın kapsamını [sağlayıcının kullanım koşulları](https://www.goldapi.io/kb/tos) ile doğrula.
+
 ## PostgreSQL fiyat akışı
 
 PostgreSQL yöneticisiyle, proje kökünden rolleri bir kez oluştur. Örnekteki `bilsoft_pricing` boş ve bu uygulamaya ayrılmış bir veritabanıdır. Yerel PostgreSQL kimlik doğrulama ayarların gerektiriyorsa bağlantı seçeneklerini ve rol kimlik bilgilerini kendi ortamından ver.
@@ -176,6 +186,8 @@ npm --prefix src/web exec -- playwright install chromium
 ```
 
 Kurulu Google Chrome ile koşmak için `PLAYWRIGHT_CHANNEL=chrome` kullan. [Koşu kayıtlarında](docs/verification/web/README.md) iki ekranın ölçümleri ve ekran görüntüleri yer alır.
+
+`WEB-GOLD[refresh]` ve `WEB-GOLD[retention]` için ayrıca Release test projesini derle. Aynı koşucu bu senaryolarda yalnızca dış GoldAPI HTTP taşımasını kontrollü yanıtlarla değiştirir. PostgreSQL, API ve Next.js üretim akışı kullanılır. Sağlayıcı anahtarı ve internet bağlantısı gerekmez.
 
 ## Demo fiyat testleri
 

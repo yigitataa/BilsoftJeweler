@@ -71,7 +71,8 @@ class Cluster:
     def __init__(self, directory):
         self.directory = Path(directory)
         self.admin = pwd.getpwuid(os.geteuid()).pw_name
-        self.env = {key: value for key, value in os.environ.items() if not key.startswith("PG")}
+        self.env = {key: value for key, value in os.environ.items()
+                    if not key.upper().startswith(("PG", "GOLDAPI__", "GOLDAPI:"))}
         self.env.update(
             LC_ALL="C",
             ASPNETCORE_ENVIRONMENT="Production",
@@ -187,9 +188,11 @@ class Cluster:
 
     # Seçime göre üretim Kestrel veya sentetik oturumlu test hostu başlatır. Adresi süreç kaydından bulur.
     @contextmanager
-    def api(self, fixture=False):
+    def api(self, fixture=False, gold_fixture=None):
         args = ("dotnet", str(TESTS), "auth-host") if fixture else (
             "dotnet", str(API), "--urls", "http://127.0.0.1:0")
+        if gold_fixture:
+            args = ("dotnet", str(TESTS), "gold-api-host", gold_fixture, str(self.directory))
         env = self.env | ({"ASPNETCORE_ENVIRONMENT": "Testing", "DOTNET_ENVIRONMENT": "Testing"} if fixture else {})
         with (self.directory / "api.log").open("w+") as log:
             process = subprocess.Popen(args, cwd=ROOT, env=env, stdout=log, stderr=log)

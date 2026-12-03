@@ -20,6 +20,11 @@ internal static class PriceTestRunner
             return 0;
         }
 
+        if (args is ["gold-api-host", var scenario, var directory])
+        {
+            return await GoldApiFixture.RunHostAsync(scenario, directory);
+        }
+
         // Sayı biçimi regresyonlarını yakalamak için testleri Türkçe süreç kültürüyle çalıştır.
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
         string? report = null;

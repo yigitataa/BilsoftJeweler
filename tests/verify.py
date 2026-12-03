@@ -168,6 +168,10 @@ def verify(run, browser_dependencies):
             browser_ready = run.execute("install-browser", *install, "chromium")
         if browser_ready:
             for test_id in cases:
+                if test_id.startswith("WEB-GOLD") and not test_host:
+                    run.skip([test_id], "GoldAPI taşıma fixture'ı için test derlemesi gerekli.")
+                    succeeded = False
+                    continue
                 succeeded = run.browser(test_id) and succeeded
             return int(not succeeded)
     run.skip(cases, "Migration, derleme veya tarayıcı kurulumu tamamlanmadı.")

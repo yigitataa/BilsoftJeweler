@@ -15,7 +15,7 @@ from urllib.request import urlopen
 
 # PostgreSQL ve Kestrel kurulumunu entegrasyon koşucusundan kullan.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integration"))
-from postgres_pricing import API, ROOT, Blocked, Cluster, equal, http, utc_now, wait_for
+from postgres_pricing import API, ROOT, TESTS, Blocked, Cluster, equal, http, public_price, utc_now, wait_for
 
 
 # Katalog kimlikleri ve beklenen tarayıcı davranışları.
@@ -28,6 +28,8 @@ CASES = {
     "WEB-05": "Snapshot yokken iki ekran 200 / UNAVAILABLE ve boş alanlar",
     "WEB-05[16x9]": "1920×1080 TV ekranında tutar/durum görünür, ekran görüntüsü alınır",
     "WEB-05[9x16]": "900×1600 vitrin ekranında tutar/durum görünür, ekran görüntüsü alınır",
+    "WEB-GOLD[refresh]": "GoldAPI gram kuru iki ekranda yeni sürüme ilerler ve istek sınırında durur",
+    "WEB-GOLD[retention]": "Geçersiz yanıtlar son yayını korur, 403 çekimi durdurur ve ekranlar STALE olur",
     "S-03[playwright-failure]": "Kontrollü Playwright assertion hatası oluşur",
 }
 
@@ -76,6 +78,9 @@ def web_server(directory, api_url):
 def run_case(case, evidence):
     if not API.is_file() or not (ROOT / "src/web/.next/BUILD_ID").is_file():
         raise Blocked("Release API ve Next.js üretim derlemeleri gerekli.")
+    gold_fixture = {"WEB-GOLD[refresh]": "refresh", "WEB-GOLD[retention]": "retention"}.get(case)
+    if gold_fixture and not TESTS.is_file():
+        raise Blocked("GoldAPI taşıma fixture'ı için Release test derlemesi gerekli.")
 
     with tempfile.TemporaryDirectory(prefix="bkp-web-", dir="/tmp") as directory:
         db = Cluster(directory)
@@ -85,10 +90,13 @@ def run_case(case, evidence):
             db.create_database()
             db.migrate()
             db.seed_branches()
-            with db.api() as (api, _), web_server(directory, api) as web:
+            with db.api(gold_fixture=gold_fixture) as (api, _), web_server(directory, api) as web:
                 http(api, "/health/ready", 200, {"status": "ready"})
                 # Kursuz örnekte snapshot ekleme. Çevrimdışı güncellik örneklerinde kaynak zamanını 90 saniye eşiğine yakın seç.
-                if case != "WEB-05":
+                if gold_fixture:
+                    wait_for(lambda: public_price(api)["publicationVersion"] == 1, "GoldAPI ilk yayını")
+                    equal("Hedef dışında kalan şube", "UNAVAILABLE", public_price(api, "demo-b")["status"])
+                elif case != "WEB-05":
                     age = -78 if case in ("WEB-03", "WEB-04[reconnect]") else -1
                     db.seed_rate(observed=utc_now(age))
                 env = db.env | {
@@ -96,6 +104,7 @@ def run_case(case, evidence):
                     "WEB_API_URL": api,
                     "WEB_EVIDENCE_DIR": str(evidence),
                     "WEB_PRICE_API_DLL": str(API),
+                    "WEB_GOLD_REFRESH_PATH": str(Path(directory) / "gold-api-refresh"),
                 }
                 print("ASP.NET Core: Production Kestrel; fiyat deposu: PostgreSQL; sağlayıcı verisi: sentetik.",
                       flush=True)
@@ -109,9 +118,24 @@ def run_case(case, evidence):
                                string_agg(spread::text, ',' ORDER BY version)
                         FROM pricing.price_rule WHERE branch_id=1
                         """))
+                if result.returncode == 0 and gold_fixture:
+                    verify_gold_fixture(db, directory, gold_fixture)
                 return result.returncode
         finally:
             db.control("stop", check=False)
+
+
+def verify_gold_fixture(db, directory, scenario):
+    if scenario == "refresh":
+        time.sleep(1.1)
+    expected_requests = 2 if scenario == "refresh" else 7
+    expected_rates = "5210.125,5300.375" if scenario == "refresh" else "5210.125"
+    equal("GoldAPI istek adedi", str(expected_requests), (Path(directory) / "gold-api-requests").read_text())
+    equal("PostgreSQL ham gram kurları", expected_rates, db.sql("""
+        SELECT string_agg(raw_amount::text, ',' ORDER BY observed_at) FROM pricing.rate_snapshot WHERE branch_id=1
+        """))
+    output = (Path(directory) / "api.log").read_text()
+    equal("Test anahtarı API kaydında yok", False, "gold-api-fixture-only" in output)
 
 
 # Senaryo çıkışını başarı, hata veya eksik önkoşul olarak yorumlar ve istenirse JSON raporu yazar.
