@@ -139,10 +139,7 @@
 }
 
 .main {
-  display: block;
-  place-items: normal;
   width: min(100%, 92rem);
-  min-height: 0;
   padding: clamp(2rem, 4vh, 3.5rem) clamp(1.5rem, 2.6vw, 2.5rem) 3rem;
 }
 
