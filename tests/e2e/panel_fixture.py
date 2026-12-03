@@ -23,6 +23,9 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integration"))
 from postgres_pricing import API, ROOT, TESTS, BUSINESS_A, BUSINESS_B, Blocked, Cluster, utc_now
 
+sys.path.insert(0, str(ROOT / "scripts"))
+from local_ports import API_PORT, WEB_PORT, PortConflict, prepare_ports
+
 
 AUDIENCE = "bilsoft-panel-fixture"
 ACCOUNTS = {
@@ -31,6 +34,7 @@ ACCOUNTS = {
     "fixture-b": "B · Makas yöneticisi",
     "fixture-short": "A · Kısa oturum",
     "fixture-none": "Şube üyeliği olmayan hesap",
+    "fixture-stock": "A · Stok görevlisi",
 }
 
 
@@ -178,7 +182,7 @@ def panel_fixture(directory, web_server, *, production_api=False, manual=False):
     if not API.is_file() or (not production_api and not TESTS.is_file()) or not (ROOT / "src/web/.next/BUILD_ID").is_file():
         raise Blocked("Release API, test hostu ve Next.js üretim derlemeleri gerekli.")
     db = Cluster(directory)
-    web_port = 3003 if manual else free_port()
+    web_port = WEB_PORT if manual else free_port()
     web_origin = f"http://127.0.0.1:{web_port}"
     db.initialize()
     db.start()
@@ -190,14 +194,19 @@ def panel_fixture(directory, web_server, *, production_api=False, manual=False):
         db.sql(f"""
             INSERT INTO pricing.branch VALUES (3, '{BUSINESS_A}', 'demo-a-ek');
             INSERT INTO pricing.price_rule (branch_id, version, spread) VALUES (3, 1, 0.03);
-            INSERT INTO pricing.branch_membership VALUES
-                ('fixture-a', 3, true), ('fixture-short', 1, true);
+            INSERT INTO pricing.branch_membership
+                (subject, branch_id, can_manage_price_rule, can_write_catalog, can_receive_stock) VALUES
+                ('fixture-a', 3, true, true, true),
+                ('fixture-short', 1, true, false, false),
+                ('fixture-stock', 1, false, true, true);
+            UPDATE pricing.branch_membership SET can_write_catalog = true, can_receive_stock = true
+                WHERE subject IN ('fixture-a', 'fixture-b');
             """, role="bilsoft_migration")
         with PanelProvider(directory, web_origin, short_lifetime=20 if manual else 8).serve() as provider:
             db.env.update(
                 PanelFixture__Issuer=provider.issuer,
                 PanelFixture__SigningKey=base64.b64encode(provider.key).decode(),
-                PanelFixture__ApiUrl="http://127.0.0.1:5083" if manual else "http://127.0.0.1:0",
+                PanelFixture__ApiUrl=f"http://127.0.0.1:{API_PORT}" if manual else "http://127.0.0.1:0",
             )
             web_env = {
                 "PANEL_ORIGIN": web_origin, "PANEL_OIDC_ISSUER": provider.issuer,
@@ -227,6 +236,7 @@ if __name__ == "__main__":
     from run_price_screens import web_server
 
     try:
+        prepare_ports((WEB_PORT, API_PORT))
         with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
             with panel_fixture(directory, web_server, manual=True) as (db, provider, api, web):
                 refresh_manual_rates(db)
@@ -235,5 +245,8 @@ if __name__ == "__main__":
                 while True:
                     time.sleep(35)
                     refresh_manual_rates(db)
+    except PortConflict as error:
+        print(error, file=sys.stderr)
+        sys.exit(1)
     except KeyboardInterrupt:
         print("Geçici panel test ortamı kapatıldı.", flush=True)

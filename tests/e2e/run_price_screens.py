@@ -38,7 +38,7 @@ CASES = {
 
 PANEL_CASES = {
     "PANEL-SALE": "Panel yerleşimi, klavye odağı, uzun ürün, sepet ve ödeme özeti; boş ve hatalı barkod",
-    "PANEL-STOCK": "Ayar, fiziksel gram, has gram ve adet ayrı sütunlar; uzun ürün ve boş arama sonucu",
+    "PANEL-STOCK": "Kalıcı kart, ağırlıkları ayrı tekil stok, Code 128 etiket ve barkod arama",
     "PANEL-CASH": "Beklenen, sayılan ve fark; boş, geçersiz ve geçerli sayım",
     "PANEL-PRICES": "Gerçek kamu API'siyle boş, taze ve eski yayın; ilk HTTP hatasında UNAVAILABLE",
 }
@@ -60,12 +60,16 @@ PANEL_ACCESS_CASES = {
     "P03-PRODUCTION": "Üretim API ve panel sentetik belirteçle oturum açmaz.",
 }
 CASES.update(PANEL_ACCESS_CASES)
+CASES["I04-UI[states]"] = "Stok açılışında yükleniyor, boş, hata ve yetkisiz durumları."
 
 
 # Boş bir yerel port seçer, derlenmiş Next.js'i başlatır ve senaryo bitince süreci kapatır.
 @contextmanager
 def web_server(directory, api_url, *, port=None, extra_env=None):
     with socket.socket() as port_selector:
+        if port is not None:
+            # Match the listener's handling of connections left by the previous session.
+            port_selector.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         port_selector.bind(("127.0.0.1", port or 0))
         port = port_selector.getsockname()[1]
 
@@ -104,7 +108,7 @@ def web_server(directory, api_url, *, port=None, extra_env=None):
 
 # Her örnekte bağımsız ve sentetik DB, üretim API'si ve Next.js süreçlerini açıp Playwright'ı çağırır.
 def run_case(case, evidence):
-    if case.startswith(("PANEL-", "P03-")):
+    if case.startswith(("PANEL-", "P03-", "I04-")):
         return run_panel_case(case, evidence)
     if not API.is_file() or not (ROOT / "src/web/.next/BUILD_ID").is_file():
         raise Blocked("Release API ve Next.js üretim derlemeleri gerekli.")
@@ -174,7 +178,10 @@ def run_panel_case(case, evidence):
             }
             print(f"Next.js: production; Kestrel: {'Production' if production else 'Testing/JWT'}; "
                   "PostgreSQL, HTTPS OIDC ve varsa kur girdileri sentetik.", flush=True)
-            script = "panel_access" if case in PANEL_ACCESS_CASES else "panel_screens"
+            if case.startswith(("PANEL-STOCK", "I04-")):
+                script = "inventory_screens"
+            else:
+                script = "panel_access" if case in PANEL_ACCESS_CASES else "panel_screens"
             result = subprocess.run(("node", f"tests/e2e/{script}.mjs", case), cwd=ROOT, env=env, timeout=50)
             if result.returncode == 0 and case in PANEL_ACCESS_CASES:
                 after = db.persisted_rows()

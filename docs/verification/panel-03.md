@@ -59,7 +59,7 @@ Depo sınırı ve yerel kanıt bağlantıları kapanışta doğrulandı. [Kapan�
 
 ## Manuel kabul
 
-Komutlar macOS'ta Chrome ve PostgreSQL 18 araçlarıyla çalışır. Geçici ortam ayrı PostgreSQL kümesi, HTTPS test sağlayıcısı ve üretim Next.js derlemesini açar. Mevcut 3000/5080 süreçleriyle ayrı portlar kullanır. `demo` ve `demo-b` için sırasıyla 5000 ve 6000 TL sentetik ham kuru 35 saniyede bir yeniler. `demo-a-ek` için kur göndermez. Terminal 2'yi `Ctrl+C` ile kapatınca geçici kayıtlar silinir.
+Komutlar macOS'ta Chrome ve PostgreSQL 18 araçlarıyla çalışır. Geçici ortam ayrı PostgreSQL kümesi, HTTPS test sağlayıcısı ve üretim Next.js derlemesini açar. Web 127.0.0.1:3000 ve API 127.0.0.1:5080 üzerinde açılır. Başlatıcı önce port sahipliğini denetler. Önceki Bilsoft sürecini kapatır ve portun boşalmasını bekler. Başka bir uygulama portu kullanıyorsa çakışmayı bildirir. `demo` ve `demo-b` için sırasıyla 5000 ve 6000 TL sentetik ham kuru 35 saniyede bir yeniler. `demo-a-ek` için kur göndermez. Terminal 2'yi `Ctrl+C` ile kapatınca geçici kayıtlar silinir.
 
 **Terminal 1 · Derleme**
 
@@ -81,7 +81,7 @@ python3 -B tests/e2e/panel_fixture.py --manual
 
 ```sh
 cd /Users/yigitata/Desktop/BilsoftKuyumculuk
-node src/web/node_modules/playwright/cli.js open --channel chrome --ignore-https-errors http://127.0.0.1:3003/panel/fiyatlar
+node src/web/node_modules/playwright/cli.js open --channel chrome --ignore-https-errors http://127.0.0.1:3000/panel/fiyatlar
 ```
 
 Bu Chrome oturumu geçici sağlayıcının kendinden imzalı HTTPS sertifikasını kabul eder.
@@ -96,12 +96,12 @@ Bu Chrome oturumu geçici sağlayıcının kendinden imzalı HTTPS sertifikasın
 
 | Kimlik | Yapılacak işlem | Beklenen sonuç |
 | --- | --- | --- |
-| `M03-01` | [Fiyatlar panelini](http://127.0.0.1:3003/panel/fiyatlar) oturumsuz aç. **Giriş yap** ile **A · Makas yöneticisi** hesabını seç. | Önce yalnız giriş görünür. Girişten sonra şube listesi `demo` ve `demo-a-ek`. `demo` fiyatı 5.050,00 TL, makas %1, kural sürümü 1. |
+| `M03-01` | [Fiyatlar panelini](http://127.0.0.1:3000/panel/fiyatlar) oturumsuz aç. **Giriş yap** ile **A · Makas yöneticisi** hesabını seç. | Önce yalnız giriş görünür. Girişten sonra şube listesi `demo` ve `demo-a-ek`. `demo` fiyatı 5.050,00 TL, makas %1, kural sürümü 1. |
 | `M03-02` | Makas kutusuna `8` yaz ve kaydetmeden `demo-a-ek` şubesine geç. | Taslak ve eski şubenin fiyatı temizlenir. Yeni şube %3, kural sürümü 1, fiyat `UNAVAILABLE`. |
 | `M03-03` | `demo-a-ek` şubesinde `7` girip kaydet. | **Taze kur yok** mesajı, %3/sürüm 1 ve kutuda `7`. |
-| `M03-04` | `demo` şubesine dön. [A TV](http://127.0.0.1:3003/tv/demo), [A vitrin](http://127.0.0.1:3003/vitrin/demo), [B TV](http://127.0.0.1:3003/tv/demo-b) ve [B vitrin](http://127.0.0.1:3003/vitrin/demo-b) adreslerini yeni sekmelerde aç. **Fiyatlar** sekmesinde `2,5` kaydet. | Panel %2,5 ve kural sürümü 2 gösterir. [A kamu API'si](http://127.0.0.1:5083/api/v1/public/stores/demo/prices), A TV ve A vitrin en geç sonraki sorgu turunda 5125.00 gösterir. [B kamu API'si](http://127.0.0.1:5083/api/v1/public/stores/demo-b/prices), B TV ve B vitrin 6120.00 gösterir. Sentetik kur yenilendiğinde yayın sürümü ayrıca ilerleyebilir. |
+| `M03-04` | `demo` şubesine dön. [A TV](http://127.0.0.1:3000/tv/demo), [A vitrin](http://127.0.0.1:3000/vitrin/demo), [B TV](http://127.0.0.1:3000/tv/demo-b) ve [B vitrin](http://127.0.0.1:3000/vitrin/demo-b) adreslerini yeni sekmelerde aç. **Fiyatlar** sekmesinde `2,5` kaydet. | Panel %2,5 ve kural sürümü 2 gösterir. [A kamu API'si](http://127.0.0.1:5080/api/v1/public/stores/demo/prices), A TV ve A vitrin en geç sonraki sorgu turunda 5125.00 gösterir. [B kamu API'si](http://127.0.0.1:5080/api/v1/public/stores/demo-b/prices), B TV ve B vitrin 6120.00 gösterir. Sentetik kur yenilendiğinde yayın sürümü ayrıca ilerleyebilir. |
 | `M03-05` | Aynı Chrome oturumunda Fiyatlar sayfasını ikinci sekmede aç. İki sekmede de kural sürümü 2 görünürken birinci sekmede `3` kaydet. İkinci sekmede `4` kaydet. **Güncel kuralı yükle** ve **Onayla ve kaydet** adımlarını uygula. | İkinci sekmede çakışma mesajı ve kutuda `4`. Yenileme %3/sürüm 3 gösterir ve `4` kalır. Yeniden onaydan sonra %4/sürüm 4. |
 | `M03-06` | `demo` kuralı görünürken Chrome DevTools → Network → Offline seç. Makası `5` olarak kaydet, sonra ağı geri aç. | Makas kuralı hizmetine ulaşılamadığı bildirilir. Taslak `5`, kural %4/sürüm 4 kalır. |
 | `M03-07` | Çıkış yap, **A · Salt okuma** hesabıyla giriş yap. Ardından tekrar çıkıp **B · Makas yöneticisi** hesabıyla giriş yap. | Çıkış diğer açık panel sekmelerinde de özel içeriği kaldırır. Salt okuma yalnız `demo` ve %4/sürüm 4 görür. B yalnız `demo-b` ve %2/sürüm 1 görür. |
-| `M03-08` | B hesabıyla giriş yapılmışken [A özel kural yolunu](http://127.0.0.1:3003/api/panel/branches/1/price-rule) ayrı sekmede aç. | HTTP 404. [B özel kural yolu](http://127.0.0.1:3003/api/panel/branches/2/price-rule) erişilebilir. |
+| `M03-08` | B hesabıyla giriş yapılmışken [A özel kural yolunu](http://127.0.0.1:3000/api/panel/branches/1/price-rule) ayrı sekmede aç. | HTTP 404. [B özel kural yolu](http://127.0.0.1:3000/api/panel/branches/2/price-rule) erişilebilir. |
 | `M03-09` | Çıkış yap. **A · Kısa oturum** ile giriş yapıp yaklaşık 20 saniye Fiyatlar sayfasında kal. **Yeniden giriş yap** seçeneğiyle yeniden giriş yap. | Süre dolduğunda özel veri ve şube seçici kapanır. Yeniden giriş aynı Fiyatlar sayfasını açar. |

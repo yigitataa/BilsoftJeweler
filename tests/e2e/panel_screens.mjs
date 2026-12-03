@@ -121,6 +121,7 @@ async function sale(page) {
   await capture(page, "bos-sepet", table, totals, payment);
   await page.getByRole("navigation").getByRole("link", { name: "Stok", exact: true }).click();
   await page.getByRole("heading", { level: 1, name: "Stok", exact: true }).waitFor();
+  await page.getByText("Henüz ürün kartı yok.").waitFor();
   await page.getByRole("navigation").getByRole("link", { name: "Hızlı Satış", exact: true }).click();
   await table.getByRole("rowheader", { name: /Gümüş kolye ucu/ }).waitFor();
   assert.equal(new URL(page.url()).pathname, "/panel/satis");
@@ -139,34 +140,6 @@ async function sale(page) {
   console.log("Örnek başlangıç 1.250,00 TL. Klavyeyle 2 px odak, boş/bilinmeyen/yinelenen barkod hatası, " +
     "uzun ürün 6,284 g ve 30.285,00 TL, kart toplamı 31.535,00 TL; boş sepet 0,00 TL, yeniden açılışta 1 örnek ürün. " +
     "Menü solda, bağlantılar dikey, panel başlığı içeriğin solunda ve ana sayfa başlığı ortada.");
-}
-
-async function stock(page) {
-  await open(page, "/panel/stok", "Stok");
-  const table = page.getByRole("table", { name: "Stok listesi" });
-  assert.equal(await page.getByText("Sentetik veri", { exact: true }).count(), 1);
-  assert.deepEqual(await table.getByRole("columnheader").allTextContents(),
-    ["Ürün / Barkod", "Ayar", "Fiziksel gram", "Has gram", "Adet"]);
-  const row = table.getByRole("row", { name: new RegExp(longName) });
-  assert.deepEqual(await row.getByRole("cell").allTextContents(), ["22 ayar", "6,284 g", "5,760 g", "1"]);
-  const alignment = await row.getByRole("cell").last().evaluate((cell) => {
-    const styles = getComputedStyle(cell);
-    return [styles.textAlign, styles.fontVariantNumeric];
-  });
-  assert.deepEqual(alignment, ["right", "tabular-nums"]);
-  await capture(page, "stok", table);
-
-  const search = page.getByRole("searchbox", { name: "Ürün ara" });
-  await search.fill("BK-D000002");
-  await page.getByRole("status").getByText("1 ürün", { exact: true }).waitFor();
-  assert.equal(await row.count(), 1);
-  await search.fill("eşleşmeyen ürün");
-  await table.getByText("Sonuç bulunamadı", { exact: true }).waitFor();
-  await capture(page, "bos-stok", table);
-  await search.fill("");
-  await page.getByRole("status").getByText("4 ürün", { exact: true }).waitFor();
-  console.log("Beş ayrı tablo sütunu. Uzun ad, 22 ayar / 6,284 g / 5,760 g / 1; sayılar sağa hizalı. " +
-    "Arama 4 → 1 → 0 → 4 örnek ürün.");
 }
 
 async function cash(page) {
@@ -257,7 +230,7 @@ async function prices(page) {
     "İlk 503 sonrasında UNAVAILABLE, boş alanlar ve bağlantı açıklaması.");
 }
 
-const cases = { "PANEL-SALE": sale, "PANEL-STOCK": stock, "PANEL-CASH": cash, "PANEL-PRICES": prices };
+const cases = { "PANEL-SALE": sale, "PANEL-CASH": cash, "PANEL-PRICES": prices };
 await mkdir(WEB_EVIDENCE_DIR, { recursive: true });
 const browser = await chromium.launch(PLAYWRIGHT_CHANNEL ? { channel: PLAYWRIGHT_CHANNEL } : {});
 console.log(`${testId} | Playwright ${require("playwright/package.json").version} | Chromium ${browser.version()}`);
@@ -274,7 +247,9 @@ try {
     const session = url.pathname === "/api/panel/session";
     const priceRead = scenario === "PANEL-PRICES" &&
       [pricePath, "/api/panel/branches/1/price-rule"].includes(url.pathname);
-    if (request.method() !== "GET" || (url.pathname.startsWith("/api/") && !session && !priceRead)) {
+    const stockRead = scenario === "PANEL-SALE" && url.pathname === "/api/panel/branches/1/inventory" &&
+      new URL(request.frame().url()).pathname === "/panel/stok";
+    if (request.method() !== "GET" || (url.pathname.startsWith("/api/") && !session && !priceRead && !stockRead)) {
       forbidden.push(`${request.method()} ${url.pathname}`);
     }
   });
@@ -283,7 +258,7 @@ try {
     await cases[scenario](page);
     assert.deepEqual(forbidden, []);
     assert.deepEqual(pageErrors, []);
-    console.log("Panel önizlemelerinde yazım gönderilmedi. Oturum, kamu fiyatı ve kural okumaları beklenen yollarla sınırlı.");
+    console.log("Panel önizlemelerinde yazım gönderilmedi. Oturum, fiyat ve stok okumaları ziyaret edilen ekranlarla sınırlı.");
     await context.tracing.stop();
   } catch (error) {
     await context.tracing.stop({ path: join(WEB_EVIDENCE_DIR, `${testId}-trace.zip`) });

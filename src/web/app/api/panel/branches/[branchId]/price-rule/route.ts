@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { panelJson, panelToken, pricingRequest, proxyRuleResponse, sameOrigin } from "../../../../../../lib/panel-auth";
+import { panelJson, panelToken, panelApiRequest, proxyPanelResponse, sameOrigin } from "../../../../../../lib/panel-auth";
 
 type Context = { params: Promise<{ branchId: string }> };
 
@@ -12,8 +12,9 @@ async function forward(request: NextRequest, { params }: Context) {
   try {
     const body = request.method === "PUT" ? await request.text() : undefined;
     if (body !== undefined && body.length > 1_024) return panelJson(400, { status: "invalid_request" });
-    const response = await pricingRequest(`/api/v1/admin/branches/${branchId}/price-rule`, session.token, request.signal, body);
-    return await proxyRuleResponse(response);
+    const response = await panelApiRequest(`/api/v1/admin/branches/${branchId}/price-rule`, session.token, request.signal,
+      body === undefined ? undefined : { method: "PUT", body });
+    return await proxyPanelResponse(response, true);
   } catch {
     return panelJson(503, { status: "connection_error" });
   }

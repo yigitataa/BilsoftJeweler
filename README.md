@@ -63,24 +63,30 @@ npm --prefix src/web run build
 
 ## Çalıştırma
 
-Birinci terminalde proje kökünden API'yi başlat. `.env` yerel dinleme adresini içerir.
+Birinci terminalde proje kökünden API'yi başlat. Port denetimi mevcut Bilsoft sürecini doğrulayıp kapatır. Başka bir uygulama portu tutuyorsa komut çakışmayı bildirir.
 
 ```sh
 set -a
 . ./.env
 set +a
-dotnet run --project src/api/Bilsoft.Kuyumculuk.Api.csproj -c Release --no-build --no-launch-profile
+python3 -B scripts/local_ports.py 5080 && ASPNETCORE_URLS=http://127.0.0.1:5080 dotnet run --project src/api/Bilsoft.Kuyumculuk.Api.csproj -c Release --no-build --no-launch-profile
 ```
 
 İkinci terminalde derlenmiş web uygulamasını başlat.
 
 ```sh
-npm --prefix src/web run start -- --hostname 127.0.0.1 --port 3000
+python3 -B scripts/local_ports.py 3000 && PRICING_API_URL=http://127.0.0.1:5080 PANEL_ORIGIN=http://127.0.0.1:3000 npm --prefix src/web run start -- --hostname 127.0.0.1 --port 3000
 ```
 
 - API canlılık adresi `http://127.0.0.1:5080/health/live` bir `GET` isteğine HTTP 200 ve `{"status":"ok"}` döner. Bu kontrol yalnızca API sürecini ölçer.
 - `GET /health/ready` PostgreSQL bağlantısı, fiyat şeması ve uygulama izinleri hazırsa HTTP 200, diğer durumlarda HTTP 503 döner.
 - İlk sayfa `http://127.0.0.1:3000/` adresinde açılır.
+
+## Ürün kartı, stok ve etiket
+
+`/panel/stok` seçili şubenin ürün kartlarını ve tekil fiziksel parçalarını gösterir. `catalog.write` izni ürün kartı açma ve etiketi görüntüleme/yazdırma, `stock.receive` izni tekil parça girişi içindir. İzinler `pricing.branch_membership` kaydındaki `can_write_catalog` ve `can_receive_stock` alanlarından verilir. Şube üyeliği tüm okumalar için gereklidir. `003_inventory.sql` mevcut 001–002 kurulumuna sırasıyla uygulanır.
+
+Ürün kartında SKU, ad, kategori, milyem ve sabit TL satış fiyatı tutulur. Stokta fiziksel ağırlık, metal ağırlığı ve PostgreSQL'de hesaplanan has gram ayrı görünür. Barkod arama formu yazılan veya klavye okuyucusundan gelen kodu Enter ile gönderir. Etiket tek sayfalık 50 × 25 mm şablon kullanır. Baskıda %100 ölçek ve başlık/altbilgi kapalı olmalıdır. [04 manuel kabul ve örnek girdiler](docs/verification/panel-04.md#manuel-kabul)
 
 ## TV ve vitrin
 
@@ -117,6 +123,7 @@ psql -X -d postgres -f db/roles.sql
 createdb --owner=bilsoft_migration bilsoft_pricing
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/001_pricing.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/002_branch_authorization.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/003_inventory.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 

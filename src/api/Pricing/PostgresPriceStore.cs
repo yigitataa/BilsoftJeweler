@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Npgsql;
+using static Bilsoft.Kuyumculuk.Api.DatabaseCommands;
 
 namespace Bilsoft.Kuyumculuk.Api.Pricing;
 
@@ -238,9 +239,6 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         return await command.ExecuteScalarAsync(cancellationToken) is true;
     }
 
-    private static Task SetSubjectAsync(NpgsqlTransaction transaction, string subject, CancellationToken cancellationToken) =>
-        ExecuteAsync(transaction, cancellationToken, "SELECT set_config('pricing.auth_subject', $1, true)", subject);
-
     // Operatör komutu önce işletme UUID'si ile şube kimliğinin sahiplik ilişkisini doğrular.
     private static async Task<bool> LockBranchAsync(
         NpgsqlTransaction transaction, Guid businessId, long branchId, CancellationToken cancellationToken)
@@ -262,10 +260,6 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         await ExecuteAsync(transaction, cancellationToken, "SELECT pg_advisory_xact_lock($1)", branchId);
         await SetBranchScopeAsync(transaction, branchId, cancellationToken);
     }
-
-    // RLS politikaları için şube kimliğini yalnız açık işlem boyunca saklar.
-    private static Task SetBranchScopeAsync(NpgsqlTransaction transaction, long branchId, CancellationToken cancellationToken) =>
-        ExecuteAsync(transaction, cancellationToken, "SELECT set_config('pricing.branch_id', $1::bigint::text, true)", branchId);
 
     // Son kuralı, varsa güncel yayın ve ham kurla birlikte okur. Sol birleştirme ilk kur henüz gelmediyse kuralı korur.
     private static async Task<WriteState?> ReadWriteStateAsync(
@@ -297,26 +291,6 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
             ON CONFLICT (branch_id) DO UPDATE SET version = EXCLUDED.version, rule_version = EXCLUDED.rule_version,
                 snapshot_observed_at = EXCLUDED.snapshot_observed_at, amount = EXCLUDED.amount
             """, branchId, version, ruleVersion, observedAt, amount);
-
-    // Komutu açık işlemde çalıştırır ve komut nesnesini kapatır. DB hatası çağırana iletilir.
-    private static async Task ExecuteAsync(
-        NpgsqlTransaction transaction, CancellationToken cancellationToken, string sql, params object[] values)
-    {
-        await using var command = Command(transaction, sql, values);
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
-
-    // SQL'deki sıralı yer tutuculara değerleri Npgsql parametresi olarak bağlar.
-    private static NpgsqlCommand Command(NpgsqlTransaction transaction, string sql, params object[] values)
-    {
-        var command = new NpgsqlCommand(sql, transaction.Connection, transaction);
-        foreach (var value in values)
-        {
-            command.Parameters.Add(new NpgsqlParameter { Value = value });
-        }
-
-        return command;
-    }
 
     // İlk yayın oluşuncaya kadar sürüm, gözlem zamanı ve ham kur boş olabilir.
     private sealed record WriteState(

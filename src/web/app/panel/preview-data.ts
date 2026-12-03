@@ -1,5 +1,5 @@
-// Satış ve stok önizlemesi yalnızca bu sentetik kataloğu kullanır.
-// Hesaplanan örnek tutarlar kuruş, stok ağırlıkları miligram olarak saklanır.
+// Satış önizlemesi bu sentetik kataloğu kullanır.
+// Örnek tutarlar kuruş, ağırlıklar miligram olarak saklanır.
 export type PreviewProduct = {
   barcode: string;
   name: string;

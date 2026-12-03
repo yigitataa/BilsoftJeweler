@@ -1,3 +1,4 @@
+using Bilsoft.Kuyumculuk.Api.Inventory;
 using Bilsoft.Kuyumculuk.Api.Pricing;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -46,6 +47,7 @@ public static class ApiApplication
         {
             builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(database.ConnectionString));
             builder.Services.AddSingleton<PostgresPriceStore>();
+            builder.Services.AddSingleton<InventoryStore>();
         }
 
         var demo = builder.Configuration.GetSection("DemoPrices");
@@ -90,6 +92,7 @@ public static class ApiApplication
         app.MapGet("/health/ready", (Delegate)CheckReadinessAsync);
         app.MapBranchEndpoints();
         app.MapPriceRuleEndpoints();
+        app.MapInventoryEndpoints();
 
         if (useTestStore)
         {

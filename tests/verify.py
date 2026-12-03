@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tests/integration"), str(ROOT / "tests/e2e")]
 from postgres_pricing import CASES as DATABASE_CASES, Cluster
+from postgres_inventory import CASES as INVENTORY_CASES
 from run_price_screens import CASES as BROWSER_CASES, web_server
 
 
@@ -42,8 +43,8 @@ class Run:
         self.env = os.environ | {"PYTHONDONTWRITEBYTECODE": "1", "NEXT_TELEMETRY_DISABLED": "1"}
         self.commit = os.environ.get("BILSOFT_SOURCE_COMMIT") or self.describe("git", "rev-parse", "HEAD")
         # Sürüm ayarları, CI tanımı ve kaynak dosyalarının özetleri bu koşunun değişiklik kümesini tanımlar.
-        sources = [ROOT / name for name in ("global.json", ".nvmrc", "README.md", ".github/workflows/verify.yml")]
-        for directory in ("db", "src", "tests"):
+        sources = [ROOT / name for name in ("global.json", ".nvmrc", ".env.example", "README.md", ".github/workflows/verify.yml")]
+        for directory in ("db", "scripts", "src", "tests"):
             for base, folders, names in os.walk(ROOT / directory):
                 folders[:] = [name for name in folders if name not in ("obj", "bin", "node_modules", ".next", "__pycache__")]
                 sources.extend(Path(base, name) for name in names
@@ -156,6 +157,14 @@ def verify(run, browser_dependencies):
             run.skip([test_id], "Migration veya gerekli Release derlemesi tamamlanmadı.")
             succeeded = False
 
+    for test_id in INVENTORY_CASES:
+        if migration and api and test_host:
+            succeeded = run.execute(test_id, PYTHON, "tests/integration/postgres_inventory.py", test_id,
+                                    blocked=(77,)) and succeeded
+        else:
+            run.skip([test_id], "Migration veya test API derlemesi gerekli.")
+            succeeded = False
+
     # Normal koşuda kontrollü hata senaryosunu çalıştırma. Tarayıcı kurulumu yerel veya CI ortamına göre seçilir.
     cases = [test_id for test_id in BROWSER_CASES if not test_id.startswith("S-03")]
     if migration and api and web:
@@ -168,7 +177,7 @@ def verify(run, browser_dependencies):
             browser_ready = run.execute("install-browser", *install, "chromium")
         if browser_ready:
             for test_id in cases:
-                if test_id.startswith(("WEB-GOLD", "PANEL-", "P03-")) and not test_host:
+                if test_id.startswith(("WEB-GOLD", "PANEL-", "P03-", "I04-")) and not test_host:
                     run.skip([test_id], "Tarayıcı senaryosunun fixture'ı için test derlemesi gerekli.")
                     succeeded = False
                     continue

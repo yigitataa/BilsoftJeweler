@@ -45,11 +45,13 @@ Kimlikler Mimari Başlangıç ve Test Rehberi’nin ortam tablosundan (s. 4) ve 
 | WEB-GOLD[refresh] | GoldAPI XAU/TRY gram tutarı ve kaynak zamanı PostgreSQL üzerinden iki ekrana ulaşır. Yeni kur ikinci yayın oluşturur ve istek sınırı uygulanır. | Kontrollü sağlayıcı taşımasıyla Playwright `WEB-GOLD[refresh]`. |
 | WEB-GOLD[retention] | Yinelenen, gelecekteki ve geçersiz kur veya sağlayıcı hatası son yayını değiştirmez. Yetki/kota reddi çekimi durdurur. İki ekran 90 saniye eşiğinde `STALE` olur. | Kontrollü sağlayıcı taşımasıyla Playwright `WEB-GOLD[retention]`. |
 | PANEL-SALE | Sol menü dikey, panel içeriği sol hizalı ve ana sayfa ortalıdır. Klavyeyle barkoda erişilir. Boş, bilinmeyen ve yinelenen barkod hataları görünür. Uzun ürün adı, sepet ve ödeme tutarı okunur. | Playwright `PANEL-SALE[1366x768]` ve `PANEL-SALE[1920x1080]` |
-| PANEL-STOCK | Ayar, fiziksel gram, has gram ve adet ayrı sütunlarda görünür. Barkod araması filtreler, eşleşme yoksa boş durum gösterilir. | Playwright `PANEL-STOCK[1366x768]` ve `PANEL-STOCK[1920x1080]` |
+| PANEL-STOCK | Kart açılışı stoku sıfır bırakır. Tekil alım fiziksel, metal ve has gramı, Code 128 etiketi ve barkod aramayı doğrular. | Playwright `PANEL-STOCK[1366x768]` ve `PANEL-STOCK[1920x1080]` |
 | PANEL-CASH | Beklenen, sayılan ve fark gösterilir. Boş ve hatalı sayımda fark boş kalır. Geçerli sayımla fark güncellenir. | Playwright `PANEL-CASH[1366x768]` ve `PANEL-CASH[1920x1080]` |
 | PANEL-PRICES | Panel, gerçek kamu ucu üzerinden kontrollü yayının tutar, zaman, sürüm ve durumunu gösterir. İlk HTTP 503 açıkça belirtilir. | Playwright `PANEL-PRICES[1366x768]` ve `PANEL-PRICES[1920x1080]` |
 
 Panel oturumu, şube seçimi ve makas yönetimine ait `P03-*` senaryoları ile `AUTH-LIVE-01` durumu [03 doğrulama kaydında](panel-03.md) yer alır.
+
+Ürün kartı, tekil stok, etiket ve port sözleşmesine ait `I04-*` örnekleri [04 doğrulama kaydında](panel-04.md) yer alır.
 
 Yetki testleri iki sentetik işletme ve şubeyi gerçek PostgreSQL üzerinde kullanır. Yönetim yazımı test hostunun sentetik oturumunu kullanır. Tarayıcı testleri üretim derlemesi, gerçek Kestrel ve PostgreSQL ile çalışır.
 

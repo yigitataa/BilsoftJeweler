@@ -85,18 +85,19 @@ function settledFetch(url: URL, signal: AbortSignal, options?: RequestInit) {
   });
 }
 
-export function pricingRequest(path: string, token: string, signal: AbortSignal, body?: string) {
+export function panelApiRequest(path: string, token: string, signal: AbortSignal,
+  write?: { method: "POST" | "PUT"; body: string }) {
   const api = process.env.PRICING_API_URL ?? "http://127.0.0.1:5080";
   return settledFetch(new URL(path, api), signal, {
-    method: body === undefined ? "GET" : "PUT",
-    headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-    body,
+    method: write?.method ?? "GET",
+    headers: { Authorization: `Bearer ${token}`, ...(write ? { "Content-Type": "application/json" } : {}) },
+    body: write?.body,
   });
 }
 
-export async function proxyRuleResponse(response: Response) {
+export async function proxyPanelResponse(response: Response, preserveRuleDecimals = false) {
   let body = await response.text();
-  if (body && response.headers.get("Content-Type")?.startsWith("application/json")) {
+  if (preserveRuleDecimals && body && response.headers.get("Content-Type")?.startsWith("application/json")) {
     // Preserve bigint versions and decimal spreads across the JavaScript boundary.
     body = JSON.stringify(JSON.parse(body, (key, value, context?: { source?: string }) =>
       typeof value === "number" && (key === "ruleVersion" || key === "spread" || key === "publicationVersion")
@@ -224,7 +225,7 @@ export async function finishLogin(request: NextRequest) {
     if (expiresAt <= Date.now()) return finish(failedLogin(origin, path, "gecersiz"));
 
     // The API verifies the signing key, issuer, audience, lifetime and subject before a panel cookie is issued.
-    const check = await pricingRequest(branchesPath, token, request.signal);
+    const check = await panelApiRequest(branchesPath, token, request.signal);
     if (!check.ok) return finish(failedLogin(origin, path, check.status === 401 ? "gecersiz" : "baglanti"));
     const maxAge = Math.floor((expiresAt - Date.now()) / 1_000);
     if (maxAge <= 0) return finish(failedLogin(origin, path, "gecersiz"));
@@ -240,7 +241,7 @@ export async function readSession(request: NextRequest) {
   const session = panelToken(request);
   if (!session) return panelJson(401, { status: "signed_out" });
   try {
-    const response = await pricingRequest(branchesPath, session.token, request.signal);
+    const response = await panelApiRequest(branchesPath, session.token, request.signal);
     if (!response.ok) return panelJson(response.status === 401 ? 401 : 503, { status: "session_unavailable" });
     const branches: unknown = await response.json();
     return panelJson(200, { expiresInMs: session.expiresAt - Date.now(), branches });
