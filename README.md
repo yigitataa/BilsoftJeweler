@@ -88,6 +88,16 @@ npm --prefix src/web run start -- --hostname 127.0.0.1 --port 3000
 
 Her iki ekran açılır açılmaz fiyatı okur ve 5 saniyede bir sorgular. Ekranlar API'nin gönderdiği satış tutarını, kaynak zamanını (TSİ), yayın sürümünü ve güncelliği gösterir. Bağlantı kesilirse son fiyat kaynak süresi dolunca `STALE` olur. Bağlantı geri geldiğinde ekran yeniden okur. Geçerli bir yayın alınmadığında `UNAVAILABLE` görünür.
 
+## Panel oturumu ve makas
+
+`/panel/fiyatlar` girişten sonra doğrulanmış şube üyeliklerini, seçili şubenin has gram satış yayınını, makasını ve kural sürümünü gösterir. İlk açılışta slug sırasındaki ilk üye şube seçilir. Salt okuma üyeleri makas kuralını görebilir. Yönetme izni olan üyeler yüzde olarak girdikleri makası, gördükleri kural sürümüyle kaydeder. Aynı anda yapılan değişiklikte panel taslağı saklar, güncel kuralı yükletir ve yeniden onay ister.
+
+Gerçek giriş için sağlayıcıda `<PANEL_ORIGIN>/api/panel/callback` adresini Authorization Code ve S256 PKCE kullanan OIDC istemcisine kaydet. Web sürecinde HTTPS `PANEL_ORIGIN`, keşif belgesindeki tam `PANEL_OIDC_ISSUER`, `PANEL_OIDC_CLIENT_ID` ve API erişim belirtecini alacak `PANEL_OIDC_SCOPE` değerlerini ayarla. Sağlayıcı RFC 8707 kaynak göstergesi kullanıyorsa `PANEL_OIDC_RESOURCE` değerini ekle. Gizli istemci kullanılıyorsa `PANEL_OIDC_CLIENT_SECRET` sunucu ortamında `client_secret_basic` için kullanılır. Yerel HTTP origin yalnızca loopback adreslerinde kullanılabilir.
+
+API sürecindeki `Authentication__Authority` ve `Authentication__Audience` sağlayıcının JWT erişim belirtecini doğrular. `GET /api/v1/admin/branches` doğrulanmış `sub` değerinden `id`, `slug` ve `canManagePriceRule` listesi döndürür. Üyeliği olmayan hesabın listesi boştur. Her özel kural okuması ve yazımı üyeliği PostgreSQL'den yeniden denetler. Panel çıkışı tarayıcının oturum çerezini siler. Süresi dolan oturum, görülen panel yoluna geri dönen yeni bir sağlayıcı girişi ister.
+
+Sentetik hesaplarla [03 manuel kabul adımları](docs/verification/panel-03.md#manuel-kabul) ve [01 ticari izin referansı](docs/verification/panel-03.md#01-ticari-rol-matrisi) kayıtlıdır.
+
 ## GoldAPI.io canlı kur bağlantısı
 
 [GoldAPI.io](https://www.goldapi.io/) anahtarını proje kökündeki yerel `.env` dosyasında `GoldApi__ApiKey` alanına ekle. `GoldApi__BusinessId` ve `GoldApi__BranchId` yayınlanacak şubeyi belirler. `.env.example` içindeki değerler, aşağıdaki sentetik fixture ile oluşturulan `demo` şubesine aittir. `ConnectionStrings__Pricing` bu şubenin yer aldığı yerel PostgreSQL'e `bilsoft_app` rolüyle bağlanmalı. `.env` dosyasını kabuğa yükledikten sonra API'yi yeniden başlat. Anahtar yalnızca API sürecinde kullanılır.

@@ -16,6 +16,7 @@ internal static class PriceRuleEndpoints
     // Doğrulanmış sub ve şube kimliğiyle kuralı okur. Kullanılabilir kural bulunamazsa 404 döner.
     private static async Task<IResult> GetAsync(long branchId, ClaimsPrincipal user, HttpContext context)
     {
+        context.Response.Headers.CacheControl = "no-store";
         var subject = user.FindFirstValue("sub");
         if (string.IsNullOrWhiteSpace(subject))
         {
@@ -43,6 +44,7 @@ internal static class PriceRuleEndpoints
     private static async Task<IResult> PutAsync(
         long branchId, RuleChange request, ClaimsPrincipal user, HttpContext context)
     {
+        context.Response.Headers.CacheControl = "no-store";
         var subject = user.FindFirstValue("sub");
         if (string.IsNullOrWhiteSpace(subject))
         {

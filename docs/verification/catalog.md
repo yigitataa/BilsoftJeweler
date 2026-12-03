@@ -49,6 +49,8 @@ Kimlikler Mimari Başlangıç ve Test Rehberi’nin ortam tablosundan (s. 4) ve 
 | PANEL-CASH | Beklenen, sayılan ve fark gösterilir. Boş ve hatalı sayımda fark boş kalır. Geçerli sayımla fark güncellenir. | Playwright `PANEL-CASH[1366x768]` ve `PANEL-CASH[1920x1080]` |
 | PANEL-PRICES | Panel, gerçek kamu ucu üzerinden kontrollü yayının tutar, zaman, sürüm ve durumunu gösterir. İlk HTTP 503 açıkça belirtilir. | Playwright `PANEL-PRICES[1366x768]` ve `PANEL-PRICES[1920x1080]` |
 
+Panel oturumu, şube seçimi ve makas yönetimine ait `P03-*` senaryoları ile `AUTH-LIVE-01` durumu [03 doğrulama kaydında](panel-03.md) yer alır.
+
 Yetki testleri iki sentetik işletme ve şubeyi gerçek PostgreSQL üzerinde kullanır. Yönetim yazımı test hostunun sentetik oturumunu kullanır. Tarayıcı testleri üretim derlemesi, gerçek Kestrel ve PostgreSQL ile çalışır.
 
 - [.NET birim testleri](../../tests/unit/PriceUnitTests.cs) ve [demo API testleri](../../tests/integration/PriceApiTests.cs)

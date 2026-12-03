@@ -20,6 +20,11 @@ internal static class PriceTestRunner
             return 0;
         }
 
+        if (args is ["panel-auth-host"])
+        {
+            return await PanelAuthenticationFixture.RunAsync();
+        }
+
         if (args is ["gold-api-host", var scenario, var directory])
         {
             return await GoldApiFixture.RunHostAsync(scenario, directory);

@@ -35,6 +35,7 @@ public static class ApiApplication
             options.Authority = authority;
             options.Audience = audience;
             options.TokenValidationParameters.ValidateIssuerSigningKey = true;
+            options.TokenValidationParameters.ClockSkew = TimeSpan.Zero;
         });
         builder.Services.AddAuthorization();
 
@@ -87,6 +88,7 @@ public static class ApiApplication
         // Canlılık süreçle, hazırlık fiyat veritabanına erişim ve izinlerle ilgilidir.
         app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
         app.MapGet("/health/ready", (Delegate)CheckReadinessAsync);
+        app.MapBranchEndpoints();
         app.MapPriceRuleEndpoints();
 
         if (useTestStore)

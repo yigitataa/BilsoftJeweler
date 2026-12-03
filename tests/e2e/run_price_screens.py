@@ -15,7 +15,10 @@ from urllib.request import urlopen
 
 # PostgreSQL ve Kestrel kurulumunu entegrasyon koşucusundan kullan.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integration"))
-from postgres_pricing import API, ROOT, TESTS, Blocked, Cluster, equal, http, public_price, utc_now, wait_for
+from panel_fixture import panel_fixture
+from postgres_pricing import (
+    API, ROOT, TESTS, BUSINESS_A, BUSINESS_B, Blocked, Cluster, equal, http, public_price, utc_now, wait_for,
+)
 
 
 # Katalog kimlikleri ve beklenen tarayıcı davranışları.
@@ -44,19 +47,32 @@ CASES.update({
     for case, expected in PANEL_CASES.items()
     for viewport in ("1366x768", "1920x1080")
 })
+PANEL_ACCESS_CASES = {
+    "P03-SESSION": "Oturumsuz özel erişim, geçersiz geri dönüş ve yanlış JWT hedef kitlesi reddedilir. İki sekmede çıkış.",
+    "P03-BRANCHES": "İki işletmenin üyelik listeleri ayrıdır. Şube değişiminde eski veri silinir, yabancı şube reddedilir.",
+    "P03-READ": "Salt okuma üyesi %1/v1 görür ve yazamaz.",
+    "P03-PUBLISH": "A makası %2,5/v2 olur. Panel, kamu API, TV ve vitrin 5125.00 gösterir. B ve ek şube korunur.",
+    "P03-CONFLICT": "Eski sürüm 409. Taslak korunur ve güncel kural yüklendikten sonra yeniden onay gerekir.",
+    "P03-RATE[missing]": "Kursuz yazım 422. Taze kur uyarısı, yerel taslak ve son kural görünür.",
+    "P03-RATE[stale]": "Eski yayın STALE kalır. Taze kur uyarısı ile makas yazımı 422 döner.",
+    "P03-RATE[connection]": "Bağlantı hatası ayrı gösterilir, makas ve taslak korunur.",
+    "P03-EXPIRY": "8 saniyelik sentetik oturum sona erer. API 401 ve aynı panele yeniden giriş.",
+    "P03-PRODUCTION": "Üretim API ve panel sentetik belirteçle oturum açmaz.",
+}
+CASES.update(PANEL_ACCESS_CASES)
 
 
 # Boş bir yerel port seçer, derlenmiş Next.js'i başlatır ve senaryo bitince süreci kapatır.
 @contextmanager
-def web_server(directory, api_url):
+def web_server(directory, api_url, *, port=None, extra_env=None):
     with socket.socket() as port_selector:
-        port_selector.bind(("127.0.0.1", 0))
+        port_selector.bind(("127.0.0.1", port or 0))
         port = port_selector.getsockname()[1]
 
     web = ROOT / "src/web"
     url = f"http://127.0.0.1:{port}"
     with (Path(directory) / "web.log").open("w+") as log:
-        env = os.environ | {"PRICING_API_URL": api_url, "NEXT_TELEMETRY_DISABLED": "1"}
+        env = os.environ | {"PRICING_API_URL": api_url, "NEXT_TELEMETRY_DISABLED": "1"} | (extra_env or {})
         process = subprocess.Popen(
             ("node", "node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", str(port)),
             cwd=web, env=env, stdout=log, stderr=log,
@@ -88,6 +104,8 @@ def web_server(directory, api_url):
 
 # Her örnekte bağımsız ve sentetik DB, üretim API'si ve Next.js süreçlerini açıp Playwright'ı çağırır.
 def run_case(case, evidence):
+    if case.startswith(("PANEL-", "P03-")):
+        return run_panel_case(case, evidence)
     if not API.is_file() or not (ROOT / "src/web/.next/BUILD_ID").is_file():
         raise Blocked("Release API ve Next.js üretim derlemeleri gerekli.")
     gold_fixture = {"WEB-GOLD[refresh]": "refresh", "WEB-GOLD[retention]": "retention"}.get(case)
@@ -108,7 +126,7 @@ def run_case(case, evidence):
                 if gold_fixture:
                     wait_for(lambda: public_price(api)["publicationVersion"] == 1, "GoldAPI ilk yayını")
                     equal("Hedef dışında kalan şube", "UNAVAILABLE", public_price(api, "demo-b")["status"])
-                elif case != "WEB-05" and not case.startswith("PANEL-"):
+                elif case != "WEB-05":
                     age = -78 if case in ("WEB-03", "WEB-04[reconnect]") else -1
                     db.seed_rate(observed=utc_now(age))
                 env = db.env | {
@@ -120,9 +138,8 @@ def run_case(case, evidence):
                 }
                 print("ASP.NET Core: Production Kestrel; fiyat deposu: PostgreSQL; sağlayıcı verisi: sentetik.",
                       flush=True)
-                script = "panel_screens" if case.startswith("PANEL-") else "price_screens"
                 result = subprocess.run(
-                    ("node", f"tests/e2e/{script}.mjs", case), cwd=ROOT, env=env, timeout=55,
+                    ("node", "tests/e2e/price_screens.mjs", case), cwd=ROOT, env=env, timeout=55,
                 )
                 # Makas senaryolarında ekran sonucu geçince kalıcı snapshot sayısını ve makas geçmişini de kontrol et.
                 if result.returncode == 0 and case in ("WEB-02", "WEB-04[older-http]"):
@@ -136,6 +153,39 @@ def run_case(case, evidence):
                 return result.returncode
         finally:
             db.control("stop", check=False)
+
+
+def run_panel_case(case, evidence):
+    production = case == "P03-PRODUCTION"
+    with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
+        with panel_fixture(directory, web_server, production_api=production) as (db, provider, api, web):
+            http(api, "/health/ready", 200, {"status": "ready"})
+            if case in ("P03-BRANCHES", "P03-PUBLISH", "P03-CONFLICT", "P03-RATE[connection]", "P03-READ"):
+                db.seed_rate()
+            if case == "P03-PUBLISH":
+                db.seed_rate(business=BUSINESS_B, branch=2, amount=6000)
+            if case == "P03-RATE[stale]":
+                db.seed_rate(business=BUSINESS_A, branch=3, amount=5000, observed=utc_now(-91))
+            before = db.persisted_rows()
+            env = db.env | {
+                "WEB_BASE_URL": web, "WEB_API_URL": api, "WEB_EVIDENCE_DIR": str(evidence),
+                "WEB_PRICE_API_DLL": str(API), "PANEL_FIXTURE_TOKEN": provider.jwt("fixture-a"),
+                "PANEL_FIXTURE_WRONG_AUD": provider.jwt("fixture-a", audience="other-api"),
+            }
+            print(f"Next.js: production; Kestrel: {'Production' if production else 'Testing/JWT'}; "
+                  "PostgreSQL, HTTPS OIDC ve varsa kur girdileri sentetik.", flush=True)
+            script = "panel_access" if case in PANEL_ACCESS_CASES else "panel_screens"
+            result = subprocess.run(("node", f"tests/e2e/{script}.mjs", case), cwd=ROOT, env=env, timeout=50)
+            if result.returncode == 0 and case in PANEL_ACCESS_CASES:
+                after = db.persisted_rows()
+                if case in ("P03-PUBLISH", "P03-CONFLICT"):
+                    versions = [2] if case == "P03-PUBLISH" else [2, 3]
+                    equal("Denetim kaydı şubesi ve sürümü", [[1, version] for version in versions],
+                          [[row["branch_id"], row["rule_version"]] for row in after["audits"]])
+                    equal("Kur snapshot'ları aynı", before["rates"], after["rates"])
+                else:
+                    equal("Şube, kural, yayın, kur ve denetim satırları aynı", True, before == after)
+            return result.returncode
 
 
 def verify_gold_fixture(db, directory, scenario):
@@ -163,7 +213,7 @@ if __name__ == "__main__":
     print(f"{args.case} | Beklenen: {CASES[args.case]}", flush=True)
     try:
         code = run_case(args.case, evidence)
-    except (Blocked, FileNotFoundError) as error:
+    except (Blocked, FileNotFoundError, PermissionError) as error:
         print(f"Bloke: {error}", file=sys.stderr)
         code = 2
     except (AssertionError, OSError, ValueError, subprocess.SubprocessError) as error:

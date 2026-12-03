@@ -15,7 +15,7 @@ type Publication = {
 type ReadStatus = "loading" | "ready" | "error";
 
 // Şubenin son geçerli yayını ve en son tamamlanan isteğin durumu.
-export function usePublicPrice(slug: string) {
+export function usePublicPrice(slug: string, revision = 0) {
   const [publication, setPublication] = useState<Publication | null>(null);
   const [readStatus, setReadStatus] = useState<ReadStatus>("loading");
 
@@ -66,7 +66,7 @@ export function usePublicPrice(slug: string) {
       window.clearInterval(poll);
       window.removeEventListener("online", refresh);
     };
-  }, [slug]);
+  }, [slug, revision]);
 
   useEffect(() => {
     // Bir ağ yanıtı gelmese de süre dolduğunda yalnız süreölçeri kuran yayını STALE yap.

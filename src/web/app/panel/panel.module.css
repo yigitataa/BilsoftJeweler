@@ -495,3 +495,65 @@
 @media (prefers-reduced-motion: reduce) {
   .shell button, .nav a { transition: none; }
 }
+
+.branchField { display: grid; gap: .35rem; }
+.branchField label, .spreadField label { color: var(--muted); font-size: .875rem; font-weight: 650; }
+
+.branchField select, .spreadField input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .25rem;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+}
+
+.sessionActions .secondaryButton { width: 100%; }
+
+.signIn {
+  grid-column: 1 / -1;
+  width: min(100% - 2rem, 30rem);
+  margin: clamp(3rem, 12vh, 8rem) auto;
+  padding: clamp(1.5rem, 5vw, 2.25rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+
+.signIn p { margin: 1rem 0 1.25rem; color: var(--muted); }
+
+.primaryButton, .secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: .5rem .9rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.secondaryButton {
+  border: 1px solid var(--line);
+  border-radius: .25rem;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+}
+.primaryButton:disabled, .secondaryButton:disabled { opacity: .6; cursor: default; }
+
+.ruleBoard {
+  margin-top: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--surface);
+}
+
+.ruleBoard h2 { margin: 0 0 .55rem; font-size: 1.125rem; }
+.ruleBoard .ledger { max-width: 28rem; padding: 0; }
+.ruleForm { margin-top: .8rem; }
+.spreadField { display: grid; gap: .35rem; width: min(100%, 16rem); }
+.ruleForm button { margin-top: .65rem; }

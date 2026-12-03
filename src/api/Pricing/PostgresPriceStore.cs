@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Npgsql;
 
 namespace Bilsoft.Kuyumculuk.Api.Pricing;
@@ -59,6 +60,26 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
                 reader.GetFieldValue<DateTimeOffset>(2), reader.GetFieldValue<DateTimeOffset>(3))
             : null;
         return PricePresentation.Build(clock.GetUtcNow(), publication);
+    }
+
+    public async Task<IReadOnlyList<MemberBranch>> ListBranchesAsync(string subject, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await SetSubjectAsync(transaction, subject, cancellationToken);
+        await using var command = Command(transaction, """
+            SELECT b.id, b.slug, m.can_manage_price_rule
+            FROM pricing.branch_membership m JOIN pricing.branch b ON b.id = m.branch_id
+            WHERE m.subject = $1 ORDER BY b.slug
+            """, subject);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var branches = new List<MemberBranch>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            branches.Add(new(reader.GetInt64(0).ToString(CultureInfo.InvariantCulture), reader.GetString(1), reader.GetBoolean(2)));
+        }
+
+        return branches;
     }
 
     // Kuralı okuyabilmek için doğrulanmış kullanıcının şube üyeliği gerekir. Kural veya üyelik yoksa null döner.
@@ -209,13 +230,16 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
     private static async Task<bool> HasBranchPermissionAsync(NpgsqlTransaction transaction,
         string subject, long branchId, bool write, CancellationToken cancellationToken)
     {
-        await ExecuteAsync(transaction, cancellationToken, "SELECT set_config('pricing.auth_subject', $1, true)", subject);
+        await SetSubjectAsync(transaction, subject, cancellationToken);
         await using var command = Command(transaction, """
             SELECT EXISTS (SELECT FROM pricing.branch_membership
                            WHERE subject = $1 AND branch_id = $2 AND (NOT $3 OR can_manage_price_rule))
             """, subject, branchId, write);
         return await command.ExecuteScalarAsync(cancellationToken) is true;
     }
+
+    private static Task SetSubjectAsync(NpgsqlTransaction transaction, string subject, CancellationToken cancellationToken) =>
+        ExecuteAsync(transaction, cancellationToken, "SELECT set_config('pricing.auth_subject', $1, true)", subject);
 
     // Operatör komutu önce işletme UUID'si ile şube kimliğinin sahiplik ilişkisini doğrular.
     private static async Task<bool> LockBranchAsync(
@@ -301,5 +325,6 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
 
 // Yönetim GET isteğinin özel yanıtı.
 internal sealed record PrivatePriceRule(long RuleVersion, decimal Spread);
+internal sealed record MemberBranch(string Id, string Slug, bool CanManagePriceRule);
 // İşlem durumu ile mevcut veya yeni kural/yayın sürümlerini taşır.
 internal sealed record PricingResult(string Status, long? RuleVersion = null, long? PublicationVersion = null);

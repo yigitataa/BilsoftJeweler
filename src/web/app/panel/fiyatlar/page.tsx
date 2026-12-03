@@ -6,7 +6,7 @@ export default function PricesPage() {
     <>
       <PanelHeading
         title="Fiyatlar"
-        description="Has gram altının yayımlanan satış fiyatı ve güncellik bilgisi."
+        description="Seçili şubenin has gram satış fiyatı ve makas kuralı."
         source="Kamu fiyat yayını"
       />
       <Prices />

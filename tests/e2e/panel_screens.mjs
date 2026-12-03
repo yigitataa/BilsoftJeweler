@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { signIn } from "./panel_sign_in.mjs";
 
 const require = createRequire(new URL("../../src/web/package.json", import.meta.url));
 const { chromium } = require("playwright");
@@ -210,6 +211,7 @@ async function prices(page) {
     await route.continue();
   }, { times: 1 });
   await open(page, "/panel/fiyatlar", "Fiyatlar");
+  assert.equal(await page.getByText("Kamu fiyat yayını", { exact: true }).count(), 1);
   await intercepted.promise;
   const status = page.getByTestId("panel-price-status");
   const amount = page.getByTestId("panel-price-amount");
@@ -260,15 +262,19 @@ await mkdir(WEB_EVIDENCE_DIR, { recursive: true });
 const browser = await chromium.launch(PLAYWRIGHT_CHANNEL ? { channel: PLAYWRIGHT_CHANNEL } : {});
 console.log(`${testId} | Playwright ${require("playwright/package.json").version} | Chromium ${browser.version()}`);
 try {
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, ignoreHTTPSErrors: true });
   await context.tracing.start({ screenshots: true, snapshots: true });
   const page = await context.newPage();
+  await signIn(page, WEB_BASE_URL, "A · Makas yöneticisi", "/panel");
+  await page.getByRole("combobox", { name: "Şube" }).waitFor();
   const forbidden = [];
   const pageErrors = [];
   context.on("request", (request) => {
     const url = new URL(request.url());
-    if (request.method() !== "GET" || (url.pathname.startsWith("/api/") &&
-      (scenario !== "PANEL-PRICES" || request.url() !== WEB_BASE_URL + pricePath))) {
+    const session = url.pathname === "/api/panel/session";
+    const priceRead = scenario === "PANEL-PRICES" &&
+      [pricePath, "/api/panel/branches/1/price-rule"].includes(url.pathname);
+    if (request.method() !== "GET" || (url.pathname.startsWith("/api/") && !session && !priceRead)) {
       forbidden.push(`${request.method()} ${url.pathname}`);
     }
   });
@@ -277,7 +283,7 @@ try {
     await cases[scenario](page);
     assert.deepEqual(forbidden, []);
     assert.deepEqual(pageErrors, []);
-    console.log("Tarayıcıdan yazım veya özel API isteği gönderilmedi.");
+    console.log("Panel önizlemelerinde yazım gönderilmedi. Oturum, kamu fiyatı ve kural okumaları beklenen yollarla sınırlı.");
     await context.tracing.stop();
   } catch (error) {
     await context.tracing.stop({ path: join(WEB_EVIDENCE_DIR, `${testId}-trace.zip`) });

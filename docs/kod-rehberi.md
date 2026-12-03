@@ -49,6 +49,7 @@ Tarayıcı kalan süreyi `freshUntil - serverTime` ile bulup istek başlangıcı
 | `GET /health/live` | İstek gövdesi gerekmez. | API çalışırken 200 ve `{"status":"ok"}`. |
 | `GET /health/ready` | İstek gövdesi gerekmez. | Yazılabilir PostgreSQL bağlantısı, gerekli nesne izinleri ve RLS etkinse 200 `ready`. Eksik ayar, DB hatası veya iki saniyelik sınırda 503 `not_ready`. |
 | `GET /api/v1/public/stores/{slug}/prices` | Kamuya açık şube slug'ı. | Bilinen şube için 200 ve `serverTime` ile `prices`. Bilinmeyen şube 404, depo erişim hatası 503. |
+| `GET /api/v1/admin/branches` | JWT erişim belirteci. | Doğrulanmış `sub` için şube kimliği, slug ve makas yönetim izni. Üyelik yoksa boş liste, oturum yoksa 401, depo erişim hatasında 503. |
 | `GET /api/v1/admin/branches/{branchId}/price-rule` | Sayısal şube kimliği ve JWT. | 200 ve `ruleVersion` ile `spread`. Oturum yoksa 401, izin veya kural yoksa 404, DB hatasında 503. |
 | `PUT /api/v1/admin/branches/{branchId}/price-rule` | Sayısal şube kimliği, JWT ve `{"expectedVersion":1,"spread":0.02}` biçiminde gövde. | 200 ve `updated` veya `unchanged`. Geçersiz gövde 400, oturum 401, yetki veya kayıt yokluğu 404, eski sürüm 409, taze kur veya hesaplanabilir fiyat yokluğu 422, depo hatası 503. Sürüm aritmetiği taşarsa 500. |
 | Next.js `GET /api/v1/public/stores/{slug}/prices` | Tarayıcının çağırdığı aynı origin üzerindeki fiyat adresi. | Başarılı API gövdesini ve içerik türünü iletir. API'nin hata durumunu gövdesiz iletir, aktarım hatasında 503 verir. Tüm bu yanıtlarda `Cache-Control: no-store` kullanılır. |
@@ -120,6 +121,7 @@ PostgreSQL deposunda `HasBranchPermissionAsync` işlem için `sub` ayarlar ve ü
 | [.env.example](../.env.example), `ASPNETCORE_URLS` | API dinleme adresi. README'deki yerel başlatma adımı örneği `.env` olarak kopyalayıp kabuktan yükler. |
 | `ConnectionStrings__Pricing` | API ve operatör için Npgsql bağlantısı. `Host`, veritabanı ve `Username=bilsoft_app` kurulum ortamında verilir. |
 | `Authentication__Authority`, `Authentication__Audience` | Yönetim JWT'sinin doğrulandığı sağlayıcı ve hedef kitle. |
+| `PANEL_ORIGIN`, `PANEL_OIDC_*` | Panelin HTTPS origin'i, sağlayıcı keşfi ve istemci ayarları. [Panel yapılandırması ve yerel kabul](../README.md#panel-oturumu-ve-makas) |
 | `PRICING_API_URL` | Next.js sunucusunun ulaştığı API kökü. Varsayılan `http://127.0.0.1:5080`. |
 | `DemoPrices__Enabled`, `DemoPrices__SeedEnabled`, `DemoPrices__Amount`, `DemoPrices__Spread` | `Testing` ortamındaki bellek içi senaryonun etkinleştirilmesi, ilk kur eklenmesi, ham tutarı ve makası. |
 | [.gitignore](../.gitignore) | Yerel `.env` dosyalarını, derleme ürünlerini, bağımlılık klasörlerini ve test çıktılarını Git dışında tutar. |
