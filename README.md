@@ -2,6 +2,8 @@
 
 Yerel iskelet ASP.NET Core 10 API'yi ve Next.js App Router ile TypeScript web uygulamasını içerir. Mimari kararlar [docs/adr](docs/adr) altında, doğrulama kayıtları [docs/verification](docs/verification) altındadır.
 
+Kodu okumak ve düzenlemek için [Kod Haritası ve Düzenleme Rehberi](docs/kod-rehberi.md) ile başla. Fiyatın kaynaktan ekrana izlediği yol, dosyaların görevleri, API sözleşmesi ve hangi düzenleme için hangi testlerin çalıştırılacağı bu rehberde yer alır.
+
 ## Gereksinimler
 
 - Git ve bir POSIX kabuğu
@@ -10,6 +12,38 @@ Yerel iskelet ASP.NET Core 10 API'yi ve Next.js App Router ile TypeScript web uy
 - İlk web kurulumu için npm kayıt defterine erişim veya gereken paketleri içeren bir npm önbelleği
 
 Kalıcı fiyat akışı için PostgreSQL ve `psql` gerekir. İlk .NET kurulumu Npgsql paketine erişir.
+
+## Yerel ve CI doğrulaması
+
+Temiz bir proje kopyasında proje kökünden aşağıdaki komutu çalıştır. Python 3.9+, PostgreSQL 18
+(`initdb`, `pg_ctl`, `psql` PATH üzerinde) ve yukarıdaki sabit .NET, Node.js ve npm sürümleri gerekir.
+PostgreSQL senaryoları geçici Unix soketleri ve sentetik şube/kur verileri kullanır.
+
+```sh
+python3 -B tests/verify.py --output artifacts/ci/normal
+```
+
+Ortak koşucu sırasıyla kilitli .NET ve npm kurulumlarını, boş veritabanı migration ve fixture kontrolünü,
+Release API ve test derlemeleri ile web üretim derlemesini, HTTP duman testlerini, .NET birim testlerini,
+demo API ve PostgreSQL API/DB entegrasyonlarını ve Playwright'ı çalıştırır. GitHub Actions aynı komuta
+`--browser-dependencies` ekleyerek Linux Chromium sistem paketlerini kurar. Kurulu Google Chrome için
+yerelde `PLAYWRIGHT_CHANNEL=chrome` kullan. İkinci temiz kopyada aynı komutu çalıştır ve test kimliklerini
+[katalog eşlemesi](docs/verification/catalog.md) ile karşılaştır. Her deneme için yeni bir `--output` dizini seç.
+
+`--output` altında .NET TRX dosyaları `dotnet/`, Playwright JSON sonuçları `playwright/`, ekran görüntüleri
+ve tarayıcı hata izleri `browser/` dizinine yazılır. `index.json` komutları, gerçek süreç çıkış kodlarını,
+hazırlık eksikleri yüzünden çalışmayan adımları ve log bağlantılarını içerir. Bir test hatası CI işini
+başarısız yapar. GitHub Actions oluşan dosyaları `verification-<run_attempt>` adıyla yükler.
+
+S-03'ün hatalı koşusunu GitHub Actions'ta `Verification` iş akışını `failure_probe=true` ile başlatarak
+doğrula. Normal adım geçtikten sonra iki kontrollü assertion başarısız olur. İş sonucunun `failure`
+olduğunu ve aynı koşunun özetinden `verification-<run_attempt>-failure` arşivinin indirildiğini doğrula.
+Arşivin `failure/` dizininde .NET `Failed` TRX sonucu, Playwright `Kaldı` JSON sonucu ve tarayıcı trace'i
+bulunmalıdır. Aynı hata adımını mevcut Release derlemeleriyle yerelde çalıştırabilirsin. Beklenen çıkış 1'dir.
+
+```sh
+python3 -B tests/verify.py --output artifacts/ci/failure --failure-probe
+```
 
 ## Kurulum ve derleme
 
@@ -100,7 +134,7 @@ Yönetim oturumu kabulü [açık iş listesinde](docs/verification/authorization
 
 ```sh
 (
-  for case in DB-01 DB-02 DB-03 DB-04 DB-05 S-02; do
+  for case in DB-01 DB-02 DB-03 DB-04 DB-05 'DB-05[constraints]' S-02; do
     python3 tests/integration/postgres_pricing.py "$case" || exit
   done
 )
@@ -110,7 +144,7 @@ Yönetim testlerinden önce `dotnet build tests/Bilsoft.Kuyumculuk.PriceTests.cs
 
 ```sh
 (
-  for case in AUTH-01 AUTH-02 AUTH-03 AUTH-04 API-03 'API-03[no-fresh-rate]' 'API-03[missing-spread]' API-04; do
+  for case in AUTH-01 AUTH-02 AUTH-03 AUTH-04 'API-02[postgres]' API-03 'API-03[no-fresh-rate]' 'API-03[missing-spread]' API-04 'API-04[concurrent]'; do
     python3 tests/integration/postgres_pricing.py "$case" || exit
   done
 )
@@ -120,10 +154,10 @@ Koşu kayıtları [PostgreSQL doğrulaması](docs/verification/postgres/README.m
 
 ## Duman testleri
 
-Web süreci çalışırken proje kökünden çalıştır. API sağlık uçları yukarıdaki S-02 koşusunda doğrulanır.
+API ve web süreçleri çalışırken proje kökünden çalıştır. API hazırlık ucu ayrıca S-02 koşusunda doğrulanır.
 
 ```sh
-node --test tests/e2e/home.test.mjs
+node --test tests/integration/live.test.mjs tests/e2e/home.test.mjs
 ```
 
 API entegrasyon testleri `tests/integration/`, web HTTP testleri `tests/e2e/` ve birim testleri `tests/unit/` altında yer alır.
@@ -135,8 +169,8 @@ Release API ve web üretim derlemelerini hazırla. Her örnek kendi PostgreSQL k
 ```sh
 npm --prefix src/web exec -- playwright install chromium
 (
-  for case in WEB-01 WEB-02 WEB-03 'WEB-04[older-http]' 'WEB-04[reconnect]' WEB-05; do
-    PYTHONDONTWRITEBYTECODE=1 python3 tests/e2e/run_price_screens.py "$case" --evidence /tmp/bilsoft-web-evidence || exit
+  for case in WEB-01 WEB-02 WEB-03 'WEB-04[older-http]' 'WEB-04[reconnect]' WEB-05 'WEB-05[16x9]' 'WEB-05[9x16]'; do
+    python3 -B tests/e2e/run_price_screens.py "$case" --evidence "artifacts/manual/browser/$case" --report "artifacts/manual/playwright/$case.json" || exit
   done
 )
 ```
@@ -152,4 +186,4 @@ dotnet restore tests/Bilsoft.Kuyumculuk.PriceTests.csproj --locked-mode
 dotnet run --project tests/Bilsoft.Kuyumculuk.PriceTests.csproj -c Release --no-restore
 ```
 
-Tek bir örnek için `-- 'U-05[90s]'` ekle. Koşu kayıtları [demo fiyat doğrulaması](docs/verification/prices/README.md) altında yer alır.
+Tek bir örnek için `-- 'U-05[90s]'` ekle. TRX almak için örnek olarak `-- --trx artifacts/manual/dotnet/unit.trx --unit` ekle. Koşu kayıtları [demo fiyat doğrulaması](docs/verification/prices/README.md) altında yer alır.

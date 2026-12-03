@@ -14,6 +14,7 @@ internal static class PriceApiTests
 {
     private const string DemoPath = "/api/v1/public/stores/demo/prices";
 
+    // Kestrel üzerinde bellekteki demo deposuna karşı çalıştırılan kamu API örnekleri.
     public static TestCase[] Cases =>
     [
         new("API-01[demo]", "HTTP 200, sözleşme alanları, 5050.00 → 5100.00 ve sürüm 1 → 2", CheckDemo),
@@ -24,6 +25,7 @@ internal static class PriceApiTests
         new("API-02[no-source]", "HTTP 200, UNAVAILABLE ve JSON null alanlar", CheckUnavailable),
     ];
 
+    // Aynı gözlemden yeniden fiyat ürettirir ve genel HTTP sözleşmesinde yeni sürümü arar.
     private static async Task CheckDemo()
     {
         var clock = new TestClock();
@@ -44,12 +46,14 @@ internal static class PriceApiTests
         });
     }
 
+    // Demo dışındaki slug için HTTP 404 beklenir.
     private static Task CheckUnknown() => WithHost(new TestClock(), seed: true, async (client, _) =>
     {
         using var response = await client.GetAsync("/api/v1/public/stores/bilinmeyen/prices");
         Equal((int)HttpStatusCode.NotFound, (int)response.StatusCode, "HTTP status");
     });
 
+    // HTTP yanıtındaki zaman sınırını denetlemek için gözlem ve teslim anlarını test saatiyle ayarlar.
     private static Task CheckAge(int seconds, string status)
     {
         var clock = new TestClock { Now = TestClock.Start.AddSeconds(seconds) };
@@ -65,6 +69,7 @@ internal static class PriceApiTests
         });
     }
 
+    // Kursuz bilinen şube için HTTP 200 ve null yayın alanlarını doğrular.
     private static Task CheckUnavailable()
     {
         var clock = new TestClock();
@@ -79,6 +84,7 @@ internal static class PriceApiTests
         });
     }
 
+    // Gerçek API kurulumunu geçici portta, sentetik saat ve isteğe bağlı başlangıç kuru ile açar.
     private static async Task WithHost(TestClock clock, bool seed, Func<HttpClient, IServiceProvider, Task> run)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
@@ -96,6 +102,7 @@ internal static class PriceApiTests
         await run(client, app.Services);
     }
 
+    // HTTP kodunu, içerik türünü ve JSON alanlarının tam listesini doğrular. Dönen öğe belgeden kopyalanır.
     private static async Task<JsonElement> GetDemoPrice(HttpClient client, TestClock clock)
     {
         using var response = await client.GetAsync(DemoPath);
@@ -118,6 +125,7 @@ internal static class PriceApiTests
         return price.Clone();
     }
 
+    // Kamu yanıtındaki kaynak, teslim ve bitiş zamanlarının beklentisini karşılaştırır.
     private static void CheckTimes(JsonElement price, DateTimeOffset receivedAt)
     {
         CheckUtcTime(TestClock.Start, price.GetProperty("observedAt"), "observedAt");
@@ -125,6 +133,7 @@ internal static class PriceApiTests
         CheckUtcTime(TestClock.Start.AddSeconds(90), price.GetProperty("freshUntil"), "freshUntil");
     }
 
+    // Hem zaman anı hem UTC ofseti denetlenir.
     private static void CheckUtcTime(DateTimeOffset expected, JsonElement field, string name)
     {
         var timestamp = field.GetDateTimeOffset();

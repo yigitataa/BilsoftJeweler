@@ -3,8 +3,10 @@ using Npgsql;
 
 namespace Bilsoft.Kuyumculuk.Api.Pricing;
 
+// Şube fiyatlarını PostgreSQL'den okur. Kur ve makas değişikliklerini şube başına sıralı ve atomik yazar.
 internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvider clock)
 {
+    // Uygulama rolünün yazabilir bağlantı, gerekli tablo/işlev izinleri ve etkin satır güvenliğiyle çalıştığını denetler.
     public async Task<bool> IsReadyAsync(CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand("""
@@ -32,10 +34,12 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         return await command.ExecuteScalarAsync(cancellationToken) is true;
     }
 
+    // Kamu slug'ını şubeye çözer. Bilinen şubenin son yayınını kaynak zamanlarıyla okur, bilinmeyen slug için null döner.
     public async Task<PriceResponse?> ReadAsync(string slug, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        // Kamu sorgusu şube kimliğini bulduktan sonra özel fiyat satırları için yalnız o şubenin işlem kapsamını kurar.
         await using var branch = Command(transaction, "SELECT id FROM pricing.branch WHERE slug = $1", slug);
         if (await branch.ExecuteScalarAsync(cancellationToken) is not long branchId)
         {
@@ -57,6 +61,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         return PricePresentation.Build(clock.GetUtcNow(), publication);
     }
 
+    // Kuralı okuyabilmek için doğrulanmış kullanıcının şube üyeliği gerekir. Kural veya üyelik yoksa null döner.
     public async Task<PrivatePriceRule?> GetRuleAsync(string subject, long branchId, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -80,6 +85,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        // Yönetim yazımında şube üyeliği ve makas yönetme izni gerekir.
         if (!await HasBranchPermissionAsync(transaction, subject, branchId, write: true, cancellationToken))
         {
             return new("not_found");
@@ -102,6 +108,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         return await ChangeScopedRuleAsync(transaction, branchId, expectedVersion, spread, cancellationToken);
     }
 
+    // Şube kapsamı ve kilidi hazırken makas değişikliğini doğrular. Kural, yayın ve denetimi tek işlemde kaydeder.
     private async Task<PricingResult> ChangeScopedRuleAsync(NpgsqlTransaction transaction,
         long branchId, long expectedVersion, decimal spread, CancellationToken cancellationToken)
     {
@@ -111,6 +118,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
             return new("rule_missing");
         }
 
+        // Sürümü aynı makas kontrolünden önce karşılaştır. Eski istemci güncel sürüm bilgisini conflict sonucu ile alır.
         if (state.RuleVersion != expectedVersion)
         {
             return new("conflict", state.RuleVersion, state.PublicationVersion);
@@ -122,6 +130,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         }
 
         var now = clock.GetUtcNow();
+        // Değişen bir makasla yayın üretebilmek için son snapshot güncellik aralığında olmalı.
         if (state.PublicationVersion is not { } previousPublicationVersion ||
             state.ObservedAt is not { } observedAt || now < observedAt ||
             now >= observedAt + PricePresentation.Freshness)
@@ -134,6 +143,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
             return new("invalid_price", state.RuleVersion, state.PublicationVersion);
         }
 
+        // Yeni makas aynı snapshot ile üretilir. Yeni kural ve yayın sürümleri ile denetim satırı birlikte kalıcılaşır.
         var ruleVersion = checked(state.RuleVersion + 1);
         var publicationVersion = checked(previousPublicationVersion + 1);
         await ExecuteAsync(transaction, cancellationToken, """
@@ -148,11 +158,13 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         return new("updated", ruleVersion, publicationVersion);
     }
 
+    // İşletme ve şubeye ait yeni kur olayını kabul eder. Kullanılan kural, gelen snapshot ve yeni sürüm aynı işleme bağlıdır.
     public async Task<PricingResult> PublishRateAsync(
         Guid businessId, long branchId, decimal rawAmount, DateTimeOffset observedAt, CancellationToken cancellationToken)
     {
         observedAt = ToPostgresTimestamp(observedAt);
         var receivedAt = ToPostgresTimestamp(clock.GetUtcNow());
+        // Saklanabilir UTC kaynak zamanı ve zaman sırasını veritabanına bağlanmadan önce denetle.
         if (observedAt == DateTimeOffset.MinValue || observedAt > receivedAt ||
             observedAt > DateTimeOffset.MaxValue - PricePresentation.Freshness)
         {
@@ -172,6 +184,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
             return new("rule_missing");
         }
 
+        // Yinelenen ve daha eski kaynak zamanı ile hesaplanamayan ham tutar mevcut yayını korur.
         if (observedAt <= state.ObservedAt ||
             PriceCalculator.Calculate(rawAmount, PriceCalculator.Unit, state.Spread) is not { } amount)
         {
@@ -188,9 +201,11 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         return new("published", state.RuleVersion, publicationVersion);
     }
 
+    // UTC zamanı PostgreSQL'in mikrosaniye çözünürlüğüne indir. Aynı mikrosaniyeye denk gelen olaylar aynı anahtarı kullanır.
     private static DateTimeOffset ToPostgresTimestamp(DateTimeOffset time) =>
         new(time.UtcTicks - time.UtcTicks % 10, TimeSpan.Zero);
 
+    // Doğrulanmış sub değerini işleme özgü ayarla. Okumada üyelik, yazımda yönetme yetkisi aranır.
     private static async Task<bool> HasBranchPermissionAsync(NpgsqlTransaction transaction,
         string subject, long branchId, bool write, CancellationToken cancellationToken)
     {
@@ -202,6 +217,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         return await command.ExecuteScalarAsync(cancellationToken) is true;
     }
 
+    // Operatör komutu önce işletme UUID'si ile şube kimliğinin sahiplik ilişkisini doğrular.
     private static async Task<bool> LockBranchAsync(
         NpgsqlTransaction transaction, Guid businessId, long branchId, CancellationToken cancellationToken)
     {
@@ -215,6 +231,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         return true;
     }
 
+    // Şube kimliğine göre alınan advisory lock aynı şubenin yazımlarını sıraya koyar. Kilit işlem sonunda çözülür.
     private static async Task LockAndScopeBranchAsync(
         NpgsqlTransaction transaction, long branchId, CancellationToken cancellationToken)
     {
@@ -222,9 +239,11 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         await SetBranchScopeAsync(transaction, branchId, cancellationToken);
     }
 
+    // RLS politikaları için şube kimliğini yalnız açık işlem boyunca saklar.
     private static Task SetBranchScopeAsync(NpgsqlTransaction transaction, long branchId, CancellationToken cancellationToken) =>
         ExecuteAsync(transaction, cancellationToken, "SELECT set_config('pricing.branch_id', $1::bigint::text, true)", branchId);
 
+    // Son kuralı, varsa güncel yayın ve ham kurla birlikte okur. Sol birleştirme ilk kur henüz gelmediyse kuralı korur.
     private static async Task<WriteState?> ReadWriteStateAsync(
         NpgsqlTransaction transaction, long branchId, CancellationToken cancellationToken)
     {
@@ -245,6 +264,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
             : null;
     }
 
+    // Şube başına tek güncel yayın vardır. İlk sürüm eklenir, sonraki sürümler aynı satırı günceller.
     private static Task WritePublicationAsync(NpgsqlTransaction transaction, long branchId, long version,
         long ruleVersion, DateTimeOffset observedAt, decimal amount, CancellationToken cancellationToken) =>
         ExecuteAsync(transaction, cancellationToken, """
@@ -254,6 +274,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
                 snapshot_observed_at = EXCLUDED.snapshot_observed_at, amount = EXCLUDED.amount
             """, branchId, version, ruleVersion, observedAt, amount);
 
+    // Komutu açık işlemde çalıştırır ve komut nesnesini kapatır. DB hatası çağırana iletilir.
     private static async Task ExecuteAsync(
         NpgsqlTransaction transaction, CancellationToken cancellationToken, string sql, params object[] values)
     {
@@ -261,6 +282,7 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    // SQL'deki sıralı yer tutuculara değerleri Npgsql parametresi olarak bağlar.
     private static NpgsqlCommand Command(NpgsqlTransaction transaction, string sql, params object[] values)
     {
         var command = new NpgsqlCommand(sql, transaction.Connection, transaction);
@@ -272,9 +294,12 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         return command;
     }
 
+    // İlk yayın oluşuncaya kadar sürüm, gözlem zamanı ve ham kur boş olabilir.
     private sealed record WriteState(
         long RuleVersion, decimal Spread, long? PublicationVersion, DateTimeOffset? ObservedAt, decimal? RawAmount);
 }
 
+// Yönetim GET isteğinin özel yanıtı.
 internal sealed record PrivatePriceRule(long RuleVersion, decimal Spread);
+// İşlem durumu ile mevcut veya yeni kural/yayın sürümlerini taşır.
 internal sealed record PricingResult(string Status, long? RuleVersion = null, long? PublicationVersion = null);

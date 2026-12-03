@@ -1,0 +1,20 @@
+S-01[web-start]
+Beklenen: http://127.0.0.1:3000/ HTTP 200 ile yanıt verir
+Komut: npm --prefix src/web run start -- --hostname 127.0.0.1 --port 3000
+Zaman: 2026-11-26T21:04:28+03:00
+Ortam: macOS 15.8.3 arm64, /private/tmp/bilsoft-s01.dGuENq0g
+Taban: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a; iskelet değişiklik kümesi (commitlenmedi)
+Kanıt: docs/verification/S-01.web-start.log
+Gözlenen çıktı:
+
+> bilsoft-kuyumculuk-web@0.1.0 start
+> next start --hostname 127.0.0.1 --port 3000
+
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:3000
+- Network:       http://127.0.0.1:3000
+✓ Ready in 71ms
+✓ Running next.config took 4ms
+
+HTTP 200, hazır olma süresi 0.587 sn. Süreç test sonrası SIGTERM ile durduruldu.
+Çıkış: 143 | Süre: 0.783 sn | Durum: Geçti

@@ -1,0 +1,39 @@
+S-01.web-build
+Beklenen: Next.js üretim derlemesi ve TypeScript denetimi başarılı
+Zaman: 2026-11-26T21:03:34+0300
+Ortam: macOS 15.8.3 arm64, /tmp/bilsoft-s01.dGuENq0g
+Taban: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a; iskelet değişiklik kümesi (commitlenmedi)
+Kanıt: docs/verification/S-01.web-build.log
+Komut: npm --prefix src/web run build
+Gözlenen çıktı:
+
+> bilsoft-kuyumculuk-web@0.1.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config took 7ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 787ms
+  Running TypeScript ...
+
+  We detected TypeScript in your project and reconfigured your tsconfig.json file for you.
+  The following suggested values were added to your tsconfig.json. These values can be changed to fit your project's needs:
+
+  	- allowJs was set to true
+
+  Finished TypeScript in 747ms ...
+  Collecting page data using 4 workers ...
+  Generating static pages using 4 workers (0/3) ...
+✓ Generating static pages using 4 workers (3/3) in 190ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+└ ○ /_not-found
+
+
+○  (Static)  prerendered as static content
+
+
+Çıkış: 0 | Süre: 3 sn | Durum: Geçti

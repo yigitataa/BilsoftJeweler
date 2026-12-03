@@ -1,7 +1,9 @@
 namespace Bilsoft.Kuyumculuk.Api.Pricing;
 
+// Test verisini fiyat deposuna ileten sentetik kur kaynağı.
 public sealed class DemoRateProvider(TimeProvider clock, DemoPriceStore store)
 {
+    // Kaynak zamanını ve teslim anını UTC olarak kaydeder. Depo kur olayını kabul ederse true döner.
     public bool Deliver(
         decimal rawAmount,
         DateTimeOffset observedAt,
@@ -15,6 +17,7 @@ public sealed class DemoRateProvider(TimeProvider clock, DemoPriceStore store)
     }
 }
 
+// Ham fiyat ve kimlik alanlarıyla birlikte kurun gözlendiği ve alındığı iki ayrı zamanı taşır.
 internal sealed record RateSnapshot(
     decimal RawAmount,
     string Unit,

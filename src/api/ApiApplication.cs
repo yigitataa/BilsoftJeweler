@@ -7,6 +7,7 @@ namespace Bilsoft.Kuyumculuk.Api;
 
 public static class ApiApplication
 {
+    // Yapılandırmadan bağımlılıkları ve HTTP yollarını kurar. Testler aynı kurulumdan kendi saatlerini kullanabilir.
     public static WebApplication Build(WebApplicationBuilder builder)
     {
         builder.Services.TryAddSingleton(TimeProvider.System);
@@ -14,8 +15,10 @@ public static class ApiApplication
         var audience = builder.Configuration["Authentication:Audience"];
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
         {
+            // JWT içindeki sub adını koru ve belirteç doğrulama ayrıntılarını HTTP yanıtına yazma.
             options.MapInboundClaims = false;
             options.IncludeErrorDetails = false;
+            // Kimlik sağlayıcısı ve hedef kitle birlikte tanımlanınca yönetim oturumu etkinleşir.
             if (string.IsNullOrWhiteSpace(authority) || string.IsNullOrWhiteSpace(audience))
             {
                 options.Events = new JwtBearerEvents
@@ -36,6 +39,7 @@ public static class ApiApplication
         builder.Services.AddAuthorization();
 
         var connectionString = builder.Configuration.GetConnectionString("Pricing");
+        // Bağlantı ayarı doğrulanırsa uygulama rolü için ortak bir Npgsql bağlantı havuzu oluşturulur.
         var database = ApplicationDatabaseSettings(connectionString);
         if (database is not null)
         {
@@ -44,6 +48,7 @@ public static class ApiApplication
         }
 
         var demo = builder.Configuration.GetSection("DemoPrices");
+        // Bellek içi fiyat deposu yalnızca Testing ortamında açıkça etkinleştirildiğinde seçilir.
         var useTestStore = builder.Environment.IsEnvironment("Testing") && demo.GetValue("Enabled", false);
         if (useTestStore)
         {
@@ -58,6 +63,7 @@ public static class ApiApplication
             app.Logger.LogWarning("Pricing database settings must use the application role.");
         }
 
+        // Canlılık süreçle, hazırlık fiyat veritabanına erişim ve izinlerle ilgilidir.
         app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
         app.MapGet("/health/ready", (Delegate)CheckReadinessAsync);
         app.MapPriceRuleEndpoints();
@@ -66,6 +72,7 @@ public static class ApiApplication
         {
             app.MapGet("/api/v1/public/stores/{slug}/prices", (string slug, DemoPriceStore store) =>
                 slug == DemoPriceStore.Slug ? Results.Ok(store.Read()) : Results.NotFound());
+            // Testler hazır bir kurla başlayabilir veya ilk yayını kendileri teslim edebilir.
             if (demo.GetValue("SeedEnabled", true))
             {
                 var clock = app.Services.GetRequiredService<TimeProvider>();
@@ -81,6 +88,7 @@ public static class ApiApplication
         return app;
     }
 
+    // Geçerli bir Host ve bilsoft_app kullanıcı adı içeren ayarı kabul eder. Hatalı veya eksik ayarda null döner.
     private static NpgsqlConnectionStringBuilder? ApplicationDatabaseSettings(string? connectionString)
     {
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -101,6 +109,7 @@ public static class ApiApplication
         }
     }
 
+    // Veritabanı denetimine iki saniye tanır. İstemci bağlantıyı kapatırsa isteğin iptali de denetime iletilir.
     private static async Task<IResult> CheckReadinessAsync(HttpContext context)
     {
         var store = context.RequestServices.GetService<PostgresPriceStore>();
@@ -125,9 +134,11 @@ public static class ApiApplication
         return NotReady();
     }
 
+    // Hazırlık ve fiyat uçlarının ortak 503 yanıtı.
     internal static IResult NotReady() => Results.Json(new { status = "not_ready" },
         statusCode: StatusCodes.Status503ServiceUnavailable);
 
+    // Slug bulunamazsa 404, veritabanı erişilemezse 503, bilinen şube için fiyat yanıtı döner.
     private static async Task<IResult> GetPricesAsync(string slug, HttpContext context)
     {
         var store = context.RequestServices.GetService<PostgresPriceStore>();

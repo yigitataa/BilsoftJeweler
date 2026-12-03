@@ -1,10 +1,12 @@
 \set ON_ERROR_STOP on
 BEGIN;
+-- Bu uygulamaya ayrılmış veritabanında genel bağlantı ve geçici tablo izinlerini kısıtla.
 REVOKE CONNECT, TEMPORARY ON DATABASE :"DBNAME" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"DBNAME" TO bilsoft_app;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 CREATE SCHEMA pricing;
 
+-- İşletmenin şubesini ve kamu adresinde kullanılan benzersiz slug değerini saklar.
 CREATE TABLE pricing.branch (
     id bigint PRIMARY KEY CHECK (id > 0),
     business_id uuid NOT NULL,
@@ -12,6 +14,7 @@ CREATE TABLE pricing.branch (
 );
 
 -- The first flow has one symbol, unit and direction per branch.
+-- Her şubede bir gözlem zamanı bir kur kaydına karşılık gelir. Teslim zamanı ve pozitif ham kur saklanır.
 CREATE TABLE pricing.rate_snapshot (
     branch_id bigint NOT NULL REFERENCES pricing.branch,
     observed_at timestamptz NOT NULL CHECK (isfinite(observed_at)),
@@ -20,6 +23,7 @@ CREATE TABLE pricing.rate_snapshot (
     PRIMARY KEY (branch_id, observed_at)
 );
 
+-- Makas değişiklikleri şube içinde sürüm ekler. Bileşik anahtar kuralı aynı şubenin yayınına bağlar.
 CREATE TABLE pricing.price_rule (
     branch_id bigint NOT NULL REFERENCES pricing.branch,
     version bigint NOT NULL CHECK (version > 0),
@@ -27,6 +31,7 @@ CREATE TABLE pricing.price_rule (
     PRIMARY KEY (branch_id, version)
 );
 
+-- Şube başına tek güncel satış tutarı. Kural ve snapshot yabancı anahtarları aynı şubeye aittir.
 CREATE TABLE pricing.current_publication (
     branch_id bigint PRIMARY KEY REFERENCES pricing.branch,
     version bigint NOT NULL CHECK (version > 0),
@@ -37,6 +42,7 @@ CREATE TABLE pricing.current_publication (
     FOREIGN KEY (branch_id, snapshot_observed_at) REFERENCES pricing.rate_snapshot
 );
 
+-- Makas değişiminin önceki ve yeni kural sürümlerini, yayın sürümünü ve DB zamanını tutar.
 CREATE TABLE pricing.rule_audit (
     branch_id bigint NOT NULL,
     previous_rule_version bigint NOT NULL,
@@ -49,6 +55,7 @@ CREATE TABLE pricing.rule_audit (
 );
 
 -- The slug resolves through branch metadata. Price data requires transaction-local scope.
+-- Uygulama rolü fiyat satırlarına işlemde ayarlanan şube kimliği üzerinden erişir.
 DO $$
 DECLARE
     relation text;
@@ -62,6 +69,7 @@ BEGIN
 END;
 $$;
 
+-- Uygulama rolüne günlük okuma, yayın ve kural işlemleri için gerekli izinleri ver.
 GRANT USAGE ON SCHEMA pricing TO bilsoft_app;
 GRANT SELECT ON pricing.branch TO bilsoft_app;
 GRANT SELECT, INSERT ON pricing.rate_snapshot, pricing.price_rule TO bilsoft_app;

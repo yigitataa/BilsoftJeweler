@@ -11,6 +11,9 @@ node_modules/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+# Yerel ve CI doğrulama çıktıları ile Python önbelleği kaynak ağacından ayrı tutulur.
+/artifacts/
+__pycache__/
 
 # Local environment files
 .env

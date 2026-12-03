@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 
+// Ekran açılış sorgusundan sonra kamu fiyat adresini beş saniyede bir okur.
 const POLL_INTERVAL_MS = 5_000;
 
+// Ekranın geçerli yayını. deadline tarayıcının monoton saatindedir ve yalnız bu ekran oturumunda kullanılır.
 type Publication = {
   amount: string;
   version: number;
@@ -10,6 +12,7 @@ type Publication = {
   status: "FRESH" | "STALE";
 };
 
+// Şube için son geçerli yayını tutan React kancası. Geçerli bir yayın gelene kadar null döner.
 export function usePublicPrice(slug: string) {
   const [publication, setPublication] = useState<Publication | null>(null);
 
@@ -17,6 +20,7 @@ export function usePublicPrice(slug: string) {
     const lifetime = new AbortController();
     const url = `/api/v1/public/stores/${encodeURIComponent(slug)}/prices`;
 
+    // Bir sorgunun başlangıç anı güncellik hesabında kullanılır. Ağ ve JSON hatalarında mevcut yayın korunur.
     async function refresh() {
       const startedAt = performance.now();
       try {
@@ -35,10 +39,12 @@ export function usePublicPrice(slug: string) {
       }
     }
 
+    // İlk sorguyu hemen yap. Ağ geri gelince bir sonraki periyodu beklemeden yeniden oku.
     void refresh();
     const poll = window.setInterval(refresh, POLL_INTERVAL_MS);
     window.addEventListener("online", refresh);
     return () => {
+      // Ekran kapanınca veya şube değişince bekleyen istekleri ve olay dinleyicilerini temizle.
       lifetime.abort();
       window.clearInterval(poll);
       window.removeEventListener("online", refresh);
@@ -46,6 +52,7 @@ export function usePublicPrice(slug: string) {
   }, [slug]);
 
   useEffect(() => {
+    // Bir ağ yanıtı gelmese de süre dolduğunda yalnız süreölçeri kuran yayını STALE yap.
     if (!publication || publication.status === "STALE") return;
 
     const timer = window.setTimeout(() => {
@@ -59,6 +66,7 @@ export function usePublicPrice(slug: string) {
   return publication;
 }
 
+// Kamu JSON'unu doğrular ve ilk has gram satış satırından ekranda kullanılacak alanları çıkarır.
 function readPublication(payload: unknown, startedAt: number): Publication | null {
   if (typeof payload !== "object" || payload === null || !("prices" in payload)
     || !("serverTime" in payload) || typeof payload.serverTime !== "string"
@@ -78,6 +86,7 @@ function readPublication(payload: unknown, startedAt: number): Publication | nul
   const remaining = Date.parse(price.freshUntil) - Date.parse(payload.serverTime);
   if (!Number.isFinite(remaining)) return null;
 
+  // Güncellik sınırını istek başlangıcındaki monoton saate bağla. Ağ süresi kalan ömrü uzatamaz.
   const deadline = price.status === "STALE" ? startedAt : startedAt + remaining;
   return {
     amount: price.amount,
@@ -88,12 +97,14 @@ function readPublication(payload: unknown, startedAt: number): Publication | nul
   };
 }
 
+// Gecikmiş düşük sürümleri reddeder. Daha yeni ve farklı kaynak zamanlı yayın kendi süresiyle kabul edilir.
 function acceptPublication(current: Publication | null, next: Publication): Publication {
   if (!current) return next;
   if (next.version < current.version) return current;
   const newVersion = next.version > current.version;
   if (newVersion && next.observedAt !== current.observedAt) return next;
 
+  // Aynı kurla yapılan makas değişiminde tutar güncellenebilir. Eski kaynak zamanı yeniden tazelenmez.
   const deadline = Math.min(current.deadline, next.deadline);
   const status = next.status === "STALE" ? "STALE" : current.status;
   if (!newVersion && deadline === current.deadline && status === current.status) return current;

@@ -1,0 +1,31 @@
+ENV-08.postgres
+Beklenen: Geçici PostgreSQL sunucusuna bağlanıp SELECT 1 çalışır
+Zaman: 2026-11-26T21:01:44+0300
+Ortam: macOS 15.8.3 arm64, /Users/yigitata/Desktop/BilsoftKuyumculuk
+Taban: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a; iskelet değişiklik kümesi (commitlenmedi)
+Kanıt: docs/verification/ENV-08.postgres-attempt1.log
+Komut: bash /tmp/bilsoft-pg.sh
+Gözlenen çıktı:
+The files belonging to this database system will be owned by user "yigitata".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default database encoding has accordingly been set to "SQL_ASCII".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+creating directory /tmp/bilsoft-pg.bWEKNFFx/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... sysv
+selecting default "max_connections" ... 20
+selecting default "shared_buffers" ... 400kB
+selecting default time zone ... Europe/Istanbul
+creating configuration files ... ok
+running bootstrap script ... 2026-11-26 21:01:45.494 +03 [80860] FATAL:  could not create shared memory segment: Operation not permitted
+2026-11-26 21:01:45.494 +03 [80860] DETAIL:  Failed system call was shmget(key=31913151, size=56, 03600).
+child process exited with exit code 1
+initdb: removing data directory "/tmp/bilsoft-pg.bWEKNFFx/data"
+record:16: read-only variable: status
+
+Sarmalayıcı çıkışı: 1 | Süre: 0,592 sn | Durum: Bloke (paylaşımlı bellek izni)

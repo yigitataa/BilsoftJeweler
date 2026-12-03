@@ -1,3 +1,4 @@
+/* Tüm sayfaların varsayılan yazı tipi, renkleri ve renk şeması. */
 :root {
   color-scheme: light;
   font-family: system-ui, sans-serif;
@@ -5,10 +6,12 @@
   color: #29241b;
 }
 
+/* Tarayıcının varsayılan kenar boşluğunu kaldır ve sayfanın tüm alanını kullan. */
 body {
   margin: 0;
 }
 
+/* Ana sayfa içeriğini görünür alan içinde ortala. Fiyat ekranı yerleşimini kendi CSS modülü belirler. */
 main {
   min-height: 100svh;
   display: grid;
@@ -17,6 +20,7 @@ main {
   padding: 2rem;
 }
 
+/* Ortak başlık ölçüsü ekran genişliğine göre alt ve üst sınırlar içinde değişir. */
 h1 {
   margin: 0;
   font-size: clamp(2rem, 7vw, 4.5rem);

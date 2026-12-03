@@ -1,15 +1,18 @@
 namespace Bilsoft.Kuyumculuk.Api.Pricing;
 
+// Testlerde tek şubenin son yayınını ve makasını süreç belleğinde saklar.
 public sealed class DemoPriceStore(TimeProvider clock, decimal initialSpread)
 {
     public const string Slug = "demo";
     public const string Symbol = PricePresentation.Symbol;
     public const string Direction = PricePresentation.Direction;
 
+    // Kur kabulü, makas değişikliği ve okuma aynı kilidi kullanır. Böylece ara durum okunmaz.
     private readonly object gate = new();
     private decimal spread = initialSpread;
     private Publication? publication;
 
+    // Sembol, yön, gözlem sırası ve hesap geçerliyse yeni yayın sürümü oluşturur. Reddedilen teslim false döner.
     internal bool TryAccept(RateSnapshot snapshot)
     {
         lock (gate)
@@ -33,6 +36,7 @@ public sealed class DemoPriceStore(TimeProvider clock, decimal initialSpread)
         }
     }
 
+    // Aynı değer için mevcut yayını korur. Yayın varsa aynı kurla yeniden hesaplar ve hesaplanamıyorsa false döner.
     public bool TrySetSpread(decimal nextSpread)
     {
         lock (gate)
@@ -59,6 +63,7 @@ public sealed class DemoPriceStore(TimeProvider clock, decimal initialSpread)
         }
     }
 
+    // O anki saatle güncelliği değerlendirip kalıcı deponun kullandığı kamu yanıt biçimini üretir.
     public PriceResponse Read()
     {
         lock (gate)
@@ -68,5 +73,6 @@ public sealed class DemoPriceStore(TimeProvider clock, decimal initialSpread)
         }
     }
 
+    // Bellek içi sürüm, hesaplanan tutar ve dayandığı kur olayını birlikte taşır.
     private sealed record Publication(RateSnapshot Snapshot, decimal Amount, long Version);
 }

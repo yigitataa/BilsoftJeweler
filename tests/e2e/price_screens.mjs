@@ -5,18 +5,22 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
+// Playwright bağımlılığını web paketinden yükle. Test süreçleri sunucu ve kanıt adreslerini ortamdan alır.
 const require = createRequire(new URL("../../src/web/package.json", import.meta.url));
 const { chromium } = require("playwright");
 const run = promisify(execFile);
 const [testId] = process.argv.slice(2);
 const { WEB_BASE_URL, WEB_API_URL, WEB_PRICE_API_DLL, WEB_EVIDENCE_DIR, PLAYWRIGHT_CHANNEL } = process.env;
 const pricePath = "/api/v1/public/stores/demo/prices";
+// Yatay TV ve dikey vitrin için tarayıcı görünüm boyutları.
 const screens = [
   { name: "TV", path: "/tv", viewport: { width: 1920, height: 1080 }, aspect: "16x9" },
   { name: "Vitrin", path: "/vitrin", viewport: { width: 900, height: 1600 }, aspect: "9x16" },
 ];
 const fresh = { amount: "5050.00", version: "1", status: "FRESH" };
+const contexts = new Map();
 
+// Ekranın gerçek DOM alanlarından tutar, sürüm, durum ve kaynak zamanını okur.
 function readPrice(page) {
   return page.evaluate(() => ({
     amount: document.querySelector('[data-testid="price-amount"]').textContent,
@@ -26,6 +30,7 @@ function readPrice(page) {
   }));
 }
 
+// Verilen tutar, sürüm ve durum DOM'a yansıyıncaya kadar bekler. Ölçüm için monoton zaman döner.
 async function waitForPrice(page, expected, timeout = 10_000) {
   await page.waitForFunction(({ amount, version, status }) =>
     document.querySelector('[data-testid="price-amount"]')?.textContent === amount &&
@@ -35,12 +40,16 @@ async function waitForPrice(page, expected, timeout = 10_000) {
   return performance.now();
 }
 
+// Yalnız ilgili fiyat adresine gönderilen GET isteklerini zamanlama ve yanıt kontrollerine kat.
 function isPriceRequest(request) {
   return request.url() === WEB_BASE_URL + pricePath && request.method() === "GET";
 }
 
+// Bağımsız tarayıcı bağlamı açar, trace başlatır ve ilk fiyat sorgusunun gerçek HTTP yanıtını kaydeder.
 async function openScreen(browser, screen) {
   const context = await browser.newContext({ viewport: screen.viewport });
+  await context.tracing.start({ screenshots: true, snapshots: true });
+  contexts.set(screen.aspect, context);
   const page = await context.newPage();
   const requests = [];
   page.on("request", (request) => {
@@ -56,12 +65,14 @@ async function openScreen(browser, screen) {
   return { ...screen, context, page, initial, opened, requests };
 }
 
+// Ekranla karşılaştırmak üzere doğrudan ASP.NET Core kamu yanıtını okur.
 async function readApi() {
   const response = await fetch(WEB_API_URL + pricePath);
   assert.equal(response.status, 200);
   return (await response.json()).prices[0];
 }
 
+// Sentetik şubede gerçek operatör komutunu çalıştırır. JSON durumu ve artan yayın sürümü doğrulanır.
 async function changePrice(command, first, second, expected) {
   const { stdout } = await run("dotnet", [
     WEB_PRICE_API_DLL, "pricing", command, "a0000000-0000-4000-8000-000000000001", "1", first, second,
@@ -71,11 +82,16 @@ async function changePrice(command, first, second, expected) {
   console.log(`PostgreSQL operatör komutu (${command}) = ${stdout.trim()}`);
 }
 
+// İki ekrandaki ilk tutarı API ile karşılaştırır. İlk sorgu hızını ve beş saniyelik periyodu ölçer.
 async function firstRead(displays) {
   const api = await readApi();
   await Promise.all(displays.map(async ({ page, name, initial, opened, requests }) => {
     await waitForPrice(page, fresh);
     assert.deepEqual(initial, api);
+    assert.equal(initial.symbol, "XAU_FINE_GRAM");
+    assert.equal(initial.unit, "TRY_PER_FINE_GRAM");
+    assert.equal(initial.direction, "SELL");
+    assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "Has Gram Altın");
     assert.equal((await readPrice(page)).observed, api.observedAt);
     assert.notEqual(await page.getByTestId("price-observed-at").innerText(), "—");
     const initialMs = requests[0] - opened;
@@ -89,6 +105,7 @@ async function firstRead(displays) {
   }));
 }
 
+// Makas değişimine iki ekranın verdiği tepkiyi ölçer. Kaynak zamanı ile yeni fiyat ve sürüm birlikte kontrol edilir.
 async function refreshRule(displays) {
   const tracked = await Promise.all(displays.map(async ({ page, name }) => {
     await waitForPrice(page, fresh);
@@ -111,20 +128,35 @@ async function refreshRule(displays) {
   const api = await readApi();
   assert.deepEqual([api.amount, api.publicationVersion, api.observedAt], ["5100.00", 2, tracked[0].before.observed]);
 
-  await mkdir(WEB_EVIDENCE_DIR, { recursive: true });
-  for (const { page, aspect, viewport, name } of displays) {
-    for (const field of ["amount", "status", "observed-at", "version"]) {
-      const box = await page.getByTestId(`price-${field}`).boundingBox();
-      assert.ok(box && box.x >= 0 && box.y >= 0 &&
-        box.x + box.width <= viewport.width && box.y + box.height <= viewport.height,
-      `${name}: ${field} görüş alanında olmalı`);
-    }
-    const path = join(WEB_EVIDENCE_DIR, `WEB-02-${aspect}.png`);
-    await page.screenshot({ path });
-    console.log(`${name}: ${viewport.width}×${viewport.height} ekran görüntüsü kaydedildi.`);
-  }
+  await Promise.all(displays.map((display) => captureViewport(display, `WEB-02-${display.aspect}.png`)));
 }
 
+// Metnin sınırlarını görünür alanla karşılaştırır ve senaryo için PNG kanıtı alır.
+async function captureViewport({ page, viewport, name }, filename) {
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: yatay taşma`);
+  for (const field of ["amount", "status", "observed-at", "version"]) {
+    const box = await page.getByTestId(`price-${field}`).evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().toJSON();
+    });
+    assert.ok(box.width > 0 && box.height > 0 && box.left >= 0 && box.top >= 0 &&
+      box.right <= viewport.width && box.bottom <= viewport.height,
+    `${name}: ${field} görüş alanında olmalı (${JSON.stringify(box)})`);
+    console.log(`${name} ${field}: ${box.width.toFixed(1)}×${box.height.toFixed(1)} px, görüş alanında.`);
+  }
+  await page.screenshot({ path: join(WEB_EVIDENCE_DIR, filename) });
+  console.log(`${name}: ${viewport.width}×${viewport.height} ekran görüntüsü ${filename}`);
+}
+
+// Seçilen tek ekranda fiyatı bekler ve çözünürlük kontrolünü çalıştırır.
+async function viewport([display]) {
+  await waitForPrice(display.page, fresh);
+  console.log(`${display.name}:`, await readPrice(display.page));
+  await captureViewport(display, `WEB-05-${display.aspect}.png`);
+}
+
+// Ağ yokken önceki tutarın STALE olmasını ve isteğe bağlı yeniden bağlanmada yeni yayının görünmesini sınar.
 async function expireOffline(displays, recover) {
   await Promise.all(displays.map(({ page }) => waitForPrice(page, fresh)));
   const before = await readApi();
@@ -158,6 +190,7 @@ async function expireOffline(displays, recover) {
   }));
 }
 
+// Gerçek v1 HTTP yanıtını bekletir, v2 görünür olduktan sonra bırakır ve ekranın eski sürüme dönmediğini sınar.
 async function delayedResponse(displays) {
   await Promise.all(displays.map(({ page }) => waitForPrice(page, fresh)));
   const pending = await Promise.all(displays.map(async ({ page, name }) => {
@@ -194,6 +227,7 @@ async function delayedResponse(displays) {
           window.priceHistory.push(board.querySelector('[data-testid="price-version"]').textContent);
         }).observe(board, { subtree: true, childList: true, characterData: true });
       });
+      // Serbest bırakılan yanıtın gerçekten v1 olduğunu ve sonraki sorguya dek görünümün v2 kaldığını doğrula.
       const late = page.waitForResponse(async (response) =>
         isPriceRequest(response.request()) && response.ok() &&
         (await response.json()).prices[0].publicationVersion === 1,
@@ -214,6 +248,7 @@ async function delayedResponse(displays) {
   }
 }
 
+// Henüz snapshot bulunmayan şubenin boş fiyat alanlarını ve UNAVAILABLE durumunu iki ekranda kontrol eder.
 async function unavailable(displays) {
   const api = await readApi();
   for (const { page, name, initial } of displays) {
@@ -227,6 +262,7 @@ async function unavailable(displays) {
   }
 }
 
+// Katalog kimliğini senaryoya bağlar. Kontrollü hata yalnız ayrı CI denemesinde seçilir.
 const cases = {
   "WEB-01": firstRead,
   "WEB-02": refreshRule,
@@ -234,12 +270,32 @@ const cases = {
   "WEB-04[older-http]": delayedResponse,
   "WEB-04[reconnect]": (displays) => expireOffline(displays, true),
   "WEB-05": unavailable,
+  "WEB-05[16x9]": viewport,
+  "WEB-05[9x16]": viewport,
+  "S-03[playwright-failure]": async ([{ page }]) => {
+    assert.equal(await page.title(), "Kontrollü CI hatası", "Playwright CI failure probe");
+  },
 };
+await mkdir(WEB_EVIDENCE_DIR, { recursive: true });
+// Tarayıcıyı aç, senaryoya uygun görünümleri seç ve başarısız koşuda iz dosyalarını sakla.
 const browser = await chromium.launch({ channel: PLAYWRIGHT_CHANNEL });
+let passed = false;
 try {
   console.log(`${testId} | Playwright ${require("playwright/package.json").version} | Chromium ${browser.version()}`);
-  const displays = await Promise.all(screens.map((screen) => openScreen(browser, screen)));
+  const selected = testId === "WEB-05[16x9]" || testId === "S-03[playwright-failure]" ? [screens[0]] :
+    testId === "WEB-05[9x16]" ? [screens[1]] : screens;
+  const displays = await Promise.all(selected.map((screen) => openScreen(browser, screen)));
   await cases[testId](displays);
+  passed = true;
 } finally {
-  await browser.close();
+  try {
+    const traces = await Promise.allSettled([...contexts].map(([aspect, context]) => context.tracing.stop(
+      passed ? {} : { path: join(WEB_EVIDENCE_DIR, `trace-${aspect}.zip`) },
+    )));
+    for (const trace of traces) {
+      if (trace.status === "rejected") console.error("Playwright trace:", trace.reason);
+    }
+  } finally {
+    await browser.close();
+  }
 }

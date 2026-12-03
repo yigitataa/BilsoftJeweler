@@ -1,0 +1,11 @@
+S-01[api-start]-attempt1
+Beklenen: http://127.0.0.1:5080/health/live HTTP 200 ile yanıt verir
+Komut: zsh -c 'set -a; . ./.env; set +a; exec dotnet run --project src/api/Bilsoft.Kuyumculuk.Api.csproj -c Release --no-build --no-launch-profile'
+Zaman: 2026-11-26T21:04:12+03:00
+Ortam: macOS 15.8.3 arm64, /private/tmp/bilsoft-s01.dGuENq0g
+Taban: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a; iskelet değişiklik kümesi (commitlenmedi)
+Kanıt: docs/verification/S-01.api-start-attempt1.log
+Gözlenen çıktı:
+
+HTTP 200 gözlenmedi.
+Çıkış: 143 | Süre: 20.076 sn | Durum: Kaldı

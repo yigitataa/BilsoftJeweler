@@ -1,0 +1,13 @@
+S-01.api-restore
+Beklenen: NuGet kilitli geri yükleme tamamlanır
+Zaman: 2026-11-26T21:02:15+0300
+Ortam: macOS 15.8.3 arm64, /tmp/bilsoft-s01.dGuENq0g
+Taban: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a; iskelet değişiklik kümesi (commitlenmedi)
+Kanıt: docs/verification/S-01.api-restore.log
+Komut: dotnet restore src/api/Bilsoft.Kuyumculuk.Api.csproj --locked-mode
+Gözlenen çıktı:
+  Geri yüklenecek projeler belirleniyor...
+CSSM_ModuleLoad(): One or more parameters passed to a function were not valid.
+  /private/tmp/bilsoft-s01.dGuENq0g/src/api/Bilsoft.Kuyumculuk.Api.csproj geri yüklendi (28 ms içinde).
+
+Çıkış: 0 | Süre: 0 sn | Durum: Geçti

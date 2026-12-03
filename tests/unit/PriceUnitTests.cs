@@ -5,12 +5,16 @@ namespace Bilsoft.Kuyumculuk.PriceTests;
 
 internal static class PriceUnitTests
 {
+    // Katalog kimliklerini hesap, zaman ve kaynak sıralaması senaryolarıyla eşler.
     public static TestCase[] Cases =>
     [
-        Case("U-01", "5000 × 1,01 = 5050", () => Calculate(5000m, 0.01m, 5050m)),
+        Case("U-01", "5000 × 1,01 = 5050, birim ve yön korunur", FirstPrice),
         Case("U-02", "Aynı 5000 kurunda makas %1 → %2, fiyat 5050.00 → 5100.00 ve sürüm 1 → 2", ChangeSpread),
         Case("U-03[5001]", "Makas sonrası 5051,01 → 5055", () => Calculate(5001m, 0.01m, 5055m)),
         Case("U-03[5000]", "Makas sonrası 5050 tam kat olarak korunur", () => Calculate(5000m, 0.01m, 5050m)),
+        Case("U-03[5048]", "5048 → 5050", () => Calculate(5048m, 0m, 5050m)),
+        Case("U-03[5050]", "5050 → 5050", () => Calculate(5050m, 0m, 5050m)),
+        Case("U-03[5050.01]", "5050,01 → 5055", () => Calculate(5050.01m, 0m, 5055m)),
         Case("U-04[0]", "Sıfır ham kur reddedilir", () => RejectQuote(0m)),
         Case("U-04[-1]", "Negatif ham kur reddedilir", () => RejectQuote(-1m)),
         Case("U-04[TRY_PER_OUNCE]", "Uyumsuz birim reddedilir", () => RejectQuote(5000m, "TRY_PER_OUNCE")),
@@ -25,15 +29,31 @@ internal static class PriceUnitTests
         Case("U-08[future]", "Teslimden ilerideki gözlem güncel yayını korur", () => RejectOutOfOrder(2)),
     ];
 
+    // Eşzamanlı assertion bloklarını ortak asenkron koşucu imzasına uyarlar.
     private static TestCase Case(string id, string expected, Action run) => new(id, expected, () =>
     {
         run();
         return Task.CompletedTask;
     });
 
+    // Ham kur ve makas verilen hesapta beklenen 5 TL yuvarlama sonucunu sınar.
     private static void Calculate(decimal rawAmount, decimal spread, decimal expected) =>
         Equal<decimal?>(expected, PriceCalculator.Calculate(rawAmount, PriceCalculator.Unit, spread), "amount");
 
+    // İlk geçerli kurdan üretilen kamu satış tutarını, birimi ve yönü denetler.
+    private static void FirstPrice()
+    {
+        var clock = new TestClock();
+        var store = new DemoPriceStore(clock, 0.01m);
+        var provider = new DemoRateProvider(clock, store);
+        Equal(true, provider.Deliver(5000m, clock.Now), "accepted");
+        var price = store.Read().Prices.Single();
+        Equal("5050.00", price.Amount, "amount");
+        Equal(PriceCalculator.Unit, price.Unit, "unit");
+        Equal("SELL", price.Direction, "direction");
+    }
+
+    // Aynı snapshot üzerindeki makas değişimi yalnız tutar ve sürümü değiştirir. Aynı ve taşan makas da sınanır.
     private static void ChangeSpread()
     {
         var clock = new TestClock();
@@ -58,6 +78,7 @@ internal static class PriceUnitTests
         Equal(updated, store.Read().Prices.Single(), "preserved publication");
     }
 
+    // Geçersiz tutar veya birimin hem hesapta hem depoda reddedildiğini ve önceki yayını koruduğunu denetler.
     private static void RejectQuote(decimal rawAmount, string unit = PriceCalculator.Unit)
     {
         Equal<decimal?>(null, PriceCalculator.Calculate(rawAmount, unit, 0.01m), "calculation");
@@ -71,6 +92,7 @@ internal static class PriceUnitTests
         Equal(initial, store.Read().Prices.Single(), "preserved publication");
     }
 
+    // Sahte saati verilen yaşa taşır. Durum, son geçerlilik zamanı ve mevcut yayın değerleri karşılaştırılır.
     private static void CheckAge(int seconds, string expectedStatus)
     {
         var clock = new TestClock();
@@ -87,6 +109,7 @@ internal static class PriceUnitTests
         Equal<long?>(1, price.PublicationVersion, "publicationVersion");
     }
 
+    // Yeni teslim edilen eski gözlemin STALE kaldığını ve kaynak zamanının UTC'ye dönüştüğünü denetler.
     private static void CheckDelayedDelivery()
     {
         var clock = new TestClock { Now = TestClock.Start.AddSeconds(100) };
@@ -101,6 +124,7 @@ internal static class PriceUnitTests
         Equal<DateTimeOffset?>(TestClock.Start.AddSeconds(90), price.FreshUntil, "freshUntil");
     }
 
+    // İlk geçerli kur oluşmadan fiyat ve zaman alanlarının boş kaldığını doğrular.
     private static void CheckUnavailable()
     {
         var clock = new TestClock();
@@ -116,6 +140,7 @@ internal static class PriceUnitTests
         Equal(null, price.FreshUntil, "freshUntil");
     }
 
+    // Eski, yinelenen ve gelecekteki gözlemler için güncel yayın sürümü ve zamanının korunduğunu sınar.
     private static void RejectOutOfOrder(int observedOffset)
     {
         var clock = new TestClock();

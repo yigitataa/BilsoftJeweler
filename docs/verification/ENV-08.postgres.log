@@ -1,0 +1,56 @@
+ENV-08.postgres
+Beklenen: Geçici PostgreSQL sunucusuna Unix soketinden bağlanıp SELECT 1 çalışır
+Zaman: 2026-11-26T21:02:27+0300
+Ortam: macOS 15.8.3 arm64, /Users/yigitata/Desktop/BilsoftKuyumculuk
+Taban: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a; iskelet değişiklik kümesi (commitlenmedi)
+Kanıt: docs/verification/ENV-08.postgres.log
+Komut: bash /tmp/bilsoft-pg.sh
+Gözlenen çıktı:
+The files belonging to this database system will be owned by user "yigitata".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default database encoding has accordingly been set to "SQL_ASCII".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+creating directory /tmp/bilsoft-pg.v9YYozxq/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Europe/Istanbul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/bilsoft-pg.v9YYozxq/data -l logfile start
+
+waiting for server to start.... done
+server started
+ connection_ok 
+---------------
+             1
+(1 row)
+
+waiting for server to shut down.... done
+server stopped
+
+Çıkış: 0 | Süre: 0 sn | Durum: Geçti
+
+Geçici PostgreSQL komut dosyası:
+#!/bin/bash
+set -euo pipefail
+cluster=$(mktemp -d /tmp/bilsoft-pg.XXXXXXXX)
+trap 'pg_ctl -D "$cluster/data" -m fast stop >/dev/null 2>&1 || true; rm -rf "$cluster"' EXIT
+initdb -D "$cluster/data" --auth=trust --no-locale
+if ! pg_ctl -D "$cluster/data" -l "$cluster/server.log" -o "-c listen_addresses='' -c unix_socket_directories=$cluster -p 55432" -w start; then
+  cat "$cluster/server.log"
+  exit 1
+fi
+psql -X -h "$cluster" -p 55432 -d postgres -v ON_ERROR_STOP=1 -c 'SELECT 1 AS connection_ok;'
+pg_ctl -D "$cluster/data" -m fast -w stop

@@ -1,0 +1,67 @@
+name: Verification
+
+# main gönderimleri ve çekme istekleri normal doğrulamayı çalıştırır. Elle ve başka iş akışından çağrı da desteklenir.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    inputs:
+      failure_probe:
+        description: Run controlled test failures and upload their reports
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      failure_probe:
+        description: Run controlled test failures and upload their reports
+        type: boolean
+        default: false
+
+# İşin depo içeriği için okuma izni yeterlidir.
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned npm
+        run: npm install --global npm@10.9.8
+      # Geçici test kümesini başlatacak PostgreSQL araçlarını koşucunun PATH listesine ekle.
+      - name: Install PostgreSQL 18 tools
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc --output /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      # Yerelde kullanılan Python doğrulamasını Ubuntu tarayıcı bağımlılıklarıyla çalıştır.
+      - name: Run ordered verification
+        run: python3 -B tests/verify.py --output artifacts/ci/normal --browser-dependencies
+      # İsteğe bağlı koşu, test başarısızlığının işi durdurabildiğini ve rapor ürettiğini gösterir.
+      - name: Run controlled failing tests
+        if: ${{ inputs.failure_probe }}
+        run: python3 -B tests/verify.py --output artifacts/ci/failure --failure-probe
+      # İş iptal edilmedikçe sonuçları yükle. Böylece hatalı koşunun raporları da açılabilir.
+      - name: Upload verification evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-${{ github.run_attempt }}${{ inputs.failure_probe && '-failure' || '' }}
+          path: artifacts/ci/
+          if-no-files-found: warn

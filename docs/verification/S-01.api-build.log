@@ -1,0 +1,17 @@
+S-01.api-build
+Beklenen: API Release derlemesi başarılı
+Zaman: 2026-11-26T21:02:15+0300
+Ortam: macOS 15.8.3 arm64, /tmp/bilsoft-s01.dGuENq0g
+Taban: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a; iskelet değişiklik kümesi (commitlenmedi)
+Kanıt: docs/verification/S-01.api-build.log
+Komut: dotnet build src/api/Bilsoft.Kuyumculuk.Api.csproj -c Release --no-restore
+Gözlenen çıktı:
+  Bilsoft.Kuyumculuk.Api -> /private/tmp/bilsoft-s01.dGuENq0g/src/api/bin/Release/net10.0/Bilsoft.Kuyumculuk.Api.dll
+
+Oluşturma başarılı oldu.
+    0 Uyarı
+    0 Hata
+
+Geçen Süre 00:00:21.43
+
+Çıkış: 0 | Süre: 21 sn | Durum: Geçti

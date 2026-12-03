@@ -1,0 +1,22 @@
+S-01.web-install
+Beklenen: Boş npm önbelleğiyle kilitli bağımlılıklar kurulur
+Zaman: 2026-11-26T21:02:27+0300
+Ortam: macOS 15.8.3 arm64, /tmp/bilsoft-s01.dGuENq0g
+Taban: bb04c4092338b3d4f6546cbe3c9fa13d0d4c8c5a; iskelet değişiklik kümesi (commitlenmedi)
+Kanıt: docs/verification/S-01.web-install.log
+Komut: npm --prefix src/web ci
+Gözlenen çıktı:
+
+added 30 packages, and audited 31 packages in 9s
+
+6 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+npm notice
+npm notice New major version of npm available! 10.9.8 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+Çıkış: 0 | Süre: 9 sn | Durum: Geçti

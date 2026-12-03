@@ -1,3 +1,4 @@
+// Kök adresteki başlangıç sayfasını sunar. Görünen başlık burada düzenlenir.
 export default function HomePage() {
   return (
     <main>

@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Fiyat testleri doğrudan çalıştırılabilir bir .NET konsol projesi olarak derlenir. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -6,6 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
+  <!-- Testler gerçek API kurulumunu çağırır ve yerel Kestrel test sunucusu açabilir. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../src/api/Bilsoft.Kuyumculuk.Api.csproj" />

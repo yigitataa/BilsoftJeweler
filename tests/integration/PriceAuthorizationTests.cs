@@ -15,6 +15,7 @@ namespace Bilsoft.Kuyumculuk.PriceTests;
 
 internal static class PriceAuthorizationTests
 {
+    // Yetki entegrasyonları için gerçek API kurulumu üzerinde test derlemesine özel sentetik oturum hostunu başlatır.
     public static async Task<int> RunHostAsync()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
@@ -28,11 +29,13 @@ internal static class PriceAuthorizationTests
         return 0;
     }
 
+    // Aynı fiziksel Npgsql bağlantısını commit ve rollback sonrasında kullanıp işlem kapsamının temizlendiğini sınar.
     public static async Task CheckPoolAsync()
     {
         var settings = new NpgsqlConnectionStringBuilder(new ConfigurationBuilder().AddEnvironmentVariables()
             .Build().GetConnectionString("Pricing"))
         {
+            // Tek fiziksel bağlantı ve kapatılan otomatik sıfırlama, kapsam temizliğinin doğrudan PostgreSQL işlemine ait olduğunu gösterir.
             MaxPoolSize = 1,
             NoResetOnClose = true
         };
@@ -76,6 +79,7 @@ internal static class PriceAuthorizationTests
         }
     }
 
+    // İşlem kapsamı boşken üyelik ve fiyat satırlarının uygulama rolüne görünmediğini doğrular.
     private static async Task CheckUnscopedAsync(NpgsqlConnection connection)
     {
         Equal(true, (bool?)await ScalarAsync(connection, """
@@ -87,23 +91,27 @@ internal static class PriceAuthorizationTests
             "Bağlamsız üyelik erişimi");
     }
 
+    // Kural, snapshot ve yayın için o anda görülen satır sayılarını döndürür.
     private static async Task<string?> PrivateCountsAsync(NpgsqlConnection connection) =>
         (string?)await ScalarAsync(connection, """
             SELECT concat_ws('|', (SELECT count(*) FROM pricing.price_rule),
                 (SELECT count(*) FROM pricing.rate_snapshot), (SELECT count(*) FROM pricing.current_publication))
             """);
 
+    // Aynı açık bağlantıda tek değerlik denetim sorgusu çalıştırır.
     private static async Task<object?> ScalarAsync(NpgsqlConnection connection, string sql)
     {
         await using var command = new NpgsqlCommand(sql, connection);
         return await command.ExecuteScalarAsync();
     }
 
+    // Yalnız test projesinde kayıt edilen kimlik doğrulama işleyicisi.
     private sealed class FixtureAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger, UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
         public const string SchemeName = "PriceFixture";
 
+        // Test başlığında tanınan sentetik kimlik için sub oluşturur. Diğer değerlerde oturum üretmez.
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
             var subject = Request.Headers["X-Test-Subject"].ToString();
