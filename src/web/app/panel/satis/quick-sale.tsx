@@ -29,6 +29,7 @@ const errorMessages: Record<string, string> = {
   price_changed: "Kartın satış fiyatı değişti. Barkodu yeniden okutup tutarı onaylayın.",
   sale_conflict: "Bu işlem anahtarı farklı bir satış isteğinde kullanılmış. Barkodu yeniden okutun.",
   already_refunded: "Bu satışın tam iadesi daha önce kaydedilmiş.",
+  exchange_sale: "Takas iadesi için Hurda ve Altın Kasası ekranında asıl takas referansını kullanın.",
 };
 
 export function QuickSale() {

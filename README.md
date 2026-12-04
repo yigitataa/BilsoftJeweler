@@ -106,6 +106,13 @@ Mevcut kurulumda envanterden sonra `004_cash_register.sql` uygulanır. API, üye
 
 Hızlı Satış’ta müşteri seçip nakit tutarını sıfır girerek tam veresiye, daha yüksek bir tutar girerek kısmi nakit satış yapılabilir. Tam iade fiilen tahsil edilen nakdi kasadan düşer, açık borcu ters kayıtla kapatır ve parçayı stoka döndürür. `006_accounts.sql` mevcut 06 kasa bağlantılarını korur. Yeni cari, alım ve tahsilat izinlerinin varsayılanı kapalıdır. [07 manuel kabul ve doğrulama](docs/verification/panel-07.md#manuel-kabul)
 
+### Hurda altın, takas ve altın kasası
+
+`/panel/altin` müşteri hurda alımını, barkodlu takası, fiziksel hurda partilerini ve has gram kasa hareketlerini gösterir. Ürün ve hurda bedeli arasındaki TL farkı yönüne göre kasaya, pozitif fark seçimle satışın carisine yazılır. Yetkili iade, asıl takas üzerinden ürünü stoka döndürür ve eldeki hurda partisini müşteriye çıkarır.
+
+`006_accounts.sql` sonrasında `007_gold_trade.sql` uygulanır. `GoldTrade__PurchasePriceTryPerFineGram` alış referans fiyatıdır. İşlemde kullanılan fiyat ve müşteriyle anlaşılan bedel ayrı saklanır. Sentetik manuel ortam referans olarak **800,00 TL / has g** kullanır. [08 manuel kabul ve doğrulama](docs/verification/panel-08.md#manuel-kabul)
+
+
 
 ## TV ve vitrin
 
@@ -146,6 +153,7 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/003_inventory.s
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/004_cash_register.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/005_sales.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/006_accounts.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/007_gold_trade.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 

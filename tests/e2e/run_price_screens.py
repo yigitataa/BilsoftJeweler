@@ -37,6 +37,8 @@ CASES = {
 }
 
 PANEL_CASES = {
+    "PANEL-GOLD-PURCHASE": "Nakit hurda alımı, ayrı has gram ve kaynaklı hurda çıkışı.",
+    "PANEL-GOLD-TRADE": "Takas önizlemesi, cari fark, tahsilat sonrası fiziki teyitli iade.",
     "PANEL-ACCOUNTS": "Cari kart, has gram, vadeli alım, ödeme, kısmi satış, tahsilat ve tam iade.",
     "PANEL-SALE": "Klavye barkodu, sabit fiyat, nakit satış, aynı anahtarla tekrar, tam iade ve kapalı kasada ret",
     "PANEL-STOCK": "Kalıcı kart, ağırlıkları ayrı tekil stok, Code 128 etiket ve barkod arama",
@@ -192,6 +194,8 @@ def run_panel_case(case, evidence):
                 script = "sale_screens"
             elif case.startswith("PANEL-ACCOUNTS"):
                 script = "account_screens"
+            elif case.startswith("PANEL-GOLD"):
+                script = "gold_screens"
             elif case.startswith(("PANEL-CASH", "C05-")):
                 script = "cash_screens"
             else:

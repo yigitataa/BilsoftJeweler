@@ -111,10 +111,12 @@ def existing(db):
         layout(db)
         equal("Kapanış, stok ve fiyatlar korundu", [closed, True, before],
               [cash(api)["day"], inventory(api, f"/pieces/{piece['barcode']}")["available"], db.persisted_rows()])
-        details = sales(api, f"/{sale_id}", subject=MANAGER)
-        equal("06 satış ve iade aynı referanslarla okunuyor", [str(sale_id), "1250.00", str(refund_id), "1250.00", day["id"]],
-              [details["sale"]["id"], details["sale"]["cashAmount"], details["refund"]["id"],
-               details["refund"]["amount"], details["refund"]["cashDayId"]])
+        equal("006 migration asıl satış ve iade kasa bağlantısını korudu",
+              f"{sale_id}|1250.00|{refund_id}|1250.00|{day['id']}", db.sql(f"""
+                SELECT s.id, s.cash_amount, r.id, r.cash_amount, r.day_id
+                FROM sales.sale s JOIN sales.refund r ON (s.branch_id, s.id) = (r.branch_id, r.sale_id)
+                WHERE s.id = '{sale_id}' AND r.id = '{refund_id}'
+                """, role=MIGRATION_ROLE))
         granted = accounts(api)["permissions"]
         equal("Eski üyeye yeni yazım izni otomatik verilmez", [False] * 4, list(granted.values()))
 

@@ -59,7 +59,7 @@ internal static class SaleEndpoints
                 "forbidden" => Results.StatusCode(StatusCodes.Status403Forbidden),
                 "not_found" => Results.NotFound(),
                 "invalid_sale" => Results.BadRequest(new { result.Status }),
-                "sale_conflict" or "piece_unavailable" or "price_changed" or "already_refunded" or
+                "sale_conflict" or "piece_unavailable" or "price_changed" or "already_refunded" or "exchange_sale" or
                     "cash_not_open" or "cash_closed" or "previous_day_open" or "movement_conflict" =>
                         Results.Conflict(new { result.Status }),
                 _ => ApiApplication.NotReady()

@@ -122,11 +122,21 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
             CommerceCashKind.RefundCash => ("refund_cash", access.CanRefund, "Satış iadesi"),
             CommerceCashKind.RefundCard => ("refund_card", access.CanRefund, "Satış iadesi"),
             CommerceCashKind.PurchaseCash => ("purchase_cash",
-                await HasAccountsPermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Peşin tedarikçi alımı"),
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Peşin tedarikçi alımı"),
             CommerceCashKind.SupplierPayment => ("supplier_payment",
-                await HasAccountsPermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Tedarikçi ödemesi"),
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Tedarikçi ödemesi"),
             CommerceCashKind.CustomerCollection => ("customer_collection",
-                await HasAccountsPermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Müşteri tahsilatı"),
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Müşteri tahsilatı"),
+            CommerceCashKind.GoldPurchase => ("gold_purchase",
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Hurda altın alımı"),
+            CommerceCashKind.ExchangeIn => ("exchange_cash_in",
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Takas farkı tahsilatı"),
+            CommerceCashKind.ExchangeOut => ("exchange_cash_out",
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Takas farkı ödemesi"),
+            CommerceCashKind.ExchangeReverseIn => ("exchange_reverse_in",
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Takas iadesi nakit girişi"),
+            CommerceCashKind.ExchangeReverseOut => ("exchange_reverse_out",
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Takas iadesi nakit çıkışı"),
             _ => throw new ArgumentOutOfRangeException(nameof(entry)),
         };
         if (!permitted)
@@ -155,14 +165,18 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
         };
     }
 
-    private static async Task<bool> HasAccountsPermissionAsync(NpgsqlTransaction transaction, string subject, long branchId,
+    private static async Task<bool> HasCommercePermissionAsync(NpgsqlTransaction transaction, string subject, long branchId,
         CommerceCashKind kind, CancellationToken cancel)
     {
         var permission = kind switch
         {
             CommerceCashKind.PurchaseCash => "can_manage_purchases AND can_receive_stock",
             CommerceCashKind.SupplierPayment => "can_manage_purchases",
-            _ => "can_collect_receivables"
+            CommerceCashKind.CustomerCollection => "can_collect_receivables",
+            CommerceCashKind.GoldPurchase => "can_buy_gold",
+            CommerceCashKind.ExchangeIn or CommerceCashKind.ExchangeOut => "can_exchange_gold AND can_create_sale",
+            CommerceCashKind.ExchangeReverseIn or CommerceCashKind.ExchangeReverseOut => "can_manage_gold AND can_return_sale",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
         await using var command = Command(transaction, $"""
             SELECT {permission} FROM pricing.branch_membership WHERE subject = $1 AND branch_id = $2
@@ -275,8 +289,9 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
     {
         await using var command = Command(transaction, """
             SELECT COALESCE(sum(CASE
-                WHEN kind IN ('cash_in', 'sale_cash', 'customer_collection') THEN amount
-                WHEN kind IN ('cash_out', 'expense', 'refund_cash', 'purchase_cash', 'supplier_payment') THEN -amount ELSE 0 END), 0),
+                WHEN kind IN ('cash_in', 'sale_cash', 'customer_collection', 'exchange_cash_in', 'exchange_reverse_in') THEN amount
+                WHEN kind IN ('cash_out', 'expense', 'refund_cash', 'purchase_cash', 'supplier_payment', 'gold_purchase',
+                              'exchange_cash_out', 'exchange_reverse_out') THEN -amount ELSE 0 END), 0),
                    COALESCE(sum(CASE
                 WHEN kind IN ('card_in', 'sale_card') THEN amount
                 WHEN kind = 'refund_card' THEN -amount ELSE 0 END), 0)

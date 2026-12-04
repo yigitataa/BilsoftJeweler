@@ -217,9 +217,14 @@ def panel_fixture(directory, web_server, *, production_api=False, manual=False):
                 WHERE subject = 'fixture-cashier' AND branch_id = 1;
             UPDATE pricing.branch_membership SET can_write_catalog = true, can_receive_stock = true
                 WHERE subject = 'fixture-cash-manager' AND branch_id = 1;
+            UPDATE pricing.branch_membership SET can_buy_gold = true, can_exchange_gold = true, can_manage_gold = true
+                WHERE subject IN ('fixture-a', 'fixture-b', 'fixture-cash-manager') AND branch_id IN (1, 2);
+            UPDATE pricing.branch_membership SET can_buy_gold = true, can_exchange_gold = true
+                WHERE subject = 'fixture-cashier' AND branch_id = 1;
             """, role="bilsoft_migration")
         with PanelProvider(directory, web_origin, short_lifetime=20 if manual else 8).serve() as provider:
             db.env.update(
+                GoldTrade__PurchasePriceTryPerFineGram="800.00",
                 PanelFixture__Issuer=provider.issuer,
                 PanelFixture__SigningKey=base64.b64encode(provider.key).decode(),
                 PanelFixture__ApiUrl=f"http://127.0.0.1:{API_PORT}" if manual else "http://127.0.0.1:0",
@@ -256,7 +261,7 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
             with panel_fixture(directory, web_server, manual=True) as (db, provider, api, web):
                 refresh_manual_rates(db)
-                print(f"Panel {web}/panel/cari\nAPI {api}\nSentetik sağlayıcı {provider.issuer}\n"
+                print(f"Panel {web}/panel/altin\nAPI {api}\nSentetik sağlayıcı {provider.issuer}\n"
                       "Durdurmak için Ctrl+C.", flush=True)
                 while True:
                     time.sleep(35)

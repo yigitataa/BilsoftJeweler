@@ -81,6 +81,8 @@ Aynı ortamda ana senaryonun satışını açık bırakın. A · Şube yönetici
 
 ### Standart port kabul koşusu
 
+**Kullanıcı manuel kabulü · Geçti.** Kullanıcı 4 Aralık 2026’da 08 talebinde 07 manuel kabulünün geçtiğini bildirdi. Kullanıcı bildirimi için komut, çıkış kodu ve süre uygulanamaz.
+
 **4 Aralık 2026 · Kullanıcının isteğiyle kabul adımlarını mevcut sentetik panelde Chrome üzerinden çalıştırdım.** Ana satış ile ayrı iade senaryosu aynı PostgreSQL kümesinde doğrulandı. Sentetik kayıtlar 3000/5080 üzerinde incelemeye açık.
 
 `M07-ACCEPT[1366x768]` **Geçti**, gerçek çıkış **0**, süre **10.228 sn**. Chrome 158.0.8127.108 ve Playwright 1.65.1. Tam komut, ortam, Git tabanı ve değişiklik kümesi ortak kayıtta. [Chrome koşusu](<../../artifacts/panel-07/standard-acceptance-attempt-1/logs/M07-ACCEPT[1366x768].log>)

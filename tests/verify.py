@@ -24,6 +24,7 @@ from postgres_inventory import CASES as INVENTORY_CASES
 from postgres_cash import CASES as CASH_CASES
 from postgres_sales import CASES as SALES_CASES
 from postgres_accounts import CASES as ACCOUNT_CASES
+from postgres_gold import CASES as GOLD_TRADE_CASES
 from run_price_screens import CASES as BROWSER_CASES, web_server
 
 
@@ -161,7 +162,8 @@ def verify(run, browser_dependencies):
             succeeded = False
 
     for cases, script in ((INVENTORY_CASES, "postgres_inventory.py"), (CASH_CASES, "postgres_cash.py"),
-                          (SALES_CASES, "postgres_sales.py"), (ACCOUNT_CASES, "postgres_accounts.py")):
+                          (SALES_CASES, "postgres_sales.py"), (ACCOUNT_CASES, "postgres_accounts.py"),
+                          (GOLD_TRADE_CASES, "postgres_gold.py")):
         for test_id in cases:
             if migration and api and test_host:
                 succeeded = run.execute(test_id, PYTHON, f"tests/integration/{script}", test_id,
