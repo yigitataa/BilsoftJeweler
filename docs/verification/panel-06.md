@@ -151,6 +151,8 @@ console.log(details, day.expectedCash, day.countedCash, day.movements.map(({ kin
 
 ## Kabul durumu
 
+**Kullanıcı manuel kabulü · Geçti.** Kullanıcı 4 Aralık 2026’da 07 talebinde 06 manuel kabulünü tamamladığını bildirdi. Beklenen sonuç M06 adımlarının kullanıcı tarafından kabul edilmesiydi. Kullanıcı bildirimi için komut, çıkış kodu ve süre uygulanamaz.
+
 **4 Aralık 2026 · Standart portlarda Chrome ve PostgreSQL kabulü geçti.** Ürün kartı, açılış, satış, iade ve kapanış panelden çalıştırıldı. Tekrar istekleri aynı tarayıcı oturumundan gönderildi. SQL doğrulaması aynı geçici PostgreSQL kümesinde salt okunur çalıştı. Kabul verileri 3000/5080 üzerinde açık bırakıldı.
 
 `M06-ACCEPT[1366x768]` gerçek çıkış kodu **0**, süre **5.141 sn**. Tam komut, ortam, commit ve değişiklik kümesi ortak kayıttadır. Chrome 158.0.8127.91, Playwright 1.65.1 ve PostgreSQL 18.6 kullanıldı. [Ortak koşu](<../../artifacts/panel-06/acceptance-attempt-1/logs/M06-ACCEPT[1366x768].log>) · [Son PostgreSQL özeti](../../artifacts/panel-06/acceptance-attempt-1/evidence/postgresql-final.json)

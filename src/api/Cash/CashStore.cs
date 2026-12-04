@@ -97,7 +97,7 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
     // The sales/refunds caller owns the open transaction and commits or rolls it back with its other writes.
     // Acquire the branch lock before taking any sale or stock locks. No cash HTTP route publishes these kinds.
     public async Task<CashResult<CashMovement>> AppendCommerceMovementAsync(NpgsqlTransaction transaction,
-        string subject, long branchId, CommerceCashInput entry, CancellationToken cancel)
+        string subject, long branchId, CommerceCashInput entry, CancellationToken cancel, DateTimeOffset? occurredAt = null)
     {
         if (entry.Id == Guid.Empty || !CashAmounts.IsMovementAmount(entry.Amount) ||
             entry.Reference.Trim() is not { Length: > 0 and <= 80 } || entry.Reference.Any(char.IsControl))
@@ -121,6 +121,12 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
             CommerceCashKind.SaleCard => ("sale_card", access.CanSell, "Satış tahsilatı"),
             CommerceCashKind.RefundCash => ("refund_cash", access.CanRefund, "Satış iadesi"),
             CommerceCashKind.RefundCard => ("refund_card", access.CanRefund, "Satış iadesi"),
+            CommerceCashKind.PurchaseCash => ("purchase_cash",
+                await HasAccountsPermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Peşin tedarikçi alımı"),
+            CommerceCashKind.SupplierPayment => ("supplier_payment",
+                await HasAccountsPermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Tedarikçi ödemesi"),
+            CommerceCashKind.CustomerCollection => ("customer_collection",
+                await HasAccountsPermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Müşteri tahsilatı"),
             _ => throw new ArgumentOutOfRangeException(nameof(entry)),
         };
         if (!permitted)
@@ -129,10 +135,39 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
         }
 
         await LockBranchAsync(transaction, branchId, cancel);
-        var now = clock.UtcNow();
+        var now = occurredAt ?? clock.UtcNow();
         var day = await FindVisibleDayAsync(transaction, branchId, CashClock.BusinessDate(now), cancel);
         return day is null ? new("cash_not_open") : await AddMovementAsync(transaction, subject, branchId, day.Id, now,
             new(entry.Id, kind, entry.Amount, reason, entry.Reference.Trim()), cancel);
+    }
+
+    internal static async Task<CashResult<CommerceCashDay>> RequireOpenDayAsync(NpgsqlTransaction transaction,
+        long branchId, DateTimeOffset now, CancellationToken cancel)
+    {
+        var date = CashClock.BusinessDate(now);
+        var day = await FindVisibleDayAsync(transaction, branchId, date, cancel);
+        return day switch
+        {
+            null => new("cash_not_open"),
+            { ClosedAt: not null } => new("cash_closed"),
+            _ when day.BusinessDate != date => new("previous_day_open"),
+            _ => new("found", new(day.Id, day.BusinessDate))
+        };
+    }
+
+    private static async Task<bool> HasAccountsPermissionAsync(NpgsqlTransaction transaction, string subject, long branchId,
+        CommerceCashKind kind, CancellationToken cancel)
+    {
+        var permission = kind switch
+        {
+            CommerceCashKind.PurchaseCash => "can_manage_purchases AND can_receive_stock",
+            CommerceCashKind.SupplierPayment => "can_manage_purchases",
+            _ => "can_collect_receivables"
+        };
+        await using var command = Command(transaction, $"""
+            SELECT {permission} FROM pricing.branch_membership WHERE subject = $1 AND branch_id = $2
+            """, subject, branchId);
+        return await command.ExecuteScalarAsync(cancel) is true;
     }
 
     private async Task<CashResult<T>> WriteAsync<T>(string subject, long branchId, Func<CashAccess, bool> allowed,
@@ -240,8 +275,8 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
     {
         await using var command = Command(transaction, """
             SELECT COALESCE(sum(CASE
-                WHEN kind IN ('cash_in', 'sale_cash') THEN amount
-                WHEN kind IN ('cash_out', 'expense', 'refund_cash') THEN -amount ELSE 0 END), 0),
+                WHEN kind IN ('cash_in', 'sale_cash', 'customer_collection') THEN amount
+                WHEN kind IN ('cash_out', 'expense', 'refund_cash', 'purchase_cash', 'supplier_payment') THEN -amount ELSE 0 END), 0),
                    COALESCE(sum(CASE
                 WHEN kind IN ('card_in', 'sale_card') THEN amount
                 WHEN kind = 'refund_card' THEN -amount ELSE 0 END), 0)

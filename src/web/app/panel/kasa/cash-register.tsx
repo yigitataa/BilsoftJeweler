@@ -25,6 +25,7 @@ const manualKinds = {
 };
 const kindLabels: Record<string, string> = {
   ...manualKinds, sale_cash: "Nakit satış", sale_card: "Kartla satış", refund_cash: "Nakit iade", refund_card: "Kart iadesi",
+  purchase_cash: "Peşin tedarikçi alımı", supplier_payment: "Tedarikçi ödemesi", customer_collection: "Müşteri tahsilatı",
 };
 const businessTime = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short",

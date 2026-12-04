@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import type { AccountParty } from "../cari/accounts";
 import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
 import styles from "../panel.module.css";
@@ -12,9 +13,9 @@ type Quote = {
   barcode: string; productName: string; fineness: number; physicalGrams: string;
   fineGrams: string; salePriceTry: string; available: boolean;
 };
-type Sale = { id: string; barcode: string; productName: string; amount: string; businessDate: string };
+type Sale = { id: string; barcode: string; productName: string; amount: string; cashAmount: string; customerId: string | null; businessDate: string };
 type Refund = { id: string; saleId: string; amount: string; businessDate: string };
-type SaleDetails = { sale: Sale; refund: Refund | null };
+type SaleDetails = { sale: Sale; refund: Refund | null; balance?: { due: string; refundableCash: string } };
 type Notice = { text: string; error?: boolean };
 type Action = "permissions" | "scan" | "sell" | "find" | "refund";
 
@@ -34,6 +35,10 @@ export function QuickSale() {
   const { branch, expire, refreshSession } = usePanelBranch();
   const base = `/api/panel/branches/${branch.id}`;
   const [permissions, setPermissions] = useState<Permissions>();
+  const [customers, setCustomers] = useState<AccountParty[]>();
+  const [customerId, setCustomerId] = useState("");
+  const [cashAmount, setCashAmount] = useState("0");
+  const [customerLoadFailed, setCustomerLoadFailed] = useState(false);
   const [active, setActive] = useState<Action>();
   const [barcode, setBarcode] = useState("");
   const [quote, setQuote] = useState<Quote>();
@@ -113,6 +118,29 @@ export function QuickSale() {
     if (permissions?.canSell) barcodeInput.current?.focus();
   }, [permissions]);
 
+  const loadCustomers = useCallback(async () => {
+    const signal = lifetime.current?.signal;
+    if (!signal) return;
+    setCustomerLoadFailed(false);
+    try {
+      const response = await fetch(base + "/accounts", {
+        cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+      });
+      if (signal.aborted) return;
+      if (response.status === 401) { expire(); return; }
+      if (!response.ok) throw new Error("Customers unavailable");
+      const { parties } = await response.json() as { parties: AccountParty[] };
+      if (!signal.aborted) setCustomers(parties.filter(({ kind }) => kind === "customer"));
+    } catch {
+      if (!signal.aborted) setCustomerLoadFailed(true);
+    }
+  }, [base, expire]);
+
+  const canChooseCustomer = permissions?.canSell === true && quote?.available === true;
+  useEffect(() => {
+    if (canChooseCustomer && !customers) void loadCustomers();
+  }, [canChooseCustomer, customers, loadCustomers]);
+
   async function scan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current) return;
@@ -130,14 +158,21 @@ export function QuickSale() {
 
   async function sell() {
     if (!quote?.available || pending.current) return;
+    if (customerId && due === null) {
+      setNotice({ text: "Nakit tutarı sıfır ile satış toplamı arasında olmalı.", error: true });
+      return;
+    }
     saleAttempt.current ??= crypto.randomUUID();
     const result = await perform<Sale>("sell", "/sales", {
       barcode: quote.barcode, expectedAmount: quote.salePriceTry, requestId: saleAttempt.current,
+      ...(customerId ? { customerId, cashAmount: cashAmount.trim().replace(",", ".") } : {}),
     });
     if (!result) return;
     setReceipt(result);
     setQuote(undefined);
     setBarcode("");
+    setCustomerId("");
+    setCashAmount("0");
     saleAttempt.current = null;
     barcodeInput.current?.focus();
   }
@@ -160,6 +195,8 @@ export function QuickSale() {
     const result = await perform<Refund>("refund", `/sales/${details.sale.id}/refund`, {});
     if (result) setDetails({ ...details, refund: result });
   }
+
+  const due = quote && customerId ? subtractCash(quote.salePriceTry, cashAmount.trim().replace(",", ".")) : null;
 
   if (!permissions) {
     return <section className={`${styles.surface} ${saleStyles.content}`} aria-label="Satış erişimi">
@@ -213,7 +250,27 @@ export function QuickSale() {
       <section className={styles.surface} aria-labelledby="payment-title">
         <header className={styles.sectionBar}><h2 id="payment-title">Ödeme</h2></header>
         <div className={saleStyles.content}>
-          <dl className={styles.ledger}><div><dt>Ödeme yöntemi</dt><dd>Nakit</dd></div></dl>
+          <div className={saleStyles.tender}>
+            <label htmlFor="sale-customer">Müşteri</label>
+            <select id="sale-customer" value={customerId} disabled={Boolean(active) || !canChooseCustomer} onChange={(event) => {
+              setCustomerId(event.target.value);
+              setCashAmount("0");
+              saleAttempt.current = null;
+            }}>
+              <option value="">Müşterisiz nakit satış</option>
+              {customers?.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+            </select>
+            {canChooseCustomer && customerLoadFailed && <button className={styles.secondaryButton} type="button" onClick={loadCustomers}>
+              Müşteri listesini yeniden yükle
+            </button>}
+            {customerId && <>
+              <label htmlFor="sale-cash">Alınan nakit (TL)</label>
+              <input id="sale-cash" inputMode="decimal" value={cashAmount} readOnly={Boolean(active)}
+                onChange={(event) => { setCashAmount(event.target.value); saleAttempt.current = null; }} />
+              <dl className={styles.ledger}><div><dt>Müşteri carisine</dt>
+                <dd>{due === null ? "—" : decimalText(due, "TL")}</dd></div></dl>
+            </>}
+          </div>
           <dl className={`${styles.total} ${saleStyles.paymentTotal}`}><div><dt>Ödeme toplamı</dt>
             <dd data-testid="sale-total">{quote ? decimalText(quote.salePriceTry, "TL") : "—"}</dd></div></dl>
           <button className={styles.primaryButton} type="button" disabled={Boolean(active) || !quote?.available} onClick={sell}>
@@ -221,6 +278,8 @@ export function QuickSale() {
           </button>
           {receipt && <div className={saleStyles.receipt} role="status">
             <strong>Satış kaydedildi · {decimalText(receipt.amount, "TL")}</strong>
+            {receipt.customerId && <span>Nakit {decimalText(receipt.cashAmount, "TL")} · Cari {
+              decimalText(subtractCash(receipt.amount, receipt.cashAmount) ?? "0.00", "TL")}</span>}
             <label htmlFor="sale-receipt">Satış referansı</label>
             <input id="sale-receipt" readOnly value={receipt.id} onFocus={(event) => event.currentTarget.select()} />
           </div>}
@@ -243,7 +302,10 @@ export function QuickSale() {
           <p className={styles.product}>{details.sale.productName}<code>{details.sale.barcode}</code></p>
           <dl className={styles.ledger}>
             <div><dt>Satış iş günü</dt><dd>{dateText(details.sale.businessDate)}</dd></div>
-            <div><dt>Nakit iade tutarı</dt><dd>{decimalText(details.sale.amount, "TL")}</dd></div>
+            <div><dt>Nakit iade tutarı</dt><dd>{decimalText(
+              details.refund?.amount ?? details.balance?.refundableCash ?? details.sale.amount, "TL")}</dd></div>
+            {details.balance && !details.refund && <div><dt>Kapanacak cari borç</dt>
+              <dd>{decimalText(details.balance.due, "TL")}</dd></div>}
           </dl>
           {details.refund ? <p role="status">Tam iade kaydedildi · {dateText(details.refund.businessDate)}</p> :
             <button className={styles.primaryButton} type="button" disabled={Boolean(active)} onClick={refund}>
@@ -259,4 +321,12 @@ function unavailable(action: Action) {
   if (action === "sell") return "Satış sonucu alınamadı. Aynı işlemin sonucunu almak için Satışı onayla düğmesine tekrar basın.";
   if (action === "refund") return "İade sonucu alınamadı. Güncel durumu görmek için Satışı bul düğmesine basın.";
   return "Satış hizmetine ulaşılamadı. Tekrar deneyin.";
+}
+
+function subtractCash(total: string, cash: string) {
+  if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(cash)) return null;
+  const [whole, fraction = ""] = cash.split(".");
+  const due = BigInt(total.replace(".", "")) - BigInt(whole + fraction.padEnd(2, "0"));
+  const centsPerLira = BigInt(100);
+  return due < BigInt(0) ? null : `${due / centsPerLira}.${String(due % centsPerLira).padStart(2, "0")}`;
 }

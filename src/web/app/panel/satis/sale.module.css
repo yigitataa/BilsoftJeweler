@@ -55,3 +55,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.tender { display: grid; gap: .45rem; }
+.tender select, .tender input { width: 100%; min-width: 0; }

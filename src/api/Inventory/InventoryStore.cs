@@ -124,6 +124,17 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
             return new(permissions is null ? "not_found" : "forbidden");
         }
 
+        var result = await ReceiveInTransactionAsync(transaction, subject, branchId, input, cancellationToken);
+        if (result.Status == "created")
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+        return new(result.Status, result.Value?.Piece);
+    }
+
+    internal static async Task<InventoryResult<ReceivedStock>> ReceiveInTransactionAsync(NpgsqlTransaction transaction,
+        string subject, long branchId, ReceiptInput input, CancellationToken cancellationToken)
+    {
         StockPiece? piece = null;
         long pieceId = 0;
         await using (var command = Command(transaction, $"""
@@ -146,7 +157,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
         {
             // After a concurrent insert, this next statement can see the committed piece and its movement.
             await using var command = Command(transaction, $"""
-                SELECT {PieceColumns}, physical_grams = $3 AND metal_grams = $4 AND product_id = $5
+                SELECT {PieceColumns}, id, physical_grams = $3 AND metal_grams = $4 AND product_id = $5
                 FROM inventory.piece WHERE branch_id = $1 AND request_id = $2
                 """, branchId, input.RequestId, input.PhysicalGrams, input.MetalGrams, input.ProductId);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -155,15 +166,14 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
                 return new("not_found");
             }
 
-            return reader.GetBoolean(7) ? new("replayed", ReadPiece(reader)) : new("receipt_conflict");
+            return reader.GetBoolean(8) ? new("replayed", new(reader.GetInt64(7), ReadPiece(reader))) : new("receipt_conflict");
         }
 
         await ExecuteAsync(transaction, cancellationToken, """
             INSERT INTO inventory.stock_movement (branch_id, piece_id, kind, actor_subject)
             VALUES ($1, $2, 'received', $3)
             """, branchId, pieceId, subject);
-        await transaction.CommitAsync(cancellationToken);
-        return new("created", piece);
+        return new("created", new(pieceId, piece));
     }
 
     private static async Task<InventoryPermissions?> ScopeAsync(NpgsqlTransaction transaction, string subject,
@@ -196,6 +206,7 @@ internal sealed record StockPiece(Guid ProductId, string Barcode, short Fineness
     string FineGrams, bool Available,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProductName = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SalePriceTry = null);
+internal sealed record ReceivedStock(long Id, StockPiece Piece);
 internal sealed record InventoryMatch(long PieceId, StockPiece Piece, string ProductName, decimal SalePrice);
 internal sealed record ProductInput(string Sku, string Name, string Category, short Fineness, decimal SalePrice);
 internal sealed record ReceiptInput(Guid ProductId, Guid RequestId, decimal PhysicalGrams, decimal MetalGrams);

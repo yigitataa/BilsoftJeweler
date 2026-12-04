@@ -6,7 +6,7 @@ export default function SalePage() {
     <>
       <PanelHeading
         title="Hızlı Satış"
-        description="Barkodu okutun, sabit satış tutarını kontrol edin ve nakit tahsilatı onaylayın."
+        description="Barkodu okutun. Nakit ve varsa cari tutarı kontrol edip satışı onaylayın."
       />
       <QuickSale />
     </>

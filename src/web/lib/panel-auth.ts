@@ -22,7 +22,7 @@ function panelOrigin() {
 }
 
 function returnPath(value: unknown) {
-  return typeof value === "string" && /^\/panel(?:\/(?:satis|stok|kasa|fiyatlar))?$/.test(value) ? value : "/panel";
+  return typeof value === "string" && /^\/panel(?:\/(?:satis|stok|kasa|cari|fiyatlar))?$/.test(value) ? value : "/panel";
 }
 
 export function panelJson(status: number, body: object) {

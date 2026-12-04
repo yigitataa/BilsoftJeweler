@@ -1,3 +1,4 @@
+using Bilsoft.Kuyumculuk.Api.Accounts;
 using Bilsoft.Kuyumculuk.Api.Cash;
 using Bilsoft.Kuyumculuk.Api.Inventory;
 using Bilsoft.Kuyumculuk.Api.Pricing;
@@ -53,6 +54,7 @@ public static class ApiApplication
             builder.Services.AddSingleton<CashClock>();
             builder.Services.AddSingleton<CashStore>();
             builder.Services.AddSingleton<SaleStore>();
+            builder.Services.AddSingleton<AccountStore>();
         }
 
         var demo = builder.Configuration.GetSection("DemoPrices");
@@ -100,6 +102,7 @@ public static class ApiApplication
         app.MapInventoryEndpoints();
         app.MapCashEndpoints();
         app.MapSaleEndpoints();
+        app.MapAccountEndpoints();
 
         if (useTestStore)
         {

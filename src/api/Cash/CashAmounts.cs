@@ -38,7 +38,12 @@ internal sealed class CashClock(TimeProvider timeProvider)
 {
     private static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 
-    public DateTimeOffset UtcNow() => timeProvider.GetUtcNow();
+    public DateTimeOffset UtcNow()
+    {
+        var now = timeProvider.GetUtcNow();
+        // PostgreSQL timestamps have microsecond precision. Keep first responses and replays identical.
+        return now.AddTicks(-(now.Ticks % 10));
+    }
 
     public static DateOnly BusinessDate(DateTimeOffset time) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time, Istanbul).DateTime);

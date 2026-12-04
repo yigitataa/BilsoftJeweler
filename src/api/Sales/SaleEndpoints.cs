@@ -23,10 +23,15 @@ internal static class SaleEndpoints
         UseStoreAsync(context, (store, subject, cancel) =>
         {
             var barcode = InventoryEndpoints.NormalizeBarcode(request.Barcode);
-            return request.RequestId == Guid.Empty || barcode is null ||
-                   !CashAmounts.TryRead(request.ExpectedAmount, allowZero: false, out var amount)
-                ? Task.FromResult(new SaleResult<SaleReceipt>("invalid_sale"))
-                : store.SellAsync(subject, branchId, new(request.RequestId, barcode, amount), cancel);
+            if (request.RequestId == Guid.Empty || barcode is null || request.CustomerId == Guid.Empty ||
+                !CashAmounts.TryRead(request.ExpectedAmount, allowZero: false, out var amount) ||
+                !CashAmounts.TryRead(request.CashAmount ?? request.ExpectedAmount, allowZero: true, out var cashAmount) ||
+                cashAmount > amount || (cashAmount < amount && request.CustomerId is null))
+            {
+                return Task.FromResult(new SaleResult<SaleReceipt>("invalid_sale"));
+            }
+
+            return store.SellAsync(subject, branchId, new(request.RequestId, barcode, amount, request.CustomerId, cashAmount), cancel);
         });
 
     private static async Task<IResult> UseStoreAsync<T>(HttpContext context,
@@ -66,5 +71,5 @@ internal static class SaleEndpoints
         }
     }
 
-    private sealed record SaleRequest(Guid RequestId, string? Barcode, string? ExpectedAmount);
+    private sealed record SaleRequest(Guid RequestId, string? Barcode, string? ExpectedAmount, Guid? CustomerId, string? CashAmount);
 }

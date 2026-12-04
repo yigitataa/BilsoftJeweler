@@ -13,6 +13,7 @@ internal sealed record CashResult<T>(string Status, T? Value = default, DateOnly
 
 internal sealed record CashMovementInput(Guid Id, string Kind, decimal Amount, string Reason, string Reference);
 
-// Each sale or return supplies its immutable reference and a stable movement id per tender.
-internal enum CommerceCashKind { SaleCash, SaleCard, RefundCash, RefundCard }
+// Commercial callers supply the source reference and a stable movement id.
+internal enum CommerceCashKind { SaleCash, SaleCard, RefundCash, RefundCard, PurchaseCash, SupplierPayment, CustomerCollection }
 internal sealed record CommerceCashInput(Guid Id, CommerceCashKind Kind, decimal Amount, string Reference);
+internal sealed record CommerceCashDay(Guid Id, DateOnly BusinessDate);

@@ -17,12 +17,14 @@ internal static class DatabaseCommands
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public static NpgsqlParameter OptionalId(Guid? id) => new NpgsqlParameter<Guid?> { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Uuid, TypedValue = id };
+
     public static NpgsqlCommand Command(NpgsqlTransaction transaction, string sql, params object[] values)
     {
         var command = new NpgsqlCommand(sql, transaction.Connection, transaction);
         foreach (var value in values)
         {
-            command.Parameters.Add(new NpgsqlParameter { Value = value });
+            command.Parameters.Add(value as NpgsqlParameter ?? new NpgsqlParameter { Value = value });
         }
 
         return command;

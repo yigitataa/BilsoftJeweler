@@ -1,0 +1,33 @@
+.forms {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  align-items: start;
+}
+
+.body, .fields {
+  display: grid;
+  gap: .9rem;
+  min-width: 0;
+}
+
+.body { padding: 1.1rem; }
+.body > .field { max-width: 28rem; }
+.body p { margin: 0; }
+
+.fields { padding: 0; border: 0; margin: 0; }
+.fields legend { font-weight: 650; margin-bottom: .65rem; }
+.fields button { justify-self: start; }
+
+.field, .fields > label, .formRow > label { display: grid; gap: .35rem; min-width: 0; }
+.body :is(input, select) { width: 100%; min-width: 0; }
+
+.formRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+}
+
+.tableScroll { overflow-x: auto; min-width: 0; }
+.tableScroll :is(th, td) { white-space: nowrap; }
+.tableScroll code { font-size: .8rem; }

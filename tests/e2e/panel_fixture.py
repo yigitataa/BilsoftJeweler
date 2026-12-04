@@ -210,6 +210,13 @@ def panel_fixture(directory, web_server, *, production_api=False, manual=False):
             UPDATE pricing.branch_membership SET can_open_cash = true, can_write_cash_movement = true,
                 can_close_cash = true, can_create_sale = true, can_return_sale = true
                 WHERE subject IN ('fixture-a', 'fixture-b');
+            UPDATE pricing.branch_membership SET can_manage_accounts = true,
+                can_manage_purchases = true, can_collect_receivables = true
+                WHERE subject IN ('fixture-a', 'fixture-b', 'fixture-cash-manager') AND branch_id IN (1, 2);
+            UPDATE pricing.branch_membership SET can_collect_receivables = true
+                WHERE subject = 'fixture-cashier' AND branch_id = 1;
+            UPDATE pricing.branch_membership SET can_write_catalog = true, can_receive_stock = true
+                WHERE subject = 'fixture-cash-manager' AND branch_id = 1;
             """, role="bilsoft_migration")
         with PanelProvider(directory, web_origin, short_lifetime=20 if manual else 8).serve() as provider:
             db.env.update(
@@ -249,7 +256,7 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
             with panel_fixture(directory, web_server, manual=True) as (db, provider, api, web):
                 refresh_manual_rates(db)
-                print(f"Panel {web}/panel/fiyatlar\nAPI {api}\nSentetik sağlayıcı {provider.issuer}\n"
+                print(f"Panel {web}/panel/cari\nAPI {api}\nSentetik sağlayıcı {provider.issuer}\n"
                       "Durdurmak için Ctrl+C.", flush=True)
                 while True:
                     time.sleep(35)

@@ -1,0 +1,291 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { decimalText } from "../decimal-text";
+import { usePanelBranch } from "../panel-session";
+import styles from "../panel.module.css";
+import accountStyles from "./accounts.module.css";
+
+export type AccountParty = { id: string; kind: "customer" | "supplier"; name: string };
+type Snapshot = {
+  parties: AccountParty[];
+  permissions: { canManageAccounts: boolean; canPurchase: boolean; canPaySupplier: boolean; canCollect: boolean };
+};
+type Purchase = { id: string; barcode: string; cost: string; cashAmount: string };
+type Statement = {
+  party: AccountParty; balanceTry: string; balanceFineGrams: string; purchases: Purchase[];
+  entries: { id: string; kind: string; unit: string; debit: string; credit: string; balance: string; sourceId: string; occurredAt: string }[];
+  openSources: { sourceId: string; balance: string }[];
+};
+type Product = { id: string; sku: string; name: string };
+type Feedback = { text: string; error?: boolean };
+
+const partyNames = { customer: "Müşteri", supplier: "Tedarikçi" };
+const dateText = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
+const entryNames: Record<string, string> = {
+  opening: "Açılış", purchase: "Tedarikçi alımı", sale: "Vadeli satış", settlement: "Ödeme / tahsilat", refund: "Tam iade",
+};
+const errorMessages: Record<string, string> = {
+  opening_conflict: "Bu kart ve birim için açılış kaydı zaten var.",
+  amount_exceeds_due: "Tutar kaynak işlemin açık borcunu aşıyor. Güncel ekstreyi kontrol edin.",
+  cash_not_open: "Kasayı açtıktan sonra tekrar deneyin.",
+  cash_closed: "Bugünün kasası kapalı.",
+  previous_day_open: "Önceki iş gününün kasası açık.",
+  settlement_conflict: "İşlem anahtarı farklı bir ödeme veya tahsilatta kullanılmış.",
+  purchase_conflict: "İşlem anahtarı farklı bir alımda kullanılmış.",
+};
+
+export function Accounts() {
+  const { branch, expire, refreshSession } = usePanelBranch();
+  const base = `/api/panel/branches/${branch.id}`;
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [partyId, setPartyId] = useState("");
+  const [loadedStatement, setStatement] = useState<Statement>();
+  const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback>();
+  const busyRef = useRef(false);
+  const lifetime = useRef<AbortController | null>(null);
+  const retries = useRef(new Map<string, string>());
+
+  const request = useCallback(async <T,>(path: string, signal: AbortSignal, body?: object): Promise<T> => {
+    const response = await fetch(base + path, {
+      cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+      ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
+    });
+    if (response.status === 401) expire();
+    if (response.status === 403) refreshSession();
+    if (!response.ok) {
+      const problem = await response.json().catch(() => null) as { status?: string } | null;
+      throw new Error(problem?.status || String(response.status));
+    }
+    return response.json() as Promise<T>;
+  }, [base, expire, refreshSession]);
+
+  const load = useCallback(async (signal: AbortSignal) => {
+    try {
+      const data = await request<Snapshot>("/accounts", signal);
+      if (signal.aborted) return;
+      setSnapshot(data);
+      if (data.permissions.canPurchase) {
+        const inventory = await request<{ products: Product[] }>("/inventory", signal);
+        if (!signal.aborted) setProducts(inventory.products);
+      }
+    } catch {
+      if (!signal.aborted) setFeedback({ text: "Cari hesap bilgileri yüklenemedi.", error: true });
+    }
+  }, [request]);
+
+  const loadStatement = useCallback(async (id: string, signal: AbortSignal) => {
+    if (!id) return;
+    setReading(true);
+    try {
+      const data = await request<Statement>(`/accounts/parties/${id}`, signal);
+      if (!signal.aborted) setStatement(data);
+    } catch {
+      if (!signal.aborted) setFeedback({ text: "Ekstre yüklenemedi.", error: true });
+    } finally {
+      if (!signal.aborted) setReading(false);
+    }
+  }, [request]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = controller;
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setStatement(undefined);
+    setReading(false);
+    void loadStatement(partyId, controller.signal);
+    return () => controller.abort();
+  }, [partyId, loadStatement]);
+
+  async function submit(event: FormEvent<HTMLFormElement>, path: string, body: object,
+    confirmed: (result: { id: string; barcode?: string }) => string) {
+    event.preventDefault();
+    const signal = lifetime.current?.signal;
+    if (!signal || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setFeedback(undefined);
+    const form = event.currentTarget;
+    const key = JSON.stringify([path, body]);
+    const requestId = retries.current.get(key) ?? crypto.randomUUID();
+    retries.current.set(key, requestId);
+    try {
+      const result = await request<{ id: string; barcode?: string }>("/accounts" + path, signal, { ...body, requestId });
+      if (signal.aborted) return;
+      retries.current.delete(key);
+      form.reset();
+      setFeedback({ text: confirmed(result) });
+      if (path === "/parties") await load(signal);
+      else if (partyId) await loadStatement(partyId, signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      const code = error instanceof Error ? error.message : "";
+      const rejected = /^invalid_/.test(code) || code === "400";
+      if (rejected) retries.current.delete(key);
+      setFeedback({ error: true, text: Object.hasOwn(errorMessages, code) ? errorMessages[code] :
+        rejected ? "Girilen değerleri kontrol edin." :
+        code === "403" ? "Bu işlem için yetkiniz yok." :
+        code === "404" ? "Kayıt bu şubede bulunamadı." :
+        "İşlem sonucu alınamadı. Aynı bilgilerle tekrar deneyin." });
+      if (code === "amount_exceeds_due" && partyId) await loadStatement(partyId, signal);
+    } finally {
+      busyRef.current = false;
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+
+  function values(event: FormEvent<HTMLFormElement>) {
+    const fields = new FormData(event.currentTarget);
+    return (key: string) => {
+      const value = String(fields.get(key) ?? "").trim();
+      return ["physical", "metal", "cost", "cash", "amount"].includes(key) ? value.replace(",", ".") : value;
+    };
+  }
+
+  if (!snapshot) return <div className={accountStyles.body}>
+    {feedback ? <><p role="alert" className={styles.error}>{feedback.text}</p>
+      <button className={styles.secondaryButton} onClick={() => {
+        setFeedback(undefined);
+        if (lifetime.current) void load(lifetime.current.signal);
+      }}>Tekrar dene</button></> : <p role="status">Cari hesaplar yükleniyor…</p>}
+  </div>;
+
+  const { permissions, parties } = snapshot;
+  const suppliers = parties.filter(({ kind }) => kind === "supplier");
+  const statement = loadedStatement?.party.id === partyId ? loadedStatement : undefined;
+  const party = statement?.party;
+  const customer = party?.kind === "customer";
+
+  return <div className={styles.stack}>
+    {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? styles.error : undefined}>{feedback.text}</p>}
+    <div className={accountStyles.forms}>
+      {permissions.canManageAccounts && <section className={styles.surface} aria-labelledby="new-party">
+        <header className={styles.sectionBar}><h2 id="new-party">Yeni cari kart</h2></header>
+        <form className={accountStyles.body} onSubmit={(event) => {
+          const read = values(event);
+          void submit(event, "/parties", { name: read("name"), kind: read("kind") }, ({ id }) => {
+            setPartyId(id);
+            return "Cari kart kaydedildi.";
+          });
+        }}>
+          <fieldset disabled={busy} className={accountStyles.fields}>
+            <div className={accountStyles.field}><label htmlFor="account-kind">Kart türü</label>
+              <select name="kind" id="account-kind"><option value="customer">Müşteri</option><option value="supplier">Tedarikçi</option></select></div>
+            <label>Kart adı<input name="name" maxLength={120} required /></label>
+            <button className={styles.primaryButton}>Cari kartı kaydet</button>
+          </fieldset>
+        </form>
+      </section>}
+      {permissions.canPurchase && <section className={styles.surface} aria-labelledby="purchase-title">
+        <header className={styles.sectionBar}><h2 id="purchase-title">Tekil parça alımı</h2></header>
+        <form className={accountStyles.body} onSubmit={(event) => {
+          const read = values(event);
+          void submit(event, "/purchases", {
+            supplierId: read("supplier"), productId: read("product"), physicalGrams: read("physical"),
+            metalGrams: read("metal"), cost: read("cost"), cashAmount: read("cash"),
+          }, ({ barcode }) => `Alım kaydedildi · ${barcode}`);
+        }}>
+          {(!suppliers.length || !products.length) && <p>Alım için bir tedarikçi ve Stok ekranında bir ürün kartı oluşturun.</p>}
+          <fieldset disabled={busy || !suppliers.length || !products.length} className={accountStyles.fields}>
+            <div className={accountStyles.field}><label htmlFor="purchase-supplier">Tedarikçi</label>
+              <select name="supplier" id="purchase-supplier" required defaultValue=""><option value="" disabled>Seçin</option>
+                {suppliers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+            <div className={accountStyles.field}><label htmlFor="purchase-product">Ürün kartı</label>
+              <select name="product" id="purchase-product" required defaultValue=""><option value="" disabled>Seçin</option>
+                {products.map((item) => <option key={item.id} value={item.id}>{item.sku} · {item.name}</option>)}</select></div>
+            <div className={accountStyles.formRow}>
+              <label>Fiziksel gram<input name="physical" inputMode="decimal" required /></label>
+              <label>Metal gram<input name="metal" inputMode="decimal" required /></label>
+              <label>Alış maliyeti (TL)<input name="cost" inputMode="decimal" required /></label>
+              <label>Alımda ödenen nakit (TL)<input name="cash" inputMode="decimal" defaultValue="0" required /></label>
+            </div>
+            <button className={styles.primaryButton}>Alımı kaydet</button>
+          </fieldset>
+        </form>
+      </section>}
+    </div>
+
+    <section className={styles.surface} aria-labelledby="statement-title">
+      <header className={styles.sectionBar}><h2 id="statement-title">Cari ekstre</h2></header>
+      <div className={accountStyles.body}>
+        <div className={accountStyles.field}><label htmlFor="account-card">Cari kart</label>
+          <select id="account-card" value={partyId} disabled={busy} onChange={(event) => setPartyId(event.target.value)}>
+            <option value="">Kart seçin</option>
+            {parties.map((item) => <option key={item.id} value={item.id}>{item.name} · {partyNames[item.kind]}</option>)}
+          </select></div>
+        {reading && <p role="status">Ekstre yükleniyor…</p>}
+        {statement && <div className={styles.stack}>
+          <dl className={styles.ledger}>
+            <div><dt>TL bakiye</dt><dd data-testid="account-try">{decimalText(statement.balanceTry, "TL")}</dd></div>
+            <div><dt>Has gram bakiye</dt><dd data-testid="account-grams">{decimalText(statement.balanceFineGrams, "g")}</dd></div>
+          </dl>
+          <p className={styles.hint}>{customer ? "Pozitif bakiye müşterinin borcunu gösterir." : "Pozitif bakiye tedarikçiye olan borcu gösterir."} Negatif bakiye alacağı gösterir.</p>
+          <div className={accountStyles.tableScroll}>
+            <table className={styles.table} aria-label="Cari hareketler">
+              <thead><tr><th>Hareket</th><th>Tarih</th><th>Kaynak referansı</th><th>Birim</th><th>Borç</th><th>Alacak</th><th>Kalan bakiye</th></tr></thead>
+              <tbody>{statement.entries.length ? statement.entries.map((entry) => {
+                const unit = entry.unit === "TRY" ? "TL" : "g";
+                return <tr key={entry.id}><th scope="row">{entry.kind === "settlement"
+                  ? customer ? "Müşteri tahsilatı" : "Tedarikçi ödemesi" : entryNames[entry.kind]}</th>
+                  <td>{dateText.format(new Date(entry.occurredAt))}</td><td><code>{entry.sourceId}</code></td><td>{entry.unit === "TRY" ? "TL" : "Has gram"}</td>
+                  <td>{decimalText(entry.debit, unit)}</td><td>{decimalText(entry.credit, unit)}</td><td>{decimalText(entry.balance, unit)}</td></tr>;
+              }) : <tr><td colSpan={7}>Cari hareket bulunamadı.</td></tr>}</tbody>
+            </table>
+          </div>
+          {statement.purchases.length > 0 && <div className={accountStyles.tableScroll}>
+            <table className={styles.table} aria-label="Tedarikçi alımları">
+              <thead><tr><th>Barkod</th><th>Alım referansı</th><th>Alış maliyeti</th><th>Alımda nakit</th></tr></thead>
+              <tbody>{statement.purchases.map((purchase) => <tr key={purchase.id}><th scope="row"><code>{purchase.barcode}</code></th>
+                <td><code>{purchase.id}</code></td><td>{decimalText(purchase.cost, "TL")}</td><td>{decimalText(purchase.cashAmount, "TL")}</td></tr>)}</tbody>
+            </table>
+          </div>}
+          <div className={accountStyles.forms} key={partyId}>
+            {permissions.canManageAccounts && <form aria-label="Cari açılış bakiyesi" onSubmit={(event) => {
+              const read = values(event);
+              void submit(event, `/parties/${partyId}/opening`,
+                { unit: read("unit"), direction: read("direction"), amount: read("amount") }, () => "Açılış bakiyesi kaydedildi.");
+            }}>
+              <fieldset disabled={busy} className={accountStyles.fields}>
+                <legend>Açılış bakiyesi</legend>
+                <div className={accountStyles.formRow}>
+                  <div className={accountStyles.field}><label htmlFor="opening-unit">Birim</label>
+                    <select name="unit" id="opening-unit"><option value="TRY">TL</option><option value="FINE_GRAM">Has gram</option></select></div>
+                  <div className={accountStyles.field}><label htmlFor="opening-direction">Yön</label>
+                    <select name="direction" id="opening-direction"><option value="debit">Borç</option><option value="credit">Alacak</option></select></div>
+                </div>
+                <label>Açılış tutarı<input name="amount" required inputMode="decimal" /></label>
+                <button className={styles.secondaryButton}>Açılışı kaydet</button>
+              </fieldset>
+            </form>}
+            {(customer ? permissions.canCollect : permissions.canPaySupplier) && statement.openSources.length > 0 &&
+              <form aria-label={customer ? "Müşteri tahsilatı" : "Tedarikçi ödemesi"} onSubmit={(event) => {
+                const read = values(event);
+                const path = customer ? `/sales/${read("source")}/collections` : `/purchases/${read("source")}/payments`;
+                void submit(event, path, { amount: read("amount") }, () => customer ? "Tahsilat kaydedildi." : "Ödeme kaydedildi.");
+              }}>
+                <fieldset disabled={busy} className={accountStyles.fields}>
+                  <legend>{customer ? "Müşteri tahsilatı" : "Tedarikçi ödemesi"}</legend>
+                  <div className={accountStyles.field}><label htmlFor="settlement-source">{customer ? "Açık satış" : "Açık alım"}</label>
+                    <select name="source" id="settlement-source" required defaultValue="">
+                      <option value="" disabled>Kaynak işlem seçin</option>
+                      {statement.openSources.map((source) => <option key={source.sourceId} value={source.sourceId}>
+                        {decimalText(source.balance, "TL")} · {source.sourceId}</option>)}
+                    </select></div>
+                  <label>{customer ? "Tahsilat tutarı (TL)" : "Ödeme tutarı (TL)"}<input name="amount" required inputMode="decimal" /></label>
+                  <button className={styles.primaryButton}>{customer ? "Tahsilatı kaydet" : "Ödemeyi kaydet"}</button>
+                </fieldset>
+              </form>}
+          </div>
+        </div>}
+      </div>
+    </section>
+  </div>;
+}

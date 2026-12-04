@@ -8,6 +8,7 @@ const destinations = [
   { href: "/panel/satis", label: "Hızlı Satış" },
   { href: "/panel/stok", label: "Stok" },
   { href: "/panel/kasa", label: "Kasa" },
+  { href: "/panel/cari", label: "Cari Hesaplar" },
   { href: "/panel/fiyatlar", label: "Fiyatlar" },
 ];
 

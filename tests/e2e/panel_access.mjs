@@ -64,7 +64,7 @@ async function rejectRate(page, publicationStatus) {
 
 const cases = {
   "P03-SESSION": async (page, context) => {
-    for (const path of ["/panel", "/panel/satis", "/panel/stok", "/panel/kasa", "/panel/fiyatlar"]) {
+    for (const path of ["/panel", "/panel/satis", "/panel/stok", "/panel/kasa", "/panel/cari", "/panel/fiyatlar"]) {
       await page.goto(web + path);
       await page.getByRole("link", { name: "Giriş yap" }).waitFor();
       assert.equal(await page.getByRole("navigation", { name: "Panel gezinmesi" }).count(), 0);
@@ -72,6 +72,7 @@ const cases = {
     }
     await code(await context.request.get(web + sessionPath), 401, "Oturumsuz panel oturumu");
     await code(await context.request.get(web + webRule(1)), 401, "Oturumsuz panel GET");
+    await code(await context.request.get(web + "/api/panel/branches/1/accounts"), 401, "Oturumsuz cari geçidi");
     await code(await context.request.put(web + webRule(1), requestOptions({ spread: 0.05, expectedVersion: 1 })),
       401, "Oturumsuz panel PUT");
     await code(await context.request.get(api + branchesPath), 401, "Oturumsuz API liste");
@@ -95,7 +96,7 @@ const cases = {
     for (const tab of [page, otherTab]) await tab.getByRole("link", { name: "Giriş yap" }).waitFor();
     await code(await context.request.get(web + sessionPath), 401, "Çıkış sonrası oturum");
     assert.ok((await context.cookies(web + sessionPath)).every((cookie) => !cookie.name.endsWith("session-0")));
-    console.log("Beş panel yolu giriş ekranında açıldı. Geçersiz geri dönüş reddedildi. Giriş geri dönüşü, HttpOnly ve iki sekmede çıkış doğrulandı.");
+    console.log("Altı panel yolu giriş ekranında açıldı. Geçersiz geri dönüş reddedildi. Giriş geri dönüşü, HttpOnly ve iki sekmede çıkış doğrulandı.");
   },
 
   "P03-BRANCHES": async (page, context, browser) => {

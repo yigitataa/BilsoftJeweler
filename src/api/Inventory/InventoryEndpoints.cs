@@ -112,7 +112,7 @@ internal static partial class InventoryEndpoints
         _ => Results.StatusCode(StatusCodes.Status500InternalServerError)
     };
 
-    private static bool TryPositiveDecimal(string? input, int wholeDigits, int fractionDigits, out decimal value)
+    internal static bool TryPositiveDecimal(string? input, int wholeDigits, int fractionDigits, out decimal value)
     {
         value = 0;
         if (input is null || input.Length > wholeDigits + 1 + fractionDigits || !DecimalFormat().IsMatch(input))

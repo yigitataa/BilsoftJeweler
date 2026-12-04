@@ -98,7 +98,14 @@ Mevcut kurulumda envanterden sonra `004_cash_register.sql` uygulanır. API, üye
 
 `/panel/satis` seçili şubede tek fiziksel parçayı barkodla bulur. Ürün kartının sabit TL fiyatı onaylanınca sunucu tutarı satış satırına kaydeder. `sales.create` izni ve bugünün İstanbul iş gününe ait açık kasa gerekir. Satışın referansı stok çıkışı ve nakit tahsilatıyla bağlantılıdır.
 
-`sales.return` izni olan yönetici asıl satış referansıyla parçanın tam iadesini kaydeder. Orijinal tutar bugünün açık kasasından düşer ve parça yeniden satılabilir. Mevcut kurulumda `004_cash_register.sql` sonrasında `005_sales.sql` uygulanır. [06 manuel kabul](docs/verification/panel-06.md#manuel-kabul)
+`sales.return` izni olan yönetici asıl satış referansıyla parçanın tam iadesini kaydeder. Parça yeniden satılabilir. Peşin satışın orijinal tutarı bugünün açık kasasından düşer. Mevcut kurulumda `004_cash_register.sql` sonrasında `005_sales.sql` uygulanır. [06 manuel kabul](docs/verification/panel-06.md#manuel-kabul)
+
+### Cari hesaplar ve tedarikçi alımı
+
+`/panel/cari` müşteri ve tedarikçi kartlarını, açılış kayıtlarını, TL ve has gram bakiyelerini ve kaynak referanslı ekstreyi gösterir. Tedarikçi alımı mevcut ürün kartından bir barkodlu parça üretir ve alış maliyetini alım kaydına yazar. Alım ödemesi ve müşteri tahsilatı kaynak alım veya satış üzerinden yapılır.
+
+Hızlı Satış’ta müşteri seçip nakit tutarını sıfır girerek tam veresiye, daha yüksek bir tutar girerek kısmi nakit satış yapılabilir. Tam iade fiilen tahsil edilen nakdi kasadan düşer, açık borcu ters kayıtla kapatır ve parçayı stoka döndürür. `006_accounts.sql` mevcut 06 kasa bağlantılarını korur. Yeni cari, alım ve tahsilat izinlerinin varsayılanı kapalıdır. [07 manuel kabul ve doğrulama](docs/verification/panel-07.md#manuel-kabul)
+
 
 ## TV ve vitrin
 
@@ -138,6 +145,7 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/002_branch_auth
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/003_inventory.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/004_cash_register.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/005_sales.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/006_accounts.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 
