@@ -26,7 +26,7 @@ CASES = {
     "WEB-01": "TV ve vitrin aynı 5050.00 / v1 yayınını okur; REST aralığı yaklaşık 5 sn",
     "WEB-02": "Aynı snapshot, 5100.00 / v2; her ekran en geç 10 sn",
     "WEB-03": "Ağ kesikken 90 sn eşiğinde son veriyle STALE",
-    "WEB-04[older-http]": "Gecikmiş v1, v2 görünümünü geri almaz",
+    "WEB-04[older-http]": "Gecikmiş yayın sürümü 1, ekrandaki sürüm 2’yi geri almaz.",
     "WEB-04[reconnect]": "Ağ kesilince son veri korunur, dönüşte yeni yayın okunur",
     "WEB-05": "Snapshot yokken iki ekran 200 / UNAVAILABLE ve boş alanlar",
     "WEB-05[16x9]": "1920×1080 TV ekranında tutar/durum görünür, ekran görüntüsü alınır",
@@ -43,7 +43,9 @@ PANEL_CASES = {
     "PANEL-SALE": "Klavye barkodu, sabit fiyat, nakit satış, aynı anahtarla tekrar, tam iade ve kapalı kasada ret",
     "PANEL-STOCK": "Kalıcı kart, ağırlıkları ayrı tekil stok, Code 128 etiket ve barkod arama",
     "PANEL-CASH": "Kalıcı açılış, nakit hareketleri, ayrı POS, sayım farkı ve kapanış",
-    "PANEL-PRICES": "Gerçek kamu API'siyle boş, taze ve eski yayın; ilk HTTP hatasında UNAVAILABLE",
+    "PANEL-ROLES": "İzole Chrome: işletme yöneticisi, davetli personel, Stok + Salt Okuma ve açık oturumdan erişim kaldırma.",
+    "PANEL-MARKET": "Aynı TV ve vitrin satırları, şube seçimi, manuel giriş ve çevrimdışı süre sonu.",
+    "PANEL-PRICES": "Özel şube API'siyle boş, taze ve eski yayın; ilk HTTP hatasında UNAVAILABLE",
 }
 CASES.update({
     f"{case}[{viewport}]": expected
@@ -166,11 +168,12 @@ def run_case(case, evidence):
 def run_panel_case(case, evidence):
     production = case == "P03-PRODUCTION"
     with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
-        with panel_fixture(directory, web_server, production_api=production) as (db, provider, api, web):
+        with panel_fixture(directory, web_server, production_api=production, market=case.startswith("PANEL-MARKET"),
+                           roles=case.startswith("PANEL-ROLES")) as (db, provider, api, web):
             http(api, "/health/ready", 200, {"status": "ready"})
             if case in ("P03-BRANCHES", "P03-PUBLISH", "P03-CONFLICT", "P03-RATE[connection]", "P03-READ"):
                 db.seed_rate()
-            if case == "P03-PUBLISH":
+            if case == "P03-PUBLISH" or case.startswith("PANEL-MARKET"):
                 db.seed_rate(business=BUSINESS_B, branch=2, amount=6000)
             if case == "P03-RATE[stale]":
                 db.seed_rate(business=BUSINESS_A, branch=3, amount=5000, observed=utc_now(-91))
@@ -188,7 +191,11 @@ def run_panel_case(case, evidence):
             }
             print(f"Next.js: production; Kestrel: {'Production' if production else 'Testing/JWT'}; "
                   "PostgreSQL, HTTPS OIDC ve varsa kur girdileri sentetik.", flush=True)
-            if case.startswith(("PANEL-STOCK", "I04-")):
+            if case.startswith("PANEL-ROLES"):
+                script = "role_screens"
+            elif case.startswith("PANEL-MARKET"):
+                script = "market_screens"
+            elif case.startswith(("PANEL-STOCK", "I04-")):
                 script = "inventory_screens"
             elif case.startswith("PANEL-SALE"):
                 script = "sale_screens"

@@ -22,7 +22,7 @@ function panelOrigin() {
 }
 
 function returnPath(value: unknown) {
-  return typeof value === "string" && /^\/panel(?:\/(?:satis|stok|kasa|cari|altin|fiyatlar))?$/.test(value) ? value : "/panel";
+  return typeof value === "string" && /^\/panel(?:\/(?:satis|stok|kasa|cari|altin|fiyatlar|kullanicilar|davet))?$/.test(value) ? value : "/panel";
 }
 
 export function panelJson(status: number, body: object) {
@@ -241,10 +241,14 @@ export async function readSession(request: NextRequest) {
   const session = panelToken(request);
   if (!session) return panelJson(401, { status: "signed_out" });
   try {
-    const response = await panelApiRequest(branchesPath, session.token, request.signal);
+    const [response, scopes] = await Promise.all([
+      panelApiRequest(branchesPath, session.token, request.signal),
+      panelApiRequest("/api/v1/admin/access/scopes", session.token, request.signal).catch(() => undefined),
+    ]);
     if (!response.ok) return panelJson(response.status === 401 ? 401 : 503, { status: "session_unavailable" });
     const branches: unknown = await response.json();
-    return panelJson(200, { expiresInMs: session.expiresAt - Date.now(), branches });
+    const manageableBusinesses: unknown = scopes?.ok ? await scopes.json() : [];
+    return panelJson(200, { expiresInMs: session.expiresAt - Date.now(), branches, manageableBusinesses });
   } catch {
     return panelJson(503, { status: "session_unavailable" });
   }

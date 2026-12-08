@@ -1,3 +1,4 @@
+using Bilsoft.Kuyumculuk.Api.Access;
 using Bilsoft.Kuyumculuk.Api.Accounts;
 using Bilsoft.Kuyumculuk.Api.Cash;
 using Bilsoft.Kuyumculuk.Api.Gold;
@@ -50,7 +51,14 @@ public static class ApiApplication
         if (database is not null)
         {
             builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(database.ConnectionString));
+            builder.Services.AddSingleton(new JewelleryPriceRules(builder.Configuration));
             builder.Services.AddSingleton<PostgresPriceStore>();
+            builder.Services.AddSingleton<AccessStore>();
+            builder.Services.AddSingleton<DirectoryProvisioning>();
+            builder.Services.AddHttpClient(DirectoryProvisioning.ClientName, client =>
+                    client.Timeout = TimeSpan.FromSeconds(8))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .RemoveAllLoggers();
             builder.Services.AddSingleton<InventoryStore>();
             builder.Services.AddSingleton<CashClock>();
             builder.Services.AddSingleton<CashStore>();
@@ -101,7 +109,9 @@ public static class ApiApplication
         app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
         app.MapGet("/health/ready", (Delegate)CheckReadinessAsync);
         app.MapBranchEndpoints();
+        app.MapAccessEndpoints();
         app.MapPriceRuleEndpoints();
+        app.MapMarketEndpoints(useTestStore);
         app.MapInventoryEndpoints();
         app.MapCashEndpoints();
         app.MapSaleEndpoints();

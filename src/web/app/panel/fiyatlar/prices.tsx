@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { freshnessLabels, sourceTime } from "../../price-display/price-presentation";
-import { usePublicPrice } from "../../price-display/use-public-price";
+import { groupPrices, useMarketPrices } from "../../price-display/use-market-prices";
+import { MarketManagement } from "./market-management";
 import { usePanelBranch } from "../panel-session";
 import { PriceRule } from "./price-rule";
 import styles from "../panel.module.css";
@@ -10,12 +11,15 @@ import styles from "../panel.module.css";
 const integerFormat = new Intl.NumberFormat("tr-TR");
 
 export function Prices() {
-  const { branch } = usePanelBranch();
+  const { branch, expire } = usePanelBranch();
   const [revision, setRevision] = useState(0);
-  const { publication, readStatus } = usePublicPrice(branch.slug, revision);
+  const endpoint = `/api/panel/branches/${branch.id}/market-prices`;
+  const { prices, management, readStatus } = useMarketPrices(endpoint, revision, expire);
+  const publication = prices.find((price) => price.symbol === "XAU_FINE_GRAM" && price.direction === "SELL");
+  const refresh = () => setRevision((current) => current + 1);
   const status = publication?.status ?? "UNAVAILABLE";
   const loading = readStatus === "loading";
-  const [lira, kurus] = publication?.amount.split(".") ?? [];
+  const [lira, kurus] = publication?.amount?.split(".") ?? [];
 
   return (
     <>
@@ -40,7 +44,7 @@ export function Prices() {
             <div>
               <dt>Kaynak zamanı</dt>
               <dd data-testid="panel-price-observed-at">
-                {publication ? (
+                {publication?.observedAt ? (
                   <time dateTime={publication.observedAt}>
                     {sourceTime.format(new Date(publication.observedAt))} TSİ
                   </time>
@@ -49,14 +53,17 @@ export function Prices() {
             </div>
             <div>
               <dt>Yayın sürümü</dt>
-              <dd data-testid="panel-price-version">{publication?.version ?? "—"}</dd>
+              <dd data-testid="panel-price-version">{publication?.publicationVersion ?? "—"}</dd>
             </div>
             <div><dt>Kamu yayın adresi</dt><dd><code>{branch.slug}</code></dd></div>
           </dl>
-          {readStatus === "error" && <p className={styles.error}>Kamu fiyat yayınına ulaşılamadı. Yeniden denenecek.</p>}
+          {readStatus === "error" && <p className={styles.error}>Şube fiyatlarına ulaşılamadı. Yeniden denenecek.</p>}
         </div>
       </section>
-      <PriceRule onSaved={() => setRevision((current) => current + 1)} />
+      <PriceRule onSaved={refresh} />
+      {management && (
+        <MarketManagement rows={groupPrices(prices)} management={management} endpoint={endpoint} refresh={refresh} />
+      )}
     </>
   );
 }

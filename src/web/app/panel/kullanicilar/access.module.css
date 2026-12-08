@@ -1,0 +1,80 @@
+.heading, .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .7rem;
+}
+
+.heading {
+  justify-content: space-between;
+}
+
+.field, .form, .invitation, .grants, .branchRoles {
+  display: grid;
+  gap: .55rem;
+  min-width: 0;
+}
+
+.field, .form, .invitation {
+  max-width: 52rem;
+}
+
+.field {
+  margin-bottom: .7rem;
+}
+
+.form, .invitation {
+  margin: .85rem 0 1rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  background: var(--field);
+}
+
+.form h3, .form p, .invitation p { margin: 0; }
+
+.field input, .field select, .form > input, .invitation input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: .25rem;
+  background: var(--surface);
+  padding: .55rem .65rem;
+  font: inherit;
+  color: inherit;
+}
+
+.invitation input { font-family: ui-monospace, monospace; }
+
+.check {
+  display: flex;
+  gap: .55rem;
+  align-items: baseline;
+}
+
+.grants { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+
+.grants fieldset {
+  margin: 0;
+  padding: .55rem .7rem;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+
+.grants legend { font-weight: 600; }
+.tableArea { overflow-x: auto; }
+
+.table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 34rem;
+  text-align: left;
+}
+
+.table th, .table td {
+  vertical-align: top;
+  padding: .7rem .5rem;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.table small { display: block; color: var(--muted); }
+.branchRoles + .branchRoles { margin-top: .4rem; }

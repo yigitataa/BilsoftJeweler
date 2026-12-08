@@ -28,6 +28,9 @@ from local_ports import API_PORT, WEB_PORT, PortConflict, prepare_ports
 
 
 AUDIENCE = "bilsoft-panel-fixture"
+BUSINESS_ADMIN = "fixture-business-admin"
+INVITED_SUBJECT = "fixture-invited-staff"
+INVITED_EMAIL = "personel@example.test"
 ACCOUNTS = {
     "fixture-a": "A · Makas yöneticisi",
     "fixture-a-viewer": "A · Salt okuma",
@@ -51,18 +54,23 @@ def base64url(value):
 
 
 class PanelProvider:
-    def __init__(self, directory, web_url, short_lifetime):
+    def __init__(self, directory, web_url, short_lifetime, *, roles=False):
         self.web_url = web_url
         self.callback = web_url + "/api/panel/callback"
         self.short_lifetime = short_lifetime
+        self.roles = roles
         self.key = secrets.token_bytes(32)
         self.requests = {}
         self.codes = {}
         self.directory = Path(directory)
         self.cert = self.directory / "panel-fixture.crt"
 
-    def jwt(self, subject, lifetime=600, audience=AUDIENCE):
+    def jwt(self, subject, lifetime=600, audience=AUDIENCE, *, email=None, email_verified=None):
         claims = {"iss": self.issuer, "aud": audience, "sub": subject, "exp": int(time.time()) + lifetime}
+        if email is not None:
+            claims["email"] = email
+        if email_verified is not None:
+            claims["email_verified"] = email_verified
         payload = base64url(json.dumps(claims).encode())
         unsigned = b"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." + payload
         return (unsigned + b"." + base64url(hmac.digest(self.key, unsigned, "sha256"))).decode()
@@ -134,14 +142,22 @@ class ProviderHandler(BaseHTTPRequestHandler):
                 return
             transaction = secrets.token_urlsafe(24)
             fixture.requests[transaction] = fields
+            accounts = {BUSINESS_ADMIN: "İşletme Yöneticisi"} if fixture.roles else ACCOUNTS
             options = "".join(
                 f'<p><button name="subject" value="{subject}">{html.escape(label)}</button></p>'
-                for subject, label in ACCOUNTS.items()
+                for subject, label in accounts.items()
             )
+            staff = f"""<details><summary>Davetli personel girişi</summary>
+<form method="post" action="/accounts">
+<input type="hidden" name="transaction" value="{transaction}">
+<p><label for="staff-email">Davetli e-posta adresi</label>
+<input id="staff-email" name="email" type="email" required></p>
+<p><button type="submit">Davetli olarak giriş yap</button></p>
+</form></details>""" if fixture.roles else ""
             self.reply(200, f"""<!doctype html><html lang="tr"><meta charset="utf-8">
 <title>Sentetik kimlik sağlayıcısı</title><h1>Sentetik kimlik sağlayıcısı</h1>
 <form method="post" action="/accounts">
-<input type="hidden" name="transaction" value="{transaction}">{options}</form></html>""".encode(),
+<input type="hidden" name="transaction" value="{transaction}">{options}</form>{staff}</html>""".encode(),
                        "text/html; charset=utf-8")
         else:
             self.reply(404)
@@ -153,7 +169,11 @@ class ProviderHandler(BaseHTTPRequestHandler):
         if self.path == "/accounts":
             transaction = fixture.requests.pop(fields.get("transaction"), None)
             subject = fields.get("subject")
-            if not transaction or subject not in ACCOUNTS:
+            accounts = (BUSINESS_ADMIN,) if fixture.roles else ACCOUNTS
+            if fixture.roles and fields.get("email", "").strip().lower() == INVITED_EMAIL:
+                subject = INVITED_SUBJECT
+                accounts = (INVITED_SUBJECT,)
+            if not transaction or subject not in accounts:
                 self.reply(400)
                 return
             code = secrets.token_urlsafe(32)
@@ -172,15 +192,16 @@ class ProviderHandler(BaseHTTPRequestHandler):
                 return
             subject = entry[0]
             lifetime = fixture.short_lifetime if subject == "fixture-short" else 3600
+            identity = {"email": INVITED_EMAIL, "email_verified": True} if subject == INVITED_SUBJECT else {}
             self.reply(200, json.dumps({
-                "access_token": fixture.jwt(subject, lifetime), "token_type": "Bearer", "expires_in": lifetime,
+                "access_token": fixture.jwt(subject, lifetime, **identity), "token_type": "Bearer", "expires_in": lifetime,
             }).encode())
         else:
             self.reply(404)
 
 
 @contextmanager
-def panel_fixture(directory, web_server, *, production_api=False, manual=False):
+def panel_fixture(directory, web_server, *, production_api=False, manual=False, market=False, roles=False):
     if not API.is_file() or (not production_api and not TESTS.is_file()) or not (ROOT / "src/web/.next/BUILD_ID").is_file():
         raise Blocked("Release API, test hostu ve Next.js üretim derlemeleri gerekli.")
     db = Cluster(directory)
@@ -222,17 +243,27 @@ def panel_fixture(directory, web_server, *, production_api=False, manual=False):
             UPDATE pricing.branch_membership SET can_buy_gold = true, can_exchange_gold = true
                 WHERE subject = 'fixture-cashier' AND branch_id = 1;
             """, role="bilsoft_migration")
-        with PanelProvider(directory, web_origin, short_lifetime=20 if manual else 8).serve() as provider:
+        if roles:
+            db.sql(f"""
+                SELECT access_admin.import_legacy_memberships();
+                SELECT access_admin.bootstrap_business_admin('{BUSINESS_A}', '{BUSINESS_ADMIN}');
+                """, role="bilsoft_migration")
+        with PanelProvider(directory, web_origin, short_lifetime=20 if manual else 8, roles=roles).serve() as provider:
             db.env.update(
                 GoldTrade__PurchasePriceTryPerFineGram="800.00",
                 PanelFixture__Issuer=provider.issuer,
                 PanelFixture__SigningKey=base64.b64encode(provider.key).decode(),
                 PanelFixture__ApiUrl=f"http://127.0.0.1:{API_PORT}" if manual else "http://127.0.0.1:0",
             )
+            if market:
+                db.env.update(PanelFixture__MarketDirectory=str(directory),
+                              JewelleryPrices__XAU_QUARTER__Approved="true",
+                              JewelleryPrices__XAU_QUARTER__BuyDiscountTry="50",
+                              JewelleryPrices__XAU_QUARTER__SellPremiumTry="100")
             web_env = {
                 "PANEL_ORIGIN": web_origin, "PANEL_OIDC_ISSUER": provider.issuer,
                 "PANEL_OIDC_CLIENT_ID": AUDIENCE, "PANEL_OIDC_CLIENT_SECRET": "",
-                "PANEL_OIDC_SCOPE": "openid", "PANEL_OIDC_RESOURCE": "",
+                "PANEL_OIDC_SCOPE": "openid email" if roles else "openid", "PANEL_OIDC_RESOURCE": "",
                 "NODE_EXTRA_CA_CERTS": str(provider.cert),
             }
             with db.api(panel_fixture=not production_api) as (api, _), web_server(
@@ -243,8 +274,9 @@ def panel_fixture(directory, web_server, *, production_api=False, manual=False):
         db.control("stop", check=False)
 
 
-def refresh_manual_rates(db):
-    for business, branch, amount in ((BUSINESS_A, 1, 5000), (BUSINESS_B, 2, 6000)):
+def refresh_manual_rates(db, market=False):
+    branches = ((BUSINESS_A, 1, 5000), (BUSINESS_B, 2, 6000))
+    for business, branch, amount in branches[1:] if market else branches:
         result = db.run(*db.operator("rate", business, branch, amount, utc_now(-1)))
         response = json.loads(result.stdout)
         print(f"Sentetik kur yenilendi · şube {branch} · yayın v{response['publicationVersion']}", flush=True)
@@ -253,19 +285,22 @@ def refresh_manual_rates(db):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manual", action="store_true", required=True)
-    parser.parse_args()
+    parser.add_argument("--market", action="store_true", help="09 sentetik çok kalemli kur senaryosu")
+    parser.add_argument("--roles", action="store_true", help="09A tek işletme yöneticisi ve davetli personel")
+    args = parser.parse_args()
     from run_price_screens import web_server
 
     try:
         prepare_ports((WEB_PORT, API_PORT))
         with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
-            with panel_fixture(directory, web_server, manual=True) as (db, provider, api, web):
-                refresh_manual_rates(db)
-                print(f"Panel {web}/panel/altin\nAPI {api}\nSentetik sağlayıcı {provider.issuer}\n"
+            with panel_fixture(directory, web_server, manual=True, market=args.market, roles=args.roles) as (db, provider, api, web):
+                refresh_manual_rates(db, args.market)
+                panel = "kullanicilar" if args.roles else "fiyatlar" if args.market else "altin"
+                print(f"Panel {web}/panel/{panel}\nTV {web}/tv\nVitrin {web}/vitrin\nAPI {api}\nSentetik sağlayıcı {provider.issuer}\n"
                       "Durdurmak için Ctrl+C.", flush=True)
                 while True:
                     time.sleep(35)
-                    refresh_manual_rates(db)
+                    refresh_manual_rates(db, args.market)
     except PortConflict as error:
         print(error, file=sys.stderr)
         sys.exit(1)

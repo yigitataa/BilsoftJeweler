@@ -1,0 +1,69 @@
+.tableArea {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 34rem;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  border-bottom: 1px solid #e3ddd1;
+  padding: .75rem .6rem .75rem 0;
+  vertical-align: top;
+}
+
+.table th:first-child { width: 19%; }
+.table td:nth-child(2), .table td:nth-child(3) { width: 34%; }
+
+.table small {
+  display: block;
+  margin-top: .2rem;
+  color: #60594d;
+  font-weight: 400;
+}
+
+.table b { margin-right: .65rem; }
+
+.actions {
+  display: flex;
+  gap: .65rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: .9rem;
+  margin-top: 1.2rem;
+}
+
+.field {
+  display: grid;
+  align-content: start;
+  gap: .35rem;
+  min-width: 0;
+}
+
+.form input, .form textarea, .form select {
+  width: 100%;
+  padding: .5rem;
+  border: 1px solid #c7bda9;
+  border-radius: .3rem;
+  font: inherit;
+  background: #fffdf9;
+  color: inherit;
+}
+
+.reason, .form .actions {
+  grid-column: 1 / -1;
+}
+
+.form .actions {
+  margin: 0;
+}

@@ -122,7 +122,7 @@ Her iki ekran açılır açılmaz fiyatı okur ve 5 saniyede bir sorgular. Ekran
 
 ## Panel oturumu ve makas
 
-`/panel/fiyatlar` girişten sonra doğrulanmış şube üyeliklerini, seçili şubenin has gram satış yayınını, makasını ve kural sürümünü gösterir. İlk açılışta slug sırasındaki ilk üye şube seçilir. Salt okuma üyeleri makas kuralını görebilir. Yönetme izni olan üyeler yüzde olarak girdikleri makası, gördükleri kural sürümüyle kaydeder. Aynı anda yapılan değişiklikte panel taslağı saklar, güncel kuralı yükletir ve yeniden onay ister.
+`/panel/fiyatlar` girişten sonra doğrulanmış şube üyeliklerini, seçili şubenin kur kalemlerini, kaynaklarını, alış ve satış fiyatlarını, güncelliğini ve has gram satış kuralını gösterir. İlk açılışta slug sırasındaki ilk üye şube seçilir. Salt okuma üyeleri makas kuralını görebilir. Yönetme izni olan üyeler yüzde olarak girdikleri makası, gördükleri kural sürümüyle kaydeder. Aynı anda yapılan değişiklikte panel taslağı saklar, güncel kuralı yükletir ve yeniden onay ister.
 
 Gerçek giriş için sağlayıcıda `<PANEL_ORIGIN>/api/panel/callback` adresini Authorization Code ve S256 PKCE kullanan OIDC istemcisine kaydet. Web sürecinde HTTPS `PANEL_ORIGIN`, keşif belgesindeki tam `PANEL_OIDC_ISSUER`, `PANEL_OIDC_CLIENT_ID` ve API erişim belirtecini alacak `PANEL_OIDC_SCOPE` değerlerini ayarla. Sağlayıcı RFC 8707 kaynak göstergesi kullanıyorsa `PANEL_OIDC_RESOURCE` değerini ekle. Gizli istemci kullanılıyorsa `PANEL_OIDC_CLIENT_SECRET` sunucu ortamında `client_secret_basic` için kullanılır. Yerel HTTP origin yalnızca loopback adreslerinde kullanılabilir.
 
@@ -130,15 +130,25 @@ API sürecindeki `Authentication__Authority` ve `Authentication__Audience` sağl
 
 Sentetik hesaplarla [03 manuel kabul adımları](docs/verification/panel-03.md#manuel-kabul) ve [01 ticari izin referansı](docs/verification/panel-03.md#01-ticari-rol-matrisi) kayıtlıdır.
 
+## 09A · Kullanıcılar ve Roller
+
+`009_user_access.sql` eski şube izinlerini aynen taşır. İşletme başına ilk yönetici, şema sahibi tarafından doğrulanmış sağlayıcı `sub` değeriyle açıkça atanır. Bu rol kendi işletmesindeki tüm şubeleri ve kullanıcıları yönetir. Diğer roller şube başına atanır ve yalnız o şubede birleşir.
+
+```sh
+psql -X -U bilsoft_migration -d bilsoft_pricing -v business_id='<işletme UUID>' -v subject='<doğrulanmış OIDC sub>' -f db/bootstrap_business_admin.sql
+```
+
+Davet, 7 gün geçerli tek kullanımlık bir kod üretir. Yönetici kodu davet edilen kişiye iletir. Alıcı aynı e-postanın doğrulandığı sağlayıcı hesabıyla panele girer ve kodu **Davet kabul et** bölümüne yazar. API erişim JWT’sinde `email` ve boolean `email_verified` alanları gerekir. Sağlayıcı gerektiriyorsa `PANEL_OIDC_SCOPE` değerine `email` ekle ve claim’leri API erişim belirtecinde aç. Mevcut `sub` üyelikleri bu alanlar olmadan da çalışır.
+
+Kimlik sistemi resmi SCIM 2.0 oluşturma izni veriyorsa `IdentityProvisioning__ScimUsersEndpoint` ve `IdentityProvisioning__BearerToken` ayarlarını yalnız sunucu ortamına gir. SCIM uç yapılandırılmamışsa veya sağlayıcı oluşturma yetkisini reddederse uygulama daveti bekler. Kullanıcı rolü, davet kodu ve doğrulanmış kimlik eşleştikten sonra açılır. [09A sözleşmesi](docs/adr/0007-kullanici-rolleri.md) · [09A manuel kabul](docs/verification/panel-09a.md#manuel-kabul)
+
 ## GoldAPI.io canlı kur bağlantısı
 
 [GoldAPI.io](https://www.goldapi.io/) anahtarını proje kökündeki yerel `.env` dosyasında `GoldApi__ApiKey` alanına ekle. `GoldApi__BusinessId` ve `GoldApi__BranchId` yayınlanacak şubeyi belirler. `.env.example` içindeki değerler, aşağıdaki sentetik fixture ile oluşturulan `demo` şubesine aittir. `ConnectionStrings__Pricing` bu şubenin yer aldığı yerel PostgreSQL'e `bilsoft_app` rolüyle bağlanmalı. `.env` dosyasını kabuğa yükledikten sonra API'yi yeniden başlat. Anahtar yalnızca API sürecinde kullanılır.
 
-API açılışta `XAU/TRY` spot kurunu çeker ve varsayılan olarak 45 saniyede bir sorgular. Geliştirme için varsayılan bütçe süreç başına 5 istektir. `GoldApi__PollIntervalSeconds` ve `GoldApi__MaxRequestsPerRun` ile ikisini de ayarlayabilirsin. Süreç her başlatıldığında bütçe yeniden başlar. `GoldApi__MaxRequestsPerRun=0` süreç sınırını kaldırır. Sürekli çekim için sağlayıcı kotasını kontrol et ve tek bir API örneğinde etkinleştir.
+API dört çifti açılışta sorgular ve varsayılan olarak her çift için 45 saniyelik aralık uygular. XAU, ardından XAG, USD ve EUR sorgulanır. `GoldApi__MaxRequestsPerRun` (varsayılan 5) bütün çiftlerin toplam HTTP bütçesidir. `GoldApi__EnableAdditionalPairs=false` yalnız XAU akışını açar. Değer 0 süreç sınırını kaldırır. Her yeniden başlatma yeni bir süreç bütçesi açar. Sürekli kullanım için tek bir API örneğini ve sağlayıcı kotasını kullan. Üretimde açık yayın koşullarını sağlayıcı hesabında doğrula. [GoldAPI koşulları](https://www.goldapi.io/kb/tos)
 
-Sağlayıcının `price_per_unit.gram` alanı ham tutar, `timestamp` alanı UTC gözlem zamanıdır. Yayına mevcut şube makası ve 5 TL yuvarlama kuralı uygulanır. `/tv` ve `/vitrin` bu yayını mevcut kamu fiyat adresinden okur. Sağlayıcı yanıtı geçersizse veya erişim kesilirse son yayın korunur ve kaynak zamanı 90 saniyeye ulaşınca `STALE` olur. İlk kur kaydı yoksa `UNAVAILABLE` görünür. Anahtar boşken otomatik çekim devre dışıdır. HTTP 401 veya 403 gelirse çekim durur. API logları sağlayıcı durumunu ve yayın sürümünü gösterir.
-
-Yerel kabul için iki ekranı aç, API logunda `GoldAPI publication updated` mesajını bekle ve iki ekranda tutarın, kaynak zamanının ve yayın sürümünün eşleştiğini doğrula. `FRESH` durumunu görmek için sağlayıcının kaynak zamanı 90 saniyeden genç olmalı. Üretimde herkese açık yayın kapsamını [sağlayıcının kullanım koşulları](https://www.goldapi.io/kb/tos) ile doğrula.
+`GET /api/v1/public/stores/{slug}/prices` mevcut otomatik has gram satış yayınını döndürür. Çok kalemli `GET /api/v2/public/stores/{slug}/prices` sözleşmesi `/tv` ve `/vitrin` ekranlarına seçili şubenin alış ve satış yönlerini taşır. Panel, şube yetkisiyle manuel fiyat süresi ve kamu kalemi seçimini kaydeder. Ziynet katsayıları, kural onayı ve yönlerin kaynağı [ADR-06](docs/adr/0006-cok-kalemli-kur.md) ve [09 doğrulama ve kabul adımlarında](docs/verification/panel-09.md) kayıtlıdır.
 
 ## PostgreSQL fiyat akışı
 
@@ -154,6 +164,8 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/004_cash_regist
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/005_sales.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/006_accounts.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/007_gold_trade.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/008_market_prices.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/009_user_access.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 

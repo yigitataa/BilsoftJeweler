@@ -17,12 +17,20 @@ internal static class GoldApiFixture
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Configuration["GoldApi:ApiKey"] = FixtureKey;
-        builder.Configuration["GoldApi:BusinessId"] = "a0000000-0000-4000-8000-000000000001";
-        builder.Configuration["GoldApi:BranchId"] = "1";
-        builder.Configuration["GoldApi:PollIntervalSeconds"] = "1";
-        builder.Configuration["GoldApi:MaxRequestsPerRun"] = scenario == "refresh" ? "2" : "20";
-        builder.Services.AddSingleton<IHttpMessageHandlerBuilderFilter>(new TransportFilter(scenario, directory));
+        if (scenario == "market")
+        {
+            MarketProviderFixture.Configure(builder, directory, manual: false);
+        }
+        else
+        {
+            builder.Configuration["GoldApi:ApiKey"] = FixtureKey;
+            builder.Configuration["GoldApi:EnableAdditionalPairs"] = "false";
+            builder.Configuration["GoldApi:BusinessId"] = "a0000000-0000-4000-8000-000000000001";
+            builder.Configuration["GoldApi:BranchId"] = "1";
+            builder.Configuration["GoldApi:PollIntervalSeconds"] = "1";
+            builder.Configuration["GoldApi:MaxRequestsPerRun"] = scenario == "refresh" ? "2" : "20";
+            builder.Services.AddSingleton<IHttpMessageHandlerBuilderFilter>(new TransportFilter(scenario, directory));
+        }
         await using var app = ApiApplication.Build(builder);
         await app.RunAsync();
         return 0;

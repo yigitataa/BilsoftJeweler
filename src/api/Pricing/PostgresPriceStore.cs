@@ -6,7 +6,7 @@ using static Bilsoft.Kuyumculuk.Api.DatabaseCommands;
 namespace Bilsoft.Kuyumculuk.Api.Pricing;
 
 // Şube fiyatlarını PostgreSQL'den okur. Kur ve makas değişikliklerini şube başına sıralı ve atomik yazar.
-internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvider clock)
+internal sealed partial class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvider clock, JewelleryPriceRules jewelleryRules)
 {
     // Uygulama rolünün yazabilir bağlantı, gerekli tablo/işlev izinleri ve etkin satır güvenliğiyle çalıştığını denetler.
     public async Task<bool> IsReadyAsync(CancellationToken cancellationToken)
@@ -32,6 +32,17 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
                 AND row_security_active('pricing.price_rule')
                 AND row_security_active('pricing.current_publication')
                 AND row_security_active('pricing.rule_audit')
+                AND has_table_privilege('pricing.market_quote', 'SELECT')
+                AND has_table_privilege('pricing.market_quote', 'INSERT')
+                AND has_table_privilege('pricing.market_quote', 'UPDATE')
+                AND has_column_privilege('pricing.market_manual', 'version', 'SELECT')
+                AND has_table_privilege('pricing.market_manual', 'INSERT')
+                AND has_table_privilege('pricing.market_selection', 'SELECT')
+                AND has_table_privilege('pricing.market_selection', 'INSERT')
+                AND has_table_privilege('pricing.market_selection', 'UPDATE')
+                AND row_security_active('pricing.market_quote')
+                AND row_security_active('pricing.market_manual')
+                AND row_security_active('pricing.market_selection')
             """);
         return await command.ExecuteScalarAsync(cancellationToken) is true;
     }
@@ -49,6 +60,13 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
         }
 
         await SetBranchScopeAsync(transaction, branchId, cancellationToken);
+        var publication = await ReadLegacyPublicationAsync(transaction, branchId, cancellationToken);
+        return PricePresentation.Build(clock.GetUtcNow(), publication);
+    }
+
+    private static async Task<PricePublication?> ReadLegacyPublicationAsync(NpgsqlTransaction transaction, long branchId,
+        CancellationToken cancellationToken)
+    {
         await using var command = Command(transaction, """
             SELECT p.amount, p.version, s.observed_at, s.received_at
             FROM pricing.current_publication p
@@ -56,11 +74,10 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
             WHERE p.branch_id = $1
             """, branchId);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        var publication = await reader.ReadAsync(cancellationToken)
+        return await reader.ReadAsync(cancellationToken)
             ? new PricePublication(reader.GetDecimal(0), reader.GetInt64(1),
                 reader.GetFieldValue<DateTimeOffset>(2), reader.GetFieldValue<DateTimeOffset>(3))
             : null;
-        return PricePresentation.Build(clock.GetUtcNow(), publication);
     }
 
     public async Task<IReadOnlyList<MemberBranch>> ListBranchesAsync(string subject, CancellationToken cancellationToken)
@@ -182,7 +199,8 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
 
     // İşletme ve şubeye ait yeni kur olayını kabul eder. Kullanılan kural, gelen snapshot ve yeni sürüm aynı işleme bağlıdır.
     public async Task<PricingResult> PublishRateAsync(
-        Guid businessId, long branchId, decimal rawAmount, DateTimeOffset observedAt, CancellationToken cancellationToken)
+        Guid businessId, long branchId, decimal rawAmount, DateTimeOffset observedAt, CancellationToken cancellationToken,
+        DirectionalQuote? buy = null)
     {
         observedAt = ToPostgresTimestamp(observedAt);
         var receivedAt = ToPostgresTimestamp(clock.GetUtcNow());
@@ -219,6 +237,10 @@ internal sealed class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvid
             VALUES ($1, $2, $3, $4)
             """, branchId, observedAt, receivedAt, rawAmount);
         await WritePublicationAsync(transaction, branchId, publicationVersion, state.RuleVersion, observedAt, amount, cancellationToken);
+        if (buy is not null)
+        {
+            await WriteQuoteAsync(transaction, branchId, buy, observedAt, receivedAt, cancellationToken);
+        }
         await transaction.CommitAsync(cancellationToken);
         return new("published", state.RuleVersion, publicationVersion);
     }

@@ -13,6 +13,7 @@ const [, width, height] = /^PANEL-PRICES\[(\d+)x(\d+)\]$/.exec(testId);
 const viewport = { width: Number(width), height: Number(height) };
 const { WEB_BASE_URL, WEB_API_URL, WEB_PRICE_API_DLL, WEB_EVIDENCE_DIR, PLAYWRIGHT_CHANNEL } = process.env;
 const pricePath = "/api/v1/public/stores/demo/prices";
+const marketPath = "/api/panel/branches/1/market-prices";
 const run = promisify(execFile);
 
 async function open(page, path, title) {
@@ -68,10 +69,10 @@ async function readPrice(url) {
 }
 
 async function prices(page) {
-  const publicEndpoint = WEB_BASE_URL + pricePath;
+  const panelEndpoint = WEB_BASE_URL + marketPath;
   const release = Promise.withResolvers();
   const intercepted = Promise.withResolvers();
-  await page.route(publicEndpoint, async (route) => {
+  await page.route(panelEndpoint, async (route) => {
     intercepted.resolve();
     await release.promise;
     await route.continue();
@@ -113,9 +114,9 @@ async function prices(page) {
   assert.equal(await observed.locator("time").getAttribute("datetime"), api.observedAt);
   await capture(page, "stale", amount, status, observed, version);
 
-  await page.route(publicEndpoint, (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await page.route(panelEndpoint, (route) => route.fulfill({ status: 503 }), { times: 1 });
   await page.reload();
-  await page.getByText("Kamu fiyat yayınına ulaşılamadı. Yeniden denenecek.").waitFor();
+  await page.getByText("Şube fiyatlarına ulaşılamadı. Yeniden denenecek.").waitFor();
   assert.equal(await status.innerText(), "UNAVAILABLE");
   assert.deepEqual([await amount.innerText(), await version.innerText(), await observed.innerText()], ["—", "—", "—"]);
   await capture(page, "http-503", amount, status, observed, version);
@@ -137,7 +138,7 @@ try {
   context.on("request", (request) => {
     const url = new URL(request.url());
     const session = url.pathname === "/api/panel/session";
-    const priceRead = [pricePath, "/api/panel/branches/1/price-rule"].includes(url.pathname);
+    const priceRead = [marketPath, "/api/panel/branches/1/price-rule"].includes(url.pathname);
     if (request.method() !== "GET" || (url.pathname.startsWith("/api/") && !session && !priceRead)) {
       forbidden.push(`${request.method()} ${url.pathname}`);
     }

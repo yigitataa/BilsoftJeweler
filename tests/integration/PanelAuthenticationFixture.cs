@@ -33,6 +33,16 @@ internal static class PanelAuthenticationFixture
             };
         });
 
+        if (builder.Configuration["PanelFixture:MarketDirectory"] is { } directory)
+        {
+            MarketProviderFixture.Configure(builder, directory, manual: true);
+        }
+
+        if (int.TryParse(builder.Configuration["PanelFixture:ScimStatus"], out var scimStatus))
+        {
+            ScimProvisioningFixture.Configure(builder, scimStatus);
+        }
+
         await using var app = ApiApplication.Build(builder);
         await app.RunAsync();
         return 0;

@@ -13,7 +13,7 @@ const destinations = [
   { href: "/panel/fiyatlar", label: "Fiyatlar" },
 ];
 
-export function PanelNav() {
+export function PanelNav({ canManageUsers }: { canManageUsers: boolean }) {
   const pathname = usePathname();
   const current = pathname === "/panel" ? "/panel/satis" : pathname;
 
@@ -24,6 +24,11 @@ export function PanelNav() {
           {label}
         </Link>
       ))}
+      {canManageUsers && (
+        <Link href="/panel/kullanicilar" aria-current={current === "/panel/kullanicilar" ? "page" : undefined}>
+          Kullanıcılar ve Roller
+        </Link>
+      )}
     </nav>
   );
 }

@@ -5,15 +5,17 @@ import { usePathname } from "next/navigation";
 import {
   createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
 } from "react";
+import { ClaimInvitation } from "./davet/claim-invitation";
 import { PanelNav } from "./panel-nav";
 import styles from "./panel.module.css";
 
 type Branch = { id: string; slug: string; canManagePriceRule: boolean };
-type ActiveSession = { kind: "active"; branches: Branch[]; deadline: number };
+export type ManageableBusiness = { id: string; label: string };
+type ActiveSession = { kind: "active"; branches: Branch[]; manageableBusinesses: ManageableBusiness[]; deadline: number };
 type Session = ActiveSession | { kind: "loading" | "signedOut" | "expired" | "error" };
 
 const BranchContext = createContext<{
-  branch: Branch; expire: () => void; refreshSession: () => void;
+  branch: Branch; manageableBusinesses: ManageableBusiness[]; expire: () => void; refreshSession: () => void;
 } | null>(null);
 
 export function usePanelBranch() {
@@ -61,14 +63,16 @@ export function PanelSession({ children }: { children: ReactNode }) {
         return;
       }
       if (!response.ok) throw new Error("Session unavailable");
-      const { branches, expiresInMs } = await response.json() as { branches: Branch[]; expiresInMs: number };
+      const { branches, manageableBusinesses, expiresInMs } = await response.json() as {
+        branches: Branch[]; manageableBusinesses: ManageableBusiness[]; expiresInMs: number;
+      };
       if (controller.signal.aborted) return;
       const deadline = started + expiresInMs;
       if (deadline <= performance.now()) {
         expire();
         return;
       }
-      setSession({ kind: "active", branches, deadline });
+      setSession({ kind: "active", branches, manageableBusinesses, deadline });
     } catch {
       if (!controller.signal.aborted) setSession({ kind: "error" });
     }
@@ -189,23 +193,25 @@ export function PanelSession({ children }: { children: ReactNode }) {
                 {session.branches.map(({ id, slug }) => <option key={id} value={id}>{slug}</option>)}
               </select>
             </div>
-            <PanelNav />
+            <PanelNav canManageUsers={session.manageableBusinesses.length > 0} />
           </>
         )}
         <div className={styles.sessionActions}>
+          {branch && <Link className={styles.secondaryButton} href="/panel/davet">Davet kabul et</Link>}
           <button className={styles.secondaryButton} type="button" disabled={loggingOut} onClick={logout}>Çıkış yap</button>
           {logoutError && <p className={styles.error} role="alert">Çıkış tamamlanamadı. Tekrar deneyin.</p>}
         </div>
       </aside>
       <main className={styles.main} id="panel-content" tabIndex={-1}>
         {branch ? (
-          <BranchContext.Provider key={branch.id} value={{ branch, expire, refreshSession }}>
+          <BranchContext.Provider key={branch.id} value={{ branch, manageableBusinesses: session.manageableBusinesses, expire, refreshSession }}>
             {children}
           </BranchContext.Provider>
         ) : (
           <>
             <h1 className={styles.title}>Şube erişimi</h1>
             <p>Bu hesaba bağlı şube bulunamadı.</p>
+            <ClaimInvitation onClaim={refreshSession} />
           </>
         )}
       </main>

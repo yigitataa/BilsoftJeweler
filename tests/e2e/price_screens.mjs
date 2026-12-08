@@ -11,7 +11,9 @@ const { chromium } = require("playwright");
 const run = promisify(execFile);
 const [testId] = process.argv.slice(2);
 const { WEB_BASE_URL, WEB_API_URL, WEB_PRICE_API_DLL, WEB_EVIDENCE_DIR, PLAYWRIGHT_CHANNEL } = process.env;
-const pricePath = "/api/v1/public/stores/demo/prices";
+const pricePath = "/api/v2/public/stores/demo/prices";
+const goldSell = (payload) => payload.prices.find(({ symbol, direction }) =>
+  symbol === "XAU_FINE_GRAM" && direction === "SELL");
 // Yatay TV ve dikey vitrin için tarayıcı görünüm boyutları.
 const screens = [
   { name: "TV", path: "/tv", viewport: { width: 1920, height: 1080 }, aspect: "16x9" },
@@ -61,7 +63,7 @@ async function openScreen(browser, screen) {
   const response = await firstRead;
   assert.equal(response.status(), 200);
   assert.equal(response.headers()["cache-control"], "no-store");
-  const initial = (await response.json()).prices[0];
+  const initial = goldSell(await response.json());
   return { ...screen, context, page, initial, opened, requests };
 }
 
@@ -69,7 +71,7 @@ async function openScreen(browser, screen) {
 async function readApi() {
   const response = await fetch(WEB_API_URL + pricePath);
   assert.equal(response.status, 200);
-  return (await response.json()).prices[0];
+  return goldSell(await response.json());
 }
 
 // Sentetik şubede gerçek operatör komutunu çalıştırır. JSON durumu ve artan yayın sürümü doğrulanır.
@@ -180,7 +182,7 @@ async function expireOffline(displays, recover) {
     const nextRead = page.waitForResponse((response) => isPriceRequest(response.request()) && response.ok());
     const online = performance.now();
     await context.setOffline(false);
-    const response = (await (await nextRead).json()).prices[0];
+    const response = goldSell(await (await nextRead).json());
     assert.equal(response.observedAt, api.observedAt);
     const visible = await waitForPrice(page, { amount: "6060.00", version: "2", status: "FRESH" }, 3_000);
     assert.equal(await page.evaluate(() => typeof window.reconnectedAt), "number");
@@ -190,7 +192,7 @@ async function expireOffline(displays, recover) {
   }));
 }
 
-// Gerçek v1 HTTP yanıtını bekletir, v2 görünür olduktan sonra bırakır ve ekranın eski sürüme dönmediğini sınar.
+// İlk yayın sürümünün HTTP yanıtını bekletir, ikinci sürüm görünür olduktan sonra bırakır ve ekranın eski sürüme dönmediğini sınar.
 async function delayedResponse(displays) {
   await Promise.all(displays.map(({ page }) => waitForPrice(page, fresh)));
   const pending = await Promise.all(displays.map(async ({ page, name }) => {
@@ -200,11 +202,12 @@ async function delayedResponse(displays) {
       try {
         const response = await route.fetch();
         assert.equal(response.status(), 200);
-        const price = (await response.json()).prices[0];
+        const payload = await response.json();
+        const price = goldSell(payload);
         assert.deepEqual([price.amount, price.publicationVersion], ["5050.00", 1]);
         captured.resolve();
         await release.promise;
-        await route.fulfill({ response });
+        await route.fulfill({ json: payload, headers: { "x-test-held-publication": "1" } });
       } catch (error) {
         captured.reject(error);
         throw error;
@@ -228,9 +231,8 @@ async function delayedResponse(displays) {
         }).observe(board, { subtree: true, childList: true, characterData: true });
       });
       // Serbest bırakılan yanıtın gerçekten v1 olduğunu ve sonraki sorguya dek görünümün v2 kaldığını doğrula.
-      const late = page.waitForResponse(async (response) =>
-        isPriceRequest(response.request()) && response.ok() &&
-        (await response.json()).prices[0].publicationVersion === 1,
+      const late = page.waitForResponse((response) =>
+        isPriceRequest(response.request()) && response.ok() && response.headers()["x-test-held-publication"] === "1",
       { timeout: 3_000 });
       release.resolve();
       await (await late).finished();
