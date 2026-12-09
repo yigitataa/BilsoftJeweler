@@ -12,7 +12,7 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
         """;
     private const string MovementColumns = "id, day_id, kind, amount, reason, operation_reference, actor_subject, occurred_at";
 
-    public async Task<CashSnapshot?> ReadAsync(string subject, long branchId, CancellationToken cancel)
+    public async Task<CashSnapshot?> ReadAsync(string subject, long branchId, CancellationToken cancel, Guid? dayId = null)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancel);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancel);
@@ -23,18 +23,35 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
         }
 
         var today = CashClock.BusinessDate(clock.UtcNow());
-        var day = await FindVisibleDayAsync(transaction, branchId, today, cancel);
+        var day = dayId is { } id ? await FindDayAsync(transaction, branchId, id, cancel)
+            : await FindVisibleDayAsync(transaction, branchId, today, cancel);
         if (day is null)
         {
-            return new(today, access.Permissions, null);
+            return dayId is null ? new(today, access.Permissions, null) : null;
         }
 
-        var totals = day.ClosedAt is null
-            ? await ReadTotalsAsync(transaction, branchId, day, cancel)
-            : new CashTotals(day.ClosingExpected!.Value, day.ClosingCard!.Value);
+        var totals = await GetTotalsAsync(transaction, branchId, day, cancel);
         var movements = await ReadMovementsAsync(transaction, branchId, day, cancel);
         return new(today, access.Permissions, ToDay(day, totals, movements));
     }
+
+    internal static async Task<CashDaySummary?> ReadSummaryAsync(NpgsqlTransaction transaction, long branchId,
+        DateOnly today, CancellationToken cancel)
+    {
+        var day = await FindVisibleDayAsync(transaction, branchId, today, cancel);
+        if (day is null)
+        {
+            return null;
+        }
+
+        var totals = await GetTotalsAsync(transaction, branchId, day, cancel);
+        return new(day.BusinessDate, day.ClosedAt is null, CashAmounts.Format(totals.Expected));
+    }
+
+    private static Task<CashTotals> GetTotalsAsync(NpgsqlTransaction transaction, long branchId, DayRow day,
+        CancellationToken cancel) =>
+        day.ClosedAt is null ? ReadTotalsAsync(transaction, branchId, day, cancel)
+            : Task.FromResult(new CashTotals(day.ClosingExpected!.Value, day.ClosingCard!.Value));
 
     public Task<CashResult<CashDay>> OpenAsync(string subject, long branchId, decimal opening, CancellationToken cancel) =>
         WriteAsync<CashDay>(subject, branchId, access => access.Permissions.CanOpen, async (transaction, now) =>

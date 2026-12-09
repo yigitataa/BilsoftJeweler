@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { usePanelBranch } from "../panel-session";
+import { branchValue, recordId, type PanelQuery } from "../record-links";
 import panel from "../panel.module.css";
 import styles from "./cash.module.css";
 
@@ -82,7 +84,14 @@ function messageFor(status: number, problem: Problem) {
   return "Kasa hizmetine ulaşılamadı. Tekrar deneyin.";
 }
 
-export function CashRegister() {
+export function CashRegister({ query }: { query: PanelQuery }) {
+  const { branch } = usePanelBranch();
+  const dayId = branchValue(query, branch.id, "gun", recordId);
+  const movementId = dayId ? branchValue(query, branch.id, "hareket", recordId) : undefined;
+  return <CashDesk dayId={dayId} movementId={movementId} key={`${dayId ?? ""}/${movementId ?? ""}`} />;
+}
+
+function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }) {
   const { branch, expire, refreshSession } = usePanelBranch();
   const base = `/api/panel/branches/${branch.id}/cash`;
   const lifetime = useRef<AbortController | null>(null);
@@ -93,12 +102,18 @@ export function CashRegister() {
   const [active, setActive] = useState<Action>();
   const [notice, setNotice] = useState<Notice>();
   const [count, setCount] = useState("");
+  const selectedRow = useRef<HTMLTableRowElement>(null);
+  const selectedMovement = snapshot?.day?.movements.find(({ id }) => id === movementId);
+
+  useEffect(() => {
+    if (selectedMovement?.id) selectedRow.current?.focus();
+  }, [selectedMovement?.id]);
 
   const load = useCallback(async (signal: AbortSignal, showLoading = false) => {
     const request = ++readNumber.current;
     if (showLoading) setLoadState("loading");
     try {
-      const response = await fetch(base, { cache: "no-store",
+      const response = await fetch(dayId ? `${base}/${dayId}` : base, { cache: "no-store",
         signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]) });
       if (signal.aborted || request !== readNumber.current) return;
       if (response.status === 401) return expire();
@@ -116,7 +131,7 @@ export function CashRegister() {
     } catch {
       if (!signal.aborted && request === readNumber.current) setLoadState("error");
     }
-  }, [base, expire, refreshSession]);
+  }, [base, dayId, expire, refreshSession]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -214,7 +229,9 @@ export function CashRegister() {
     return (
       <section className={`${panel.surface} ${styles.state}`} aria-label="Kasa durumu">
         {loadState === "loading" ? <p role="status">Kasa yükleniyor…</p> :
-          <p role="alert">{loadState === "denied" ? "Bu şubenin kasa kayıtlarına erişiminiz yok." : "Kasa hizmetine ulaşılamadı."}</p>}
+          <p role="alert">{loadState === "denied" ? (dayId ? "Kasa kaydı bu şubede bulunamadı." :
+            "Bu şubenin kasa kayıtlarına erişiminiz yok.") : "Kasa hizmetine ulaşılamadı."}</p>}
+        {dayId && <Link className={panel.recordLink} href="/panel/kasa">Bugünün kasası</Link>}
         {loadState === "error" && <button className={panel.secondaryButton} type="button"
           onClick={() => { if (lifetime.current) void load(lifetime.current.signal, true); }}>Tekrar dene</button>}
       </section>
@@ -231,6 +248,7 @@ export function CashRegister() {
             <h2 id="day-title">{localDate(day?.businessDate ?? snapshot.businessDate)}</h2>
             <span className={panel.counter}>{status}</span>
           </div>
+          {dayId && <Link className={panel.recordLink} href="/panel/kasa">Bugünün kasası</Link>}
           <button className={panel.secondaryButton} type="button" disabled={Boolean(active)} onClick={() => {
             if (lifetime.current) void load(lifetime.current.signal);
           }}>Yenile</button>
@@ -299,13 +317,16 @@ export function CashRegister() {
           )}
           <section className={panel.surface} aria-labelledby="movements-title">
             <header className={panel.sectionBar}><h2 id="movements-title">Kasa hareketleri</h2></header>
+            {movementId && !selectedMovement && <p className={styles.message} role="alert">Kasa hareketi bulunamadı.</p>}
             <div className={styles.table}>
               <table className={panel.table} aria-labelledby="movements-title">
                 <thead><tr><th scope="col">Hareket / Gerekçe</th><th scope="col" className={panel.numeric}>Tutar</th>
                   <th scope="col">Kullanıcı / Zaman</th><th scope="col">İşlem referansı</th></tr></thead>
                 <tbody>
                   {day.movements.map((item) => (
-                    <tr key={item.id}>
+                    <tr key={item.id} ref={item.id === movementId ? selectedRow : undefined}
+                      tabIndex={item.id === movementId ? -1 : undefined}
+                      className={item.id === movementId ? panel.recordTarget : undefined}>
                       <th scope="row">{Object.hasOwn(kindLabels, item.kind) ? kindLabels[item.kind] : item.kind}
                         <span className={styles.detail}>{item.reason}</span></th>
                       <td className={panel.numeric}>{money(item.amount)}</td>

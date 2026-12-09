@@ -14,6 +14,12 @@ function httpsUrl(value: unknown): URL | undefined {
   if (url?.protocol === "https:" && !url.username && !url.password && !url.hash) return url;
 }
 
+function loopbackProviderUrl(value: unknown) {
+  const url = typeof value === "string" ? URL.parse(value) : null;
+  if (url?.protocol === "http:" && url.hostname === "127.0.0.1" && url.port &&
+      !url.username && !url.password && !url.hash) return url;
+}
+
 function panelOrigin() {
   const url = URL.parse(process.env.PANEL_ORIGIN ?? "http://127.0.0.1:3000");
   if (!url || url.href !== url.origin + "/") return;
@@ -22,7 +28,7 @@ function panelOrigin() {
 }
 
 function returnPath(value: unknown) {
-  return typeof value === "string" && /^\/panel(?:\/(?:satis|stok|kasa|cari|altin|fiyatlar|kullanicilar|davet))?$/.test(value) ? value : "/panel";
+  return typeof value === "string" && /^\/panel(?:\/(?:satis|stok|kasa|cari|altin|fiyatlar|kullanicilar))?$/.test(value) ? value : "/panel";
 }
 
 export function panelJson(status: number, body: object) {
@@ -111,14 +117,24 @@ export async function proxyPanelResponse(response: Response, preserveRuleDecimal
 }
 
 async function provider(signal: AbortSignal) {
-  const issuer = httpsUrl(process.env.PANEL_OIDC_ISSUER);
   const clientId = process.env.PANEL_OIDC_CLIENT_ID?.trim();
+  const origin = panelOrigin();
+  const fixture = process.env.PANEL_FIXTURE_LOOPBACK === "1" && clientId === "bilsoft-panel-fixture" &&
+    origin?.protocol === "http:" && origin.hostname === "127.0.0.1" &&
+    Boolean(loopbackProviderUrl(process.env.PRICING_API_URL)) && !process.env.PANEL_OIDC_CLIENT_SECRET;
+  const issuer = httpsUrl(process.env.PANEL_OIDC_ISSUER) ??
+    (fixture ? loopbackProviderUrl(process.env.PANEL_OIDC_ISSUER) : undefined);
   if (!issuer || issuer.search || !clientId) return;
   const metadata = await settledFetch(new URL(issuer.href.replace(/\/$/, "") + "/.well-known/openid-configuration"), signal);
   if (!metadata.ok) throw new Error("Discovery unavailable");
   const info = await metadata.json();
-  const authorization = httpsUrl(info.authorization_endpoint);
-  const token = httpsUrl(info.token_endpoint);
+  const endpoint = (value: unknown) => {
+    if (issuer.protocol === "https:") return httpsUrl(value);
+    const url = loopbackProviderUrl(value);
+    if (url?.origin === issuer.origin) return url;
+  };
+  const authorization = endpoint(info.authorization_endpoint);
+  const token = endpoint(info.token_endpoint);
   if (info.issuer !== process.env.PANEL_OIDC_ISSUER || !authorization || !token) throw new Error("Invalid discovery");
   return { authorization, token, clientId };
 }

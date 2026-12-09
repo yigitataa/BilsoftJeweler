@@ -9,6 +9,10 @@ internal static class CashEndpoints
     {
         var group = app.MapGroup("/api/v1/admin/branches/{branchId:long}/cash").RequireAuthorization();
         group.MapGet("", ReadAsync);
+        group.MapGet("/{dayId:guid}", (long branchId, Guid dayId, HttpContext context) =>
+            UseStoreAsync(context, async (store, subject, cancel) =>
+                await store.ReadAsync(subject, branchId, cancel, dayId) is { } snapshot
+                    ? Results.Ok(snapshot) : Results.NotFound()));
         group.MapPost("/open", OpenAsync);
         group.MapPost("/{dayId:guid}/movements", MoveAsync);
         group.MapPost("/{dayId:guid}/close", CloseAsync);

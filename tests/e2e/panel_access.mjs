@@ -132,10 +132,12 @@ const cases = {
     assert.equal(await page.getByTestId("panel-price-amount").innerText(), "—");
 
     await page.goto(web + "/panel/fiyatlar?branchId=2&branch=demo-b");
-    await spread(page, "%1");
+    await spread(page, "%3");
+    assert.equal(await chooser.inputValue(), "3");
     await chooser.evaluate((select) => select.add(new Option("Yabancı şube", "2")));
     await chooser.selectOption("2");
-    await spread(page, "%1");
+    await spread(page, "%3");
+    assert.equal(await chooser.inputValue(), "3");
     for (const [base, path, opts] of [[web, webRule(2), {}], [api, adminRule(2), { headers: authorization(token) }]]) {
       await code(await context.request.get(base + path, opts), 404, "A → B özel GET");
       await code(await context.request.put(base + path, {

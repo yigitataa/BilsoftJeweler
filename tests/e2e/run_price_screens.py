@@ -43,7 +43,8 @@ PANEL_CASES = {
     "PANEL-SALE": "Klavye barkodu, sabit fiyat, nakit satış, aynı anahtarla tekrar, tam iade ve kapalı kasada ret",
     "PANEL-STOCK": "Kalıcı kart, ağırlıkları ayrı tekil stok, Code 128 etiket ve barkod arama",
     "PANEL-CASH": "Kalıcı açılış, nakit hareketleri, ayrı POS, sayım farkı ve kapanış",
-    "PANEL-ROLES": "İzole Chrome: işletme yöneticisi, davetli personel, Stok + Salt Okuma ve açık oturumdan erişim kaldırma.",
+    "PANEL-ROLES": "İzole Chrome: tek İşletme Yöneticisi, mevcut modüllerde işlem ve son yönetici koruması.",
+    "PANEL-09B-DAY": "Tek yöneticiyle normal tarayıcıda kasa, vadeli alım, barkodla satış, tam iade ve kapanış. Yenileme, şube ve kayıt bağlantıları.",
     "PANEL-MARKET": "Aynı TV ve vitrin satırları, şube seçimi, manuel giriş ve çevrimdışı süre sonu.",
     "PANEL-PRICES": "Özel şube API'siyle boş, taze ve eski yayın; ilk HTTP hatasında UNAVAILABLE",
 }
@@ -67,6 +68,9 @@ PANEL_ACCESS_CASES = {
 CASES.update(PANEL_ACCESS_CASES)
 CASES["I04-UI[states]"] = "Stok açılışında yükleniyor, boş, hata ve yetkisiz durumları."
 CASES["C05-UI[overnight]"] = "Önceki açık iş günü gösterilir ve kapatılmadan yeni gün açılmaz."
+CASES["PANEL-09B-SUMMARY[states]"] = "Geciken özet yükleniyor, 503 ayrı hata, tekrar gerçek boş gün gösterir."
+CASES["PANEL-09B-LOGIN[legacy-certificate]"] = "Normal Chrome'da eski sağlayıcının kendinden imzalı sertifikası reddedilir."
+CASES["PANEL-09B-LOGIN[production]"] = "Loopback OIDC akışı sentetik belirteç üretir ve üretim API'si panel oturumunu reddeder."
 
 
 # Boş bir yerel port seçer, derlenmiş Next.js'i başlatır ve senaryo bitince süreci kapatır.
@@ -166,12 +170,14 @@ def run_case(case, evidence):
 
 
 def run_panel_case(case, evidence):
-    production = case == "P03-PRODUCTION"
+    production = case in ("P03-PRODUCTION", "PANEL-09B-LOGIN[production]")
+    store_day = case.startswith("PANEL-09B") and not case.endswith("[legacy-certificate]")
     with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
         with panel_fixture(directory, web_server, production_api=production, market=case.startswith("PANEL-MARKET"),
-                           roles=case.startswith("PANEL-ROLES")) as (db, provider, api, web):
+                           roles=case.startswith("PANEL-ROLES") or case.endswith("[legacy-certificate]"),
+                           store_day=store_day) as (db, provider, api, web):
             http(api, "/health/ready", 200, {"status": "ready"})
-            if case in ("P03-BRANCHES", "P03-PUBLISH", "P03-CONFLICT", "P03-RATE[connection]", "P03-READ"):
+            if case in ("P03-BRANCHES", "P03-PUBLISH", "P03-CONFLICT", "P03-RATE[connection]", "P03-READ") or case.startswith("PANEL-ROLES"):
                 db.seed_rate()
             if case == "P03-PUBLISH" or case.startswith("PANEL-MARKET"):
                 db.seed_rate(business=BUSINESS_B, branch=2, amount=6000)
@@ -190,8 +196,10 @@ def run_panel_case(case, evidence):
                 "PANEL_FIXTURE_WRONG_AUD": provider.jwt("fixture-a", audience="other-api"),
             }
             print(f"Next.js: production; Kestrel: {'Production' if production else 'Testing/JWT'}; "
-                  "PostgreSQL, HTTPS OIDC ve varsa kur girdileri sentetik.", flush=True)
-            if case.startswith("PANEL-ROLES"):
+                  f"PostgreSQL ve {'loopback HTTP' if store_day else 'HTTPS'} OIDC sentetik.", flush=True)
+            if case.startswith("PANEL-09B"):
+                script = "store_day_screens"
+            elif case.startswith("PANEL-ROLES"):
                 script = "role_screens"
             elif case.startswith("PANEL-MARKET"):
                 script = "market_screens"

@@ -1,5 +1,7 @@
 # 09A · İşletme Yöneticisi, davet ve rol yönetimi
 
+Bu kayıt 009’daki önceki davranışı belgeler. [Geçerli tek yönetici sözleşmesi](tek-yonetici.md)
+
 [JWT ve şube yetkisi](../adr/0004-kiraci-ve-yetki.md) · [Rol ve davet kararı](../adr/0007-kullanici-rolleri.md) · [Önceki fiyat yayını](panel-09.md)
 
 ## İşlev sözleşmeleri

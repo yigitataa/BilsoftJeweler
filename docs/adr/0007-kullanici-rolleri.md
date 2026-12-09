@@ -1,5 +1,7 @@
 # ADR-07 · İşletme yöneticisi ve kullanıcı rolleri
 
+Bu kayıt 009’daki önceki davranışı belgeler. [Geçerli tek yönetici sözleşmesi](../verification/tek-yonetici.md)
+
 İşletme yönetimi geçerli JWT’nin `sub` kimliğini ve veritabanındaki etkin İşletme Yöneticisi atamasını birlikte kullanır. Uygulama, mevcut tek OIDC issuer ve API audience sözleşmesini kullanır. Sağlayıcı değişirse mevcut `sub` hesapları yeniden eşlenmelidir. Yönetim uygulamasından gelen rol adı, e-posta veya işletme parametresi tek başına yetki sağlamaz.
 
 | Rol | Kapsam | Mevcut izin eşlemesi |

@@ -133,7 +133,7 @@ class Cluster:
         self.sql("CREATE DATABASE pricing_test OWNER bilsoft_migration", database="postgres")
 
     # Fiyat şemasını ve ardından şube yetkilendirme katmanını migration rolüyle uygular.
-    def migrate(self, *, sales=True, accounts=True, gold=True, market=True, access=True):
+    def migrate(self, *, sales=True, accounts=True, gold=True, market=True, access=True, single_admin=True):
         self.file("db/migrations/001_pricing.sql", MIGRATION_ROLE)
         self.file("db/migrations/002_branch_authorization.sql", MIGRATION_ROLE)
         self.file("db/migrations/003_inventory.sql", MIGRATION_ROLE)
@@ -148,6 +148,8 @@ class Cluster:
                         self.file("db/migrations/008_market_prices.sql", MIGRATION_ROLE)
                         if access:
                             self.file("db/migrations/009_user_access.sql", MIGRATION_ROLE)
+                            if single_admin:
+                                self.file("db/migrations/010_single_business_admin.sql", MIGRATION_ROLE)
 
     # Sentetik şubeleri ve başlangıç makaslarını yükler.
     def seed_branches(self):

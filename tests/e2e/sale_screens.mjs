@@ -130,7 +130,9 @@ try {
   await signIn(page, base, "A · Şube yöneticisi", path);
   await field("Asıl satış referansı").fill(saleId);
   await button("Satışı bul").click();
-  await refund.getByText("1.250,00 TL", { exact: true }).waitFor();
+  await refund.locator("dl > div").filter({
+    has: page.getByText("Nakit iade tutarı", { exact: true }),
+  }).getByText("1.250,00 TL", { exact: true }).waitFor();
   await button("Tam iadeyi onayla").click();
   await refund.getByText(/Tam iade kaydedildi/).waitFor();
   const duplicate = await check(await context.request.post(base + endpoint + `/${saleId}/refund`, { headers, data: {} }),

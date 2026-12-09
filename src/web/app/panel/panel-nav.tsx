@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import styles from "./panel.module.css";
 
 const destinations = [
+  { href: "/panel", label: "Mağaza Özeti" },
   { href: "/panel/satis", label: "Hızlı Satış" },
   { href: "/panel/stok", label: "Stok" },
   { href: "/panel/kasa", label: "Kasa" },
@@ -15,7 +16,7 @@ const destinations = [
 
 export function PanelNav({ canManageUsers }: { canManageUsers: boolean }) {
   const pathname = usePathname();
-  const current = pathname === "/panel" ? "/panel/satis" : pathname;
+  const current = pathname;
 
   return (
     <nav className={styles.nav} aria-label="Panel gezinmesi">
@@ -26,7 +27,7 @@ export function PanelNav({ canManageUsers }: { canManageUsers: boolean }) {
       ))}
       {canManageUsers && (
         <Link href="/panel/kullanicilar" aria-current={current === "/panel/kullanicilar" ? "page" : undefined}>
-          Kullanıcılar ve Roller
+          Kullanıcılar
         </Link>
       )}
     </nav>

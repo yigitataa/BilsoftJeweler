@@ -3,6 +3,7 @@ using Bilsoft.Kuyumculuk.Api.Accounts;
 using Bilsoft.Kuyumculuk.Api.Cash;
 using Bilsoft.Kuyumculuk.Api.Gold;
 using Bilsoft.Kuyumculuk.Api.Inventory;
+using Bilsoft.Kuyumculuk.Api.Management;
 using Bilsoft.Kuyumculuk.Api.Pricing;
 using Bilsoft.Kuyumculuk.Api.Sales;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -54,14 +55,10 @@ public static class ApiApplication
             builder.Services.AddSingleton(new JewelleryPriceRules(builder.Configuration));
             builder.Services.AddSingleton<PostgresPriceStore>();
             builder.Services.AddSingleton<AccessStore>();
-            builder.Services.AddSingleton<DirectoryProvisioning>();
-            builder.Services.AddHttpClient(DirectoryProvisioning.ClientName, client =>
-                    client.Timeout = TimeSpan.FromSeconds(8))
-                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-                .RemoveAllLoggers();
             builder.Services.AddSingleton<InventoryStore>();
             builder.Services.AddSingleton<CashClock>();
             builder.Services.AddSingleton<CashStore>();
+            builder.Services.AddSingleton<StoreDayStore>();
             builder.Services.AddSingleton<SaleStore>();
             builder.Services.AddSingleton<AccountStore>();
             builder.Services.AddSingleton(GoldPurchasePrice.Read(builder.Configuration["GoldTrade:PurchasePriceTryPerFineGram"]));
@@ -114,6 +111,7 @@ public static class ApiApplication
         app.MapMarketEndpoints(useTestStore);
         app.MapInventoryEndpoints();
         app.MapCashEndpoints();
+        app.MapStoreDayEndpoints();
         app.MapSaleEndpoints();
         app.MapAccountEndpoints();
         app.MapGoldEndpoints();

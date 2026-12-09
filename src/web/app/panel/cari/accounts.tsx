@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
 import styles from "../panel.module.css";
+import { branchValue, recordId, stockLink, type PanelQuery } from "../record-links";
 import accountStyles from "./accounts.module.css";
 
 export type AccountParty = { id: string; kind: "customer" | "supplier"; name: string };
@@ -18,7 +20,8 @@ type Statement = {
   openSources: { sourceId: string; balance: string }[];
 };
 type Product = { id: string; sku: string; name: string };
-type Feedback = { text: string; error?: boolean };
+type Feedback = { text: string; error?: boolean; href?: string };
+type AccountWrite = { id: string; barcode?: string; supplierId?: string };
 
 const partyNames = { customer: "Müşteri", supplier: "Tedarikçi" };
 const dateText = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
@@ -35,12 +38,19 @@ const errorMessages: Record<string, string> = {
   purchase_conflict: "İşlem anahtarı farklı bir alımda kullanılmış.",
 };
 
-export function Accounts() {
+export function Accounts({ query }: { query: PanelQuery }) {
+  const { branch } = usePanelBranch();
+  const supplier = branchValue(query, branch.id, "tedarikci", recordId);
+  const purchase = supplier ? branchValue(query, branch.id, "alim", recordId) : undefined;
+  return <AccountsDesk supplier={supplier} purchase={purchase} key={`${supplier ?? ""}/${purchase ?? ""}`} />;
+}
+
+function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: string }) {
   const { branch, expire, refreshSession } = usePanelBranch();
   const base = `/api/panel/branches/${branch.id}`;
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [products, setProducts] = useState<Product[]>([]);
-  const [partyId, setPartyId] = useState("");
+  const [partyId, setPartyId] = useState(supplier ?? "");
   const [loadedStatement, setStatement] = useState<Statement>();
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -48,6 +58,13 @@ export function Accounts() {
   const busyRef = useRef(false);
   const lifetime = useRef<AbortController | null>(null);
   const retries = useRef(new Map<string, string>());
+  const purchaseRow = useRef<HTMLTableRowElement>(null);
+
+  useEffect(() => {
+    if (loadedStatement?.party.id === supplier && loadedStatement?.purchases.some(({ id }) => id === purchase)) {
+      purchaseRow.current?.focus();
+    }
+  }, [loadedStatement, purchase, supplier]);
 
   const request = useCallback(async <T,>(path: string, signal: AbortSignal, body?: object): Promise<T> => {
     const response = await fetch(base + path, {
@@ -106,7 +123,7 @@ export function Accounts() {
   }, [partyId, loadStatement]);
 
   async function submit(event: FormEvent<HTMLFormElement>, path: string, body: object,
-    confirmed: (result: { id: string; barcode?: string }) => string) {
+    confirmed: (result: AccountWrite) => string | Feedback) {
     event.preventDefault();
     const signal = lifetime.current?.signal;
     if (!signal || busyRef.current) return;
@@ -118,12 +135,14 @@ export function Accounts() {
     const requestId = retries.current.get(key) ?? crypto.randomUUID();
     retries.current.set(key, requestId);
     try {
-      const result = await request<{ id: string; barcode?: string }>("/accounts" + path, signal, { ...body, requestId });
+      const result = await request<AccountWrite>("/accounts" + path, signal, { ...body, requestId });
       if (signal.aborted) return;
       retries.current.delete(key);
       form.reset();
-      setFeedback({ text: confirmed(result) });
+      const message = confirmed(result);
+      setFeedback(typeof message === "string" ? { text: message } : message);
       if (path === "/parties") await load(signal);
+      else if (result.supplierId && result.supplierId !== partyId) setPartyId(result.supplierId);
       else if (partyId) await loadStatement(partyId, signal);
     } catch (error) {
       if (signal.aborted) return;
@@ -165,7 +184,9 @@ export function Accounts() {
   const customer = party?.kind === "customer";
 
   return <div className={styles.stack}>
-    {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? styles.error : undefined}>{feedback.text}</p>}
+    {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? styles.error : undefined}>
+      <span>{feedback.text}</span> {feedback.href && <Link className={styles.recordLink} href={feedback.href}>Parçayı stokta aç</Link>}
+    </p>}
     <div className={accountStyles.forms}>
       {permissions.canManageAccounts && <section className={styles.surface} aria-labelledby="new-party">
         <header className={styles.sectionBar}><h2 id="new-party">Yeni cari kart</h2></header>
@@ -184,14 +205,16 @@ export function Accounts() {
           </fieldset>
         </form>
       </section>}
-      {permissions.canPurchase && <section className={styles.surface} aria-labelledby="purchase-title">
+      {permissions.canPurchase && <section className={styles.surface} id="supplier-purchase" aria-labelledby="purchase-title">
         <header className={styles.sectionBar}><h2 id="purchase-title">Tekil parça alımı</h2></header>
         <form className={accountStyles.body} onSubmit={(event) => {
           const read = values(event);
           void submit(event, "/purchases", {
             supplierId: read("supplier"), productId: read("product"), physicalGrams: read("physical"),
             metalGrams: read("metal"), cost: read("cost"), cashAmount: read("cash"),
-          }, ({ barcode }) => `Alım kaydedildi · ${barcode}`);
+          }, ({ barcode }) => ({
+            text: `Alım kaydedildi · ${barcode}`, href: barcode ? stockLink(branch.id, barcode) : undefined,
+          }));
         }}>
           {(!suppliers.length || !products.length) && <p>Alım için bir tedarikçi ve Stok ekranında bir ürün kartı oluşturun.</p>}
           <fieldset disabled={busy || !suppliers.length || !products.length} className={accountStyles.fields}>
@@ -240,11 +263,16 @@ export function Accounts() {
               }) : <tr><td colSpan={7}>Cari hareket bulunamadı.</td></tr>}</tbody>
             </table>
           </div>
+          {purchase && party?.id === supplier && !statement.purchases.some(({ id }) => id === purchase) &&
+            <p role="alert">Alım kaydı bu tedarikçide bulunamadı.</p>}
           {statement.purchases.length > 0 && <div className={accountStyles.tableScroll}>
             <table className={styles.table} aria-label="Tedarikçi alımları">
               <thead><tr><th>Barkod</th><th>Alım referansı</th><th>Alış maliyeti</th><th>Alımda nakit</th></tr></thead>
-              <tbody>{statement.purchases.map((purchase) => <tr key={purchase.id}><th scope="row"><code>{purchase.barcode}</code></th>
-                <td><code>{purchase.id}</code></td><td>{decimalText(purchase.cost, "TL")}</td><td>{decimalText(purchase.cashAmount, "TL")}</td></tr>)}</tbody>
+              <tbody>{statement.purchases.map((item) => <tr key={item.id}
+                ref={item.id === purchase ? purchaseRow : undefined} tabIndex={item.id === purchase ? -1 : undefined}
+                className={item.id === purchase ? styles.recordTarget : undefined}>
+                <th scope="row"><Link className={styles.recordLink} href={stockLink(branch.id, item.barcode)}><code>{item.barcode}</code></Link></th>
+                <td><code>{item.id}</code></td><td>{decimalText(item.cost, "TL")}</td><td>{decimalText(item.cashAmount, "TL")}</td></tr>)}</tbody>
             </table>
           </div>}
           <div className={accountStyles.forms} key={partyId}>

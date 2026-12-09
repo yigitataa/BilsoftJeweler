@@ -130,17 +130,21 @@ API sürecindeki `Authentication__Authority` ve `Authentication__Audience` sağl
 
 Sentetik hesaplarla [03 manuel kabul adımları](docs/verification/panel-03.md#manuel-kabul) ve [01 ticari izin referansı](docs/verification/panel-03.md#01-ticari-rol-matrisi) kayıtlıdır.
 
-## 09A · Kullanıcılar ve Roller
+## İşletme Yöneticisi
 
-`009_user_access.sql` eski şube izinlerini aynen taşır. İşletme başına ilk yönetici, şema sahibi tarafından doğrulanmış sağlayıcı `sub` değeriyle açıkça atanır. Bu rol kendi işletmesindeki tüm şubeleri ve kullanıcıları yönetir. Diğer roller şube başına atanır ve yalnız o şubede birleşir.
+İşletme Yöneticisi tek atanabilir roldür. Doğrulanmış OIDC kimliği ve veritabanındaki rol atamasıyla çözülür. Yönetici kendi işletmesinin tüm şubelerinde fiyat, stok, satış, iade, kasa, cari, hurda ve takas işlemlerini açabilir. Önceki hesapların kayıtlı şube izinleri korunur. Kullanıcılar ekranında mevcut bir hesaba İşletme Yöneticisi rolü atanabilir. Erişim kaldırma işlemi son etkin yöneticiyi korur.
+
+İşletme başına ilk yönetici, şema sahibi tarafından doğrulanmış sağlayıcı `sub` değeriyle açıkça atanır.
 
 ```sh
 psql -X -U bilsoft_migration -d bilsoft_pricing -v business_id='<işletme UUID>' -v subject='<doğrulanmış OIDC sub>' -f db/bootstrap_business_admin.sql
 ```
 
-Davet, 7 gün geçerli tek kullanımlık bir kod üretir. Yönetici kodu davet edilen kişiye iletir. Alıcı aynı e-postanın doğrulandığı sağlayıcı hesabıyla panele girer ve kodu **Davet kabul et** bölümüne yazar. API erişim JWT’sinde `email` ve boolean `email_verified` alanları gerekir. Sağlayıcı gerektiriyorsa `PANEL_OIDC_SCOPE` değerine `email` ekle ve claim’leri API erişim belirtecinde aç. Mevcut `sub` üyelikleri bu alanlar olmadan da çalışır.
+[Rol sözleşmesi ve manuel kullanım](docs/verification/tek-yonetici.md)
 
-Kimlik sistemi resmi SCIM 2.0 oluşturma izni veriyorsa `IdentityProvisioning__ScimUsersEndpoint` ve `IdentityProvisioning__BearerToken` ayarlarını yalnız sunucu ortamına gir. SCIM uç yapılandırılmamışsa veya sağlayıcı oluşturma yetkisini reddederse uygulama daveti bekler. Kullanıcı rolü, davet kodu ve doğrulanmış kimlik eşleştikten sonra açılır. [09A sözleşmesi](docs/adr/0007-kullanici-rolleri.md) · [09A manuel kabul](docs/verification/panel-09a.md#manuel-kabul)
+### Tek yöneticiyle mağaza günü
+
+`/panel`, seçili şubenin İstanbul iş günündeki tedarikçi alımlarını, satışlarını, tam iadelerini, satılabilir stoğunu ve kasa durumunu gösterir. Son işlemlerde ilgili ekstre, satış, kasa hareketi ve parça bağlantıları bulunur. Temiz sentetik kabul ortamı `--manual --store-day` ile normal Chrome’da açılır. [09B kurulum ve kabul adımları](docs/verification/panel-09b.md)
 
 ## GoldAPI.io canlı kur bağlantısı
 
@@ -166,6 +170,7 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/006_accounts.sq
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/007_gold_trade.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/008_market_prices.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/009_user_access.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/010_single_business_admin.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 

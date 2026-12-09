@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import type { AccountParty } from "../cari/accounts";
 import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
 import styles from "../panel.module.css";
+import { branchValue, cashLink, recordId, saleLink, stockLink, type PanelQuery } from "../record-links";
 import { stockBarcode } from "../stok/code128";
 import saleStyles from "./sale.module.css";
 
@@ -13,14 +15,17 @@ type Quote = {
   barcode: string; productName: string; fineness: number; physicalGrams: string;
   fineGrams: string; salePriceTry: string; available: boolean;
 };
-type Sale = { id: string; barcode: string; productName: string; amount: string; cashAmount: string; customerId: string | null; businessDate: string };
-type Refund = { id: string; saleId: string; amount: string; businessDate: string };
+type Sale = {
+  id: string; barcode: string; productName: string; amount: string; cashAmount: string;
+  customerId: string | null; businessDate: string; cashDayId: string;
+};
+type Refund = { id: string; saleId: string; amount: string; businessDate: string; cashDayId: string };
 type SaleDetails = { sale: Sale; refund: Refund | null; balance?: { due: string; refundableCash: string } };
-type Notice = { text: string; error?: boolean };
+type Notice = { text: string; error?: boolean; needsCash?: boolean };
 type Action = "permissions" | "scan" | "sell" | "find" | "refund";
 
-const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const dateText = (value: string) => value.split("-").reverse().join(".");
+const cashProblems = new Set(["cash_not_open", "cash_closed", "previous_day_open"]);
 const errorMessages: Record<string, string> = {
   cash_not_open: "Bugünün açık kasası bulunamadı. Kasa ekranından açılışı kontrol edin.",
   cash_closed: "Kasa kapalı. Bugünün açık kasası gerekli.",
@@ -32,7 +37,13 @@ const errorMessages: Record<string, string> = {
   exchange_sale: "Takas iadesi için Hurda ve Altın Kasası ekranında asıl takas referansını kullanın.",
 };
 
-export function QuickSale() {
+export function QuickSale({ query }: { query: PanelQuery }) {
+  const { branch } = usePanelBranch();
+  const initialReference = branchValue(query, branch.id, "satis", recordId);
+  return <SaleDesk key={initialReference ?? "quick-sale"} initialReference={initialReference} />;
+}
+
+function SaleDesk({ initialReference }: { initialReference?: string }) {
   const { branch, expire, refreshSession } = usePanelBranch();
   const base = `/api/panel/branches/${branch.id}`;
   const [permissions, setPermissions] = useState<Permissions>();
@@ -44,7 +55,7 @@ export function QuickSale() {
   const [barcode, setBarcode] = useState("");
   const [quote, setQuote] = useState<Quote>();
   const [receipt, setReceipt] = useState<Sale>();
-  const [reference, setReference] = useState("");
+  const [reference, setReference] = useState(initialReference ?? "");
   const [details, setDetails] = useState<SaleDetails>();
   const [notice, setNotice] = useState<Notice>();
   const barcodeInput = useRef<HTMLInputElement>(null);
@@ -58,7 +69,7 @@ export function QuickSale() {
     pending.current = true;
     setActive(action);
     setNotice(undefined);
-    const report = (text: string) => setNotice({ text, error: true });
+    const report = (text: string, needsCash = false) => setNotice({ text, error: true, needsCash });
     try {
       const response = await fetch(base + path, {
         cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
@@ -90,7 +101,7 @@ export function QuickSale() {
           : "Bu şubede satış bulunamadı.");
       } else {
         report((Object.hasOwn(errorMessages, status) && errorMessages[status]) ||
-          (response.status === 400 ? "İşlem bilgilerini kontrol edin." : unavailable(action)));
+          (response.status === 400 ? "İşlem bilgilerini kontrol edin." : unavailable(action)), cashProblems.has(status));
       }
     } catch {
       if (!signal.aborted) report(unavailable(action));
@@ -104,8 +115,13 @@ export function QuickSale() {
 
   const load = useCallback(async () => {
     const result = await perform<Permissions>("permissions", "/sales");
-    if (result) setPermissions(result);
-  }, [perform]);
+    if (!result) return;
+    setPermissions(result);
+    if (result.canReturn && initialReference) {
+      const sale = await perform<SaleDetails>("find", `/sales/${initialReference}`);
+      if (sale) setDetails(sale);
+    }
+  }, [initialReference, perform]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,8 +132,8 @@ export function QuickSale() {
   }, [load]);
 
   useEffect(() => {
-    if (permissions?.canSell) barcodeInput.current?.focus();
-  }, [permissions]);
+    if (permissions?.canSell && !initialReference) barcodeInput.current?.focus();
+  }, [initialReference, permissions]);
 
   const loadCustomers = useCallback(async () => {
     const signal = lifetime.current?.signal;
@@ -183,7 +199,7 @@ export function QuickSale() {
     if (pending.current) return;
     const id = reference.trim();
     setDetails(undefined);
-    if (!uuid.test(id)) {
+    if (!recordId.test(id)) {
       setNotice({ text: "Satış kaydındaki referansı girin.", error: true });
       return;
     }
@@ -213,7 +229,9 @@ export function QuickSale() {
   }
 
   return <div className={styles.stack}>
-    {notice && <p className={notice.error ? styles.error : undefined} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+    {notice && <p className={notice.error ? styles.error : undefined} role={notice.error ? "alert" : "status"}>
+      {notice.text} {notice.needsCash && <Link className={styles.recordLink} href="/panel/kasa">Kasa ekranını aç</Link>}
+    </p>}
     {permissions.canSell && <div className={`${styles.saleGrid} ${saleStyles.workspace}`}>
       <div className={styles.stack}>
         <form className={styles.scan} onSubmit={scan}>
@@ -283,6 +301,9 @@ export function QuickSale() {
               decimalText(subtractCash(receipt.amount, receipt.cashAmount) ?? "0.00", "TL")}</span>}
             <label htmlFor="sale-receipt">Satış referansı</label>
             <input id="sale-receipt" readOnly value={receipt.id} onFocus={(event) => event.currentTarget.select()} />
+            {permissions.canReturn && <Link className={styles.recordLink} href={saleLink(branch.id, receipt.id)}>Satış detayı</Link>}
+            {receipt.cashAmount !== "0.00" && <Link className={styles.recordLink} href={cashLink(branch.id, receipt.cashDayId, receipt.id)}>Kasa hareketi</Link>}
+            <Link className={styles.recordLink} href={stockLink(branch.id, receipt.barcode)}>Parça kaydı</Link>
           </div>}
         </div>
       </section>
@@ -299,15 +320,23 @@ export function QuickSale() {
             <button className={styles.secondaryButton} type="submit" disabled={Boolean(active)}>Satışı bul</button>
           </div>
         </form>
+        {active === "find" && <p role="status">Satış detayı yükleniyor…</p>}
         {details && <div className={`${saleStyles.receipt} ${saleStyles.refundDetails}`} aria-live="polite">
+          <h3>Satış detayı</h3>
           <p className={styles.product}>{details.sale.productName}<code>{details.sale.barcode}</code></p>
           <dl className={styles.ledger}>
             <div><dt>Satış iş günü</dt><dd>{dateText(details.sale.businessDate)}</dd></div>
+            <div><dt>Satış tutarı</dt><dd>{decimalText(details.sale.amount, "TL")}</dd></div>
             <div><dt>Nakit iade tutarı</dt><dd>{decimalText(
               details.refund?.amount ?? details.balance?.refundableCash ?? details.sale.amount, "TL")}</dd></div>
             {details.balance && !details.refund && <div><dt>Kapanacak cari borç</dt>
               <dd>{decimalText(details.balance.due, "TL")}</dd></div>}
           </dl>
+          <Link className={styles.recordLink} href={stockLink(branch.id, details.sale.barcode)}>Parça kaydı</Link>
+          {details.sale.cashAmount !== "0.00" &&
+            <Link className={styles.recordLink} href={cashLink(branch.id, details.sale.cashDayId, details.sale.id)}>Satışın kasa hareketi</Link>}
+          {details.refund && details.refund.amount !== "0.00" &&
+            <Link className={styles.recordLink} href={cashLink(branch.id, details.refund.cashDayId, details.refund.id)}>İadenin kasa hareketi</Link>}
           {details.refund ? <p role="status">Tam iade kaydedildi · {dateText(details.refund.businessDate)}</p> :
             <button className={styles.primaryButton} type="button" disabled={Boolean(active)} onClick={refund}>
               {active === "refund" ? "Kaydediliyor…" : "Tam iadeyi onayla"}

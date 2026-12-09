@@ -6,13 +6,10 @@ const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function validRoute(segments: string[], method: string) {
   const [group, business, section, user, action] = segments;
-  if (method === "POST" && segments.length === 1 && group === "claim") return true;
   if (group !== "businesses" || !business || !guid.test(business)) return false;
   if (method === "GET") return segments.length === 2;
-  if (method === "POST" && segments.length === 3 && section === "invitations") return true;
-  if (section !== "users" || !user || !guid.test(user)) return false;
-  if (method === "PUT") return segments.length === 4;
-  return method === "POST" && segments.length === 5 && (action === "disable" || action === "renew");
+  return method === "POST" && segments.length === 5 && section === "users" && Boolean(user && guid.test(user)) &&
+    (action === "grant" || action === "disable");
 }
 
 async function forward(request: NextRequest, { params }: Context) {
@@ -20,7 +17,7 @@ async function forward(request: NextRequest, { params }: Context) {
   if (!session) return panelJson(401, { status: "signed_out" });
   const { resource = [] } = await params;
   if (!validRoute(resource, request.method)) return panelJson(404, { status: "not_found" });
-  const method = request.method === "POST" ? "POST" : request.method === "PUT" ? "PUT" : null;
+  const method = request.method === "POST" ? "POST" : null;
   if (method && !sameOrigin(request)) return panelJson(403, { status: "invalid_origin" });
   try {
     const body = method ? await request.text() : "";
@@ -34,4 +31,3 @@ async function forward(request: NextRequest, { params }: Context) {
 }
 export const GET = forward;
 export const POST = forward;
-export const PUT = forward;

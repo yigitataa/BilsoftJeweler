@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
 } from "react";
-import { ClaimInvitation } from "./davet/claim-invitation";
 import { PanelNav } from "./panel-nav";
 import styles from "./panel.module.css";
 
@@ -29,9 +28,11 @@ const loginErrors: Record<string, string> = {
   baglanti: "Giriş hizmetine ulaşılamadı. Tekrar deneyin.",
   gecersiz: "Giriş doğrulanamadı. Kimlik sağlayıcısından tekrar giriş yapın.",
 };
+const branchStorage = "bilsoft-panel-branch";
 
 export function PanelSession({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [session, setSession] = useState<Session>({ kind: "loading" });
   const [selected, select] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
@@ -41,6 +42,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
 
   const clear = useCallback((kind: "signedOut" | "expired") => {
     request.current?.abort();
+    sessionStorage.removeItem(branchStorage);
     select("");
     setSession({ kind });
   }, []);
@@ -58,6 +60,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
       });
       if (controller.signal.aborted) return;
       if (response.status === 401) {
+        sessionStorage.removeItem(branchStorage);
         select("");
         setSession((current) => ({ kind: current.kind === "active" || current.kind === "expired" ? "expired" : "signedOut" }));
         return;
@@ -79,6 +82,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
   }, [expire]);
 
   useEffect(() => {
+    select(sessionStorage.getItem(branchStorage) ?? "");
     void refreshSession();
     function restore(event: PageTransitionEvent) {
       if (event.persisted) {
@@ -189,7 +193,13 @@ export function PanelSession({ children }: { children: ReactNode }) {
           <>
             <div className={styles.branchField}>
               <label htmlFor="panel-branch">Şube</label>
-              <select id="panel-branch" value={branch.id} onChange={(event) => select(event.target.value)}>
+              <select id="panel-branch" value={branch.id} onChange={(event) => {
+                const id = event.target.value;
+                if (!session.branches.some((allowed) => allowed.id === id)) return;
+                sessionStorage.setItem(branchStorage, id);
+                select(id);
+                if (window.location.search || window.location.hash) router.replace(pathname, { scroll: false });
+              }}>
                 {session.branches.map(({ id, slug }) => <option key={id} value={id}>{slug}</option>)}
               </select>
             </div>
@@ -197,7 +207,6 @@ export function PanelSession({ children }: { children: ReactNode }) {
           </>
         )}
         <div className={styles.sessionActions}>
-          {branch && <Link className={styles.secondaryButton} href="/panel/davet">Davet kabul et</Link>}
           <button className={styles.secondaryButton} type="button" disabled={loggingOut} onClick={logout}>Çıkış yap</button>
           {logoutError && <p className={styles.error} role="alert">Çıkış tamamlanamadı. Tekrar deneyin.</p>}
         </div>
@@ -211,7 +220,6 @@ export function PanelSession({ children }: { children: ReactNode }) {
           <>
             <h1 className={styles.title}>Şube erişimi</h1>
             <p>Bu hesaba bağlı şube bulunamadı.</p>
-            <ClaimInvitation onClaim={refreshSession} />
           </>
         )}
       </main>

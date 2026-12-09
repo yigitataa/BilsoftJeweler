@@ -38,6 +38,14 @@
 
 .skipLink:focus { transform: none; }
 
+.recordTarget { background: var(--gold-wash); }
+
+.recordLink {
+  color: var(--gold-ink);
+  font-weight: 600;
+  text-underline-offset: .18em;
+}
+
 .sidebar {
   position: sticky;
   top: 0;

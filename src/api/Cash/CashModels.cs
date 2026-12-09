@@ -2,6 +2,7 @@ namespace Bilsoft.Kuyumculuk.Api.Cash;
 
 internal sealed record CashPermissions(bool CanOpen, bool CanWriteMovement, bool CanClose);
 internal sealed record CashSnapshot(DateOnly BusinessDate, CashPermissions Permissions, CashDay? Day);
+internal sealed record CashDaySummary(DateOnly BusinessDate, bool IsOpen, string ExpectedCash);
 internal sealed record CashDay(Guid Id, DateOnly BusinessDate, string OpeningAmount, string OpenedBy,
     DateTimeOffset OpenedAt, string ExpectedCash, string CardTotal, DateTimeOffset? ClosedAt,
     string? ClosedBy, string? CountedCash, List<CashMovement> Movements);

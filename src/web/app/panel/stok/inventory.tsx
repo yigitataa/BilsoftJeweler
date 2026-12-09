@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
 import panel from "../panel.module.css";
+import { branchValue, linkedBarcode, type PanelQuery } from "../record-links";
 import { stockBarcode } from "./code128";
 import { StockLabel } from "./stock-label";
 import styles from "./stock.module.css";
@@ -30,14 +31,22 @@ function errorText(status: number, action: Action) {
   return "Stok hizmetine ulaşılamadı. Tekrar deneyin.";
 }
 
-export function Inventory() {
+export function Inventory({ query }: { query: PanelQuery }) {
+  const { branch } = usePanelBranch();
+  const barcode = linkedBarcode(query, branch.id);
+  const newProduct = Boolean(branchValue(query, branch.id, "islem", /^kart$/));
+  return <InventoryDesk key={barcode ?? (newProduct ? "new-product" : "inventory")} barcode={barcode} newProduct={newProduct} />;
+}
+
+function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: boolean }) {
   const { branch, expire, refreshSession } = usePanelBranch();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [loadState, setLoadState] = useState<"loading" | "ready" | "denied" | "error">("loading");
   const [active, setActive] = useState<Action>();
-  const [draftForm, setDraftForm] = useState<"product" | "receipt">();
+  const [draftForm, setDraftForm] = useState<"product" | "receipt" | undefined>(newProduct ? "product" : undefined);
   const [productId, setProductId] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(barcode ?? "");
+  const [linkedPiece, setLinkedPiece] = useState(barcode);
   const [found, setFound] = useState<Piece>();
   const [label, setLabel] = useState<Piece>();
   const [notice, setNotice] = useState<Notice>();
@@ -145,6 +154,7 @@ export function Inventory() {
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const barcode = query.trim().toUpperCase();
+    setLinkedPiece(undefined);
     setFound(undefined);
     if (!stockBarcode.test(barcode)) {
       setSearchMessage("Etiketteki barkod kodunu girin.");
@@ -184,7 +194,8 @@ export function Inventory() {
     if (piece.available) counts.set(piece.productId, (counts.get(piece.productId) ?? 0) + 1);
   }
   const availableCount = pieces.filter((piece) => piece.available).length;
-  const visiblePieces = found ? [found] : searchMessage ? [] : pieces;
+  const visiblePieces = linkedPiece ? pieces.filter((piece) => piece.barcode === linkedPiece) :
+    found ? [found] : searchMessage ? [] : pieces;
   const toggle = (form: "product" | "receipt") => {
     setNotice(undefined);
     setDraftForm((current) => current === form ? undefined : form);
@@ -263,12 +274,20 @@ export function Inventory() {
             <label htmlFor="stock-barcode">Barkod</label>
             <input id="stock-barcode" type="search" autoComplete="off" spellCheck={false}
               placeholder="Kodu girin veya okutun" value={query} maxLength={16} readOnly={active === "search"}
-              onChange={(event) => { setQuery(event.target.value); setFound(undefined); setSearchMessage(""); }} />
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setLinkedPiece(undefined);
+                setFound(undefined);
+                setSearchMessage("");
+              }} />
             <button className={panel.secondaryButton} type="submit" disabled={Boolean(active)}>Ara</button>
           </form>
         </header>
         {active === "search" && <p className={styles.message} role="status">Barkod aranıyor…</p>}
         {searchMessage && <p className={styles.message} role="status">{searchMessage}</p>}
+        {linkedPiece && !visiblePieces.length && <p className={styles.message} role="alert">
+          Bu şubede barkodla eşleşen parça bulunamadı.
+        </p>}
         <div className={styles.tableScroll}>
           <table className={panel.table} aria-labelledby="pieces-title">
             <thead><tr><th scope="col">Ürün / Barkod</th><th scope="col" className={panel.numeric}>Fiziksel gram</th>

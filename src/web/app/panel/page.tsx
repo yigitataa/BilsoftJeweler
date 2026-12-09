@@ -1,3 +1,5 @@
-import SalePage from "./satis/page";
+import { StoreDay } from "./store-day";
 
-export default SalePage;
+export default function PanelPage() {
+  return <StoreDay />;
+}

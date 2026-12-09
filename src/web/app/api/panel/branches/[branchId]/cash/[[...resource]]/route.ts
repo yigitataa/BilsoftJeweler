@@ -4,7 +4,9 @@ import {
 } from "../../../../../../../lib/panel-auth";
 
 type Context = { params: Promise<{ branchId: string; resource?: string[] }> };
-const dayWrite = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/(movements|close)$/i;
+const dayId = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
+const dayRead = new RegExp(`^${dayId}$`, "i");
+const dayWrite = new RegExp(`^${dayId}/(movements|close)$`, "i");
 
 async function forward(request: NextRequest, { params }: Context) {
   const session = panelToken(request);
@@ -13,7 +15,7 @@ async function forward(request: NextRequest, { params }: Context) {
   const { branchId, resource = [] } = await params;
   const path = resource.join("/");
   const read = request.method === "GET";
-  if (!/^[1-9]\d{0,18}$/.test(branchId) || (read ? path !== "" : path !== "open" && !dayWrite.test(path))) {
+  if (!/^[1-9]\d{0,18}$/.test(branchId) || (read ? path !== "" && !dayRead.test(path) : path !== "open" && !dayWrite.test(path))) {
     return panelJson(404, { status: "not_found" });
   }
 

@@ -132,7 +132,7 @@ try {
   await context.tracing.start({ screenshots: true, snapshots: true });
   const page = await context.newPage();
   await signIn(page, WEB_BASE_URL, "A · Makas yöneticisi", "/panel");
-  await page.getByRole("combobox", { name: "Şube" }).waitFor();
+  await page.getByRole("heading", { name: "Son işlemler", exact: true }).waitFor();
   const forbidden = [];
   const pageErrors = [];
   context.on("request", (request) => {
