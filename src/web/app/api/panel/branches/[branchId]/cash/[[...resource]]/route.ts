@@ -6,7 +6,7 @@ import {
 type Context = { params: Promise<{ branchId: string; resource?: string[] }> };
 const dayId = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
 const dayRead = new RegExp(`^${dayId}$`, "i");
-const dayWrite = new RegExp(`^${dayId}/(movements|close)$`, "i");
+const dayWrite = new RegExp(`^${dayId}/(movements|close|reopen)$`, "i");
 
 async function forward(request: NextRequest, { params }: Context) {
   const session = panelToken(request);

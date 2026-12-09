@@ -3,12 +3,13 @@ using System.Text.Json.Serialization;
 using Bilsoft.Kuyumculuk.Api.Accounts;
 using Bilsoft.Kuyumculuk.Api.Cash;
 using Bilsoft.Kuyumculuk.Api.Inventory;
+using Bilsoft.Kuyumculuk.Api.Payments;
 using Npgsql;
 using static Bilsoft.Kuyumculuk.Api.DatabaseCommands;
 
 namespace Bilsoft.Kuyumculuk.Api.Sales;
 
-internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, CashClock clock)
+internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, CashClock clock, PaymentStore payments)
 {
     public async Task<SaleResult<SalePermissions>> ReadPermissionsAsync(string subject, long branchId, CancellationToken cancel)
     {
@@ -39,61 +40,89 @@ internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, Cas
             return new("exchange_sale");
         }
 
-        RefundReceipt? refund = null;
-        await using (var command = Command(transaction, """
-            SELECT r.id, r.day_id, d.business_date, r.occurred_at, r.cash_amount
-            FROM sales.refund r JOIN cash.register_day d ON (d.branch_id, d.id) = (r.branch_id, r.day_id)
-            WHERE r.branch_id = $1 AND r.sale_id = $2
-            """, branchId, saleId))
-        await using (var reader = await command.ExecuteReaderAsync(cancel))
-        {
-            if (await reader.ReadAsync(cancel))
-            {
-                refund = new(reader.GetGuid(0), saleId, CashAmounts.Format(reader.GetDecimal(4)), reader.GetGuid(1),
-                    reader.GetFieldValue<DateOnly>(2), reader.GetFieldValue<DateTimeOffset>(3));
-            }
-        }
-
+        var refund = (await FindRefundAsync(transaction, branchId, saleId, cancel))?.Receipt;
         SaleBalance? balance = null;
-        if (sale.Receipt.CustomerId is not null && refund is null)
+        if (refund is null && (sale.Receipt.CustomerId is not null || sale.Receipt.Payments is not null))
         {
-            var due = await AccountStore.ReadDueAsync(transaction, branchId, saleId, sale: true, cancel);
-            balance = new(CashAmounts.Format(due), CashAmounts.Format(sale.Amount - due));
+            var due = sale.Receipt.CustomerId is null ? 0 :
+                await AccountStore.ReadDueAsync(transaction, branchId, saleId, sale: true, cancel);
+            balance = new(CashAmounts.Format(due), CashAmounts.Format(RefundableCash(sale, due)));
         }
         return new("found", new(sale.Receipt, refund, balance));
     }
 
-    public Task<SaleResult<SaleReceipt>> SellAsync(string subject, long branchId, SaleInput input, CancellationToken cancel) =>
+    public async Task<SaleResult<SalePaymentQuote>> QuotePaymentsAsync(string subject, long branchId, decimal total,
+        Guid? customerId, SalePaymentInput input, CancellationToken cancel)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancel);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancel);
+        var permissions = await ScopeAsync(transaction, subject, branchId, cancel);
+        if (permissions?.CanSell != true)
+        {
+            return new(permissions is null ? "not_found" : "forbidden");
+        }
+        if (customerId is { } id && (await AccountStore.FindPartyAsync(transaction, branchId, id, cancel))?.Kind != "customer")
+        {
+            return new("not_found");
+        }
+        var result = await payments.QuoteSaleAsync(transaction, branchId, total, customerId is not null, input, cancel);
+        return new(result.Status, result.Value);
+    }
+
+    public Task<SaleResult<SaleReceipt>> SellAsync(string subject, long branchId, BasketInput input, CancellationToken cancel) =>
         WriteAsync<SaleReceipt>(subject, branchId, returning: false, async transaction =>
         {
+            var fingerprint = input.Payments is null ? null : PaymentStore.SaleRequestFingerprint(input.Payments);
             var existing = await FindSaleAsync(transaction, branchId, input.RequestId, byRequest: true, cancel);
             if (existing is not null)
             {
-                return !existing.IsExchange && existing.Actor == subject && existing.Receipt.Barcode == input.Barcode &&
-                    existing.Amount == input.ExpectedAmount && existing.Receipt.CustomerId == input.CustomerId &&
-                    existing.CashAmount == input.CashAmount
+                return !existing.IsExchange && existing.Actor == subject && existing.Receipt.CustomerId == input.CustomerId &&
+                    existing.PaymentRequest == fingerprint &&
+                    (fingerprint is not null || existing.CashAmount == input.CashAmount) && existing.Lines.Count == input.Lines.Count &&
+                    existing.Lines.All(line => input.Lines.TryGetValue(line.Receipt.Barcode, out var amount) && amount == line.Amount)
                     ? new("replayed", existing.Receipt)
                     : new("sale_conflict");
             }
 
-            var match = await InventoryStore.FindByBarcodeAsync(transaction, branchId, input.Barcode, cancel);
-            if (match is null)
+            var matches = new List<InventoryMatch>();
+            foreach (var (barcode, expected) in input.Lines.OrderBy(line => line.Key, StringComparer.Ordinal))
             {
-                return new("not_found");
-            }
-            if (!match.Piece.Available)
-            {
-                return new("piece_unavailable");
-            }
-            if (match.SalePrice != input.ExpectedAmount)
-            {
-                return new("price_changed");
+                var match = await InventoryStore.FindByBarcodeAsync(transaction, branchId, barcode, cancel);
+                if (match is null)
+                {
+                    return new("not_found");
+                }
+                if (!match.Piece.Available)
+                {
+                    return new("piece_unavailable");
+                }
+                if (match.SalePrice != expected)
+                {
+                    return new("price_changed");
+                }
+                matches.Add(match);
             }
 
             if (input.CustomerId is { } customerId &&
                 (await AccountStore.FindPartyAsync(transaction, branchId, customerId, cancel))?.Kind != "customer")
             {
                 return new("not_found");
+            }
+
+            var total = matches.Sum(match => match.SalePrice);
+            var cashAmount = input.CashAmount;
+            var due = total - cashAmount;
+            List<PaymentLine>? paymentLines = null;
+            if (input.Payments is { } draft)
+            {
+                var quote = await payments.QuoteSaleAsync(transaction, branchId, total, input.CustomerId is not null, draft, cancel);
+                if (quote.Value is not { } value)
+                {
+                    return new(quote.Status);
+                }
+                paymentLines = value.Payments;
+                cashAmount = PaymentStore.TotalFor(paymentLines, "cash");
+                due = PaymentStore.Lira(value.Due);
             }
 
             var now = clock.UtcNow();
@@ -104,33 +133,45 @@ internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, Cas
             }
 
             var saleId = Guid.NewGuid();
-            if (!await StageSaleAsync(transaction, branchId, subject, saleId, input, match, day, now, exchange: false, cancel))
+            if (!await StageSaleAsync(transaction, branchId, subject, saleId, input.RequestId, input.CustomerId,
+                cashAmount, matches, day, now, exchange: false, cancel, fingerprint))
             {
                 return new("piece_unavailable");
             }
 
-            if (input.CashAmount > 0)
+            if (cashAmount > 0)
             {
                 var payment = await cash.AppendCommerceMovementAsync(transaction, subject, branchId,
-                    new(saleId, CommerceCashKind.SaleCash, input.CashAmount, saleId.ToString()), cancel, now);
+                    new(saleId, CommerceCashKind.SaleCash, cashAmount, saleId.ToString()), cancel, now);
                 if (payment.Status != "created")
                 {
                     return new(payment.Status);
                 }
             }
 
-            var due = match.SalePrice - input.CashAmount;
+            if (paymentLines is not null)
+            {
+                var recorded = await payments.WriteSalePaymentsAsync(transaction, branchId, subject, saleId, day.Id, now,
+                    paymentLines, cancel);
+                if (recorded.Value is not { } saved)
+                {
+                    return new(recorded.Status);
+                }
+                paymentLines = saved;
+            }
             if (input.CustomerId is { } partyId && due > 0)
             {
                 await AccountStore.AppendAsync(transaction, branchId, subject, now,
                     new(saleId, partyId, "sale", "TRY", due, true, SaleId: saleId), cancel);
             }
 
-            return new("created", new(saleId, match.Piece.Barcode, match.ProductName, CashAmounts.Format(match.SalePrice),
-                day.Id, day.BusinessDate, now, input.CustomerId, CashAmounts.Format(input.CashAmount)));
+            var lines = matches.Select(match => new SaleLineReceipt(match.Piece.Barcode, match.ProductName,
+                CashAmounts.Format(match.SalePrice))).ToList();
+            return new("created", new(saleId, lines[0].Barcode, lines[0].ProductName, CashAmounts.Format(total),
+                day.Id, day.BusinessDate, now, input.CustomerId, CashAmounts.Format(cashAmount), lines, paymentLines));
         }, cancel);
 
-    public Task<SaleResult<RefundReceipt>> RefundAsync(string subject, long branchId, Guid saleId, CancellationToken cancel) =>
+    public Task<SaleResult<RefundReceipt>> RefundAsync(string subject, long branchId, Guid saleId, bool posRefundApproved, CancellationToken cancel) =>
         WriteAsync<RefundReceipt>(subject, branchId, returning: true, async transaction =>
         {
             var sale = await FindSaleAsync(transaction, branchId, saleId, byRequest: false, cancel);
@@ -144,17 +185,22 @@ internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, Cas
                 return new("exchange_sale");
             }
 
-            await using var previous = Command(transaction, """
-                SELECT id FROM sales.refund WHERE branch_id = $1 AND sale_id = $2
-                """, branchId, saleId);
-            if (await previous.ExecuteScalarAsync(cancel) is Guid)
+            var paymentLines = sale.Receipt.Payments;
+            var hasCard = paymentLines?.Any(line => line.Method == "card") == true;
+            var previous = await FindRefundAsync(transaction, branchId, saleId, cancel);
+            if (previous is not null)
             {
-                return new("already_refunded");
+                return paymentLines is not null && previous.Actor == subject && (!hasCard || posRefundApproved)
+                    ? new("replayed", previous.Receipt) : new("already_refunded");
+            }
+            if (hasCard && !posRefundApproved)
+            {
+                return new("pos_refund_required");
             }
 
             var due = sale.Receipt.CustomerId is null ? 0 :
                 await AccountStore.ReadDueAsync(transaction, branchId, saleId, sale: true, cancel);
-            var cashAmount = sale.Amount - due;
+            var cashAmount = RefundableCash(sale, due);
             var now = clock.UtcNow();
             var cashDay = await CashStore.RequireOpenDayAsync(transaction, branchId, now, cancel);
             if (cashDay.Value is not { } day)
@@ -162,8 +208,26 @@ internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, Cas
                 return new(cashDay.Status);
             }
 
+            if (paymentLines is not null)
+            {
+                if (cashAmount > 0 && await CashStore.AvailableCashAsync(transaction, branchId, day.Id, cancel) < cashAmount)
+                {
+                    return new("insufficient_cash");
+                }
+                foreach (var group in paymentLines.Where(line => line.Method == "fx").GroupBy(line => line.Unit))
+                {
+                    if (await PaymentStore.CurrencyBalanceAsync(transaction, branchId, group.Key, cancel) <
+                        group.Sum(line => PaymentStore.Lira(line.Quantity)))
+                    {
+                        return new("insufficient_currency");
+                    }
+                }
+            }
+
             var refundId = Guid.NewGuid();
-            if (!await StageRefundAsync(transaction, branchId, subject, new(refundId, saleId, sale.PieceId, day.Id, cashAmount, now), cancel))
+            Guid? cardId = hasCard ? Guid.NewGuid() : null;
+            if (!await StageRefundAsync(transaction, branchId, subject, refundId, saleId,
+                sale.Lines.Select(line => line.PieceId), day.Id, cashAmount, now, cancel, cardId))
             {
                 return new("piece_unavailable");
             }
@@ -178,14 +242,45 @@ internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, Cas
                 }
             }
 
+            if (paymentLines is not null)
+            {
+                var status = await payments.ReverseSalePaymentsAsync(transaction, branchId, subject, saleId, refundId,
+                    day.Id, cardId, now, paymentLines, cancel);
+                if (status != "created")
+                {
+                    return new(status);
+                }
+            }
+
             if (sale.Receipt.CustomerId is { } partyId && due > 0)
             {
                 await AccountStore.AppendAsync(transaction, branchId, subject, now,
                     new(refundId, partyId, "refund", "TRY", due, false, SaleId: saleId, RefundId: refundId), cancel);
             }
 
-            return new("created", new(refundId, saleId, CashAmounts.Format(cashAmount), day.Id, day.BusinessDate, now));
+            return new("created", new(refundId, saleId, CashAmounts.Format(cashAmount), day.Id, day.BusinessDate, now, cardId));
         }, cancel);
+
+    private static decimal RefundableCash(SaleRow sale, decimal due) =>
+        sale.Receipt.Payments is { } lines
+            ? sale.CashAmount + (sale.Amount - lines.Sum(line => PaymentStore.Lira(line.AmountTry)) - due)
+            : sale.Amount - due;
+
+    private static async Task<RefundRow?> FindRefundAsync(NpgsqlTransaction transaction, long branchId, Guid saleId,
+        CancellationToken cancel)
+    {
+        await using var command = Command(transaction, """
+            SELECT r.id, r.day_id, d.business_date, r.occurred_at, r.cash_amount, r.card_movement_id, r.actor_subject
+            FROM sales.refund r JOIN cash.register_day d ON (d.branch_id, d.id) = (r.branch_id, r.day_id)
+            WHERE r.branch_id = $1 AND r.sale_id = $2
+            """, branchId, saleId);
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        return await reader.ReadAsync(cancel)
+            ? new(new(reader.GetGuid(0), saleId, CashAmounts.Format(reader.GetDecimal(4)), reader.GetGuid(1),
+                reader.GetFieldValue<DateOnly>(2), reader.GetFieldValue<DateTimeOffset>(3),
+                reader.IsDBNull(5) ? null : reader.GetGuid(5)), reader.GetString(6))
+            : null;
+    }
 
     private async Task<SaleResult<T>> WriteAsync<T>(string subject, long branchId, bool returning,
         Func<NpgsqlTransaction, Task<SaleResult<T>>> write, CancellationToken cancel) where T : class
@@ -208,51 +303,66 @@ internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, Cas
         return result;
     }
 
-    internal static async Task<bool> StageSaleAsync(NpgsqlTransaction transaction, long branchId, string subject, Guid saleId,
-        SaleInput input, InventoryMatch match, CommerceCashDay day, DateTimeOffset now, bool exchange, CancellationToken cancel)
+    internal static Task<bool> StageSaleAsync(NpgsqlTransaction transaction, long branchId, string subject, Guid saleId,
+        SaleInput input, InventoryMatch match, CommerceCashDay day, DateTimeOffset now, bool exchange, CancellationToken cancel) =>
+        StageSaleAsync(transaction, branchId, subject, saleId, input.RequestId, input.CustomerId, input.CashAmount,
+            [match], day, now, exchange, cancel);
+
+    private static async Task<bool> StageSaleAsync(NpgsqlTransaction transaction, long branchId, string subject, Guid saleId,
+        Guid requestId, Guid? customerId, decimal cashAmount, IReadOnlyList<InventoryMatch> matches,
+        CommerceCashDay day, DateTimeOffset now, bool exchange, CancellationToken cancel, string? paymentRequest = null)
     {
         await ExecuteAsync(transaction, cancel, """
             INSERT INTO sales.sale
-                (branch_id, id, request_id, actor_subject, customer_id, cash_amount, cash_movement_id, day_id, occurred_at, is_exchange)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-            """, branchId, saleId, input.RequestId, subject, OptionalId(input.CustomerId), input.CashAmount,
-            OptionalId(input.CashAmount > 0 ? saleId : null), day.Id, now, exchange);
-        await ExecuteAsync(transaction, cancel, """
-            INSERT INTO sales.sale_line (branch_id, sale_id, piece_id, product_name, amount) VALUES ($1, $2, $3, $4, $5)
-            """, branchId, saleId, match.PieceId, match.ProductName, match.SalePrice);
-        await using var reserve = Command(transaction, """
-            UPDATE inventory.piece SET active_sale_id = $3
-            WHERE branch_id = $1 AND id = $2 AND active_sale_id IS NULL RETURNING id
-            """, branchId, match.PieceId, saleId);
-        if (await reserve.ExecuteScalarAsync(cancel) is not long)
+                (branch_id, id, request_id, actor_subject, customer_id, cash_amount, cash_movement_id, day_id, occurred_at, is_exchange, payment_request)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text)
+            """, branchId, saleId, requestId, subject, OptionalId(customerId), cashAmount,
+            OptionalId(cashAmount > 0 ? saleId : null), day.Id, now, exchange, new NpgsqlParameter { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text, Value = (object?)paymentRequest ?? DBNull.Value });
+        foreach (var match in matches)
         {
-            return false;
+            await ExecuteAsync(transaction, cancel, """
+                INSERT INTO sales.sale_line (branch_id, sale_id, piece_id, product_name, amount) VALUES ($1, $2, $3, $4, $5)
+                """, branchId, saleId, match.PieceId, match.ProductName, match.SalePrice);
+            await using var reserve = Command(transaction, """
+                UPDATE inventory.piece SET active_sale_id = $3
+                WHERE branch_id = $1 AND id = $2 AND active_sale_id IS NULL AND NOT supplier_returned RETURNING id
+                """, branchId, match.PieceId, saleId);
+            if (await reserve.ExecuteScalarAsync(cancel) is not long)
+            {
+                return false;
+            }
+            await AppendStockAsync(transaction, branchId, match.PieceId, saleId, subject, "sold", now, cancel);
         }
-
-        await AppendStockAsync(transaction, branchId, match.PieceId, saleId, subject, "sold", now, cancel);
         return true;
     }
 
-    internal static async Task<bool> StageRefundAsync(NpgsqlTransaction transaction, long branchId, string subject, RefundInput input,
-        CancellationToken cancel)
+    internal static Task<bool> StageRefundAsync(NpgsqlTransaction transaction, long branchId, string subject, RefundInput input,
+        CancellationToken cancel) =>
+        StageRefundAsync(transaction, branchId, subject, input.Id, input.SaleId, [input.PieceId], input.DayId,
+            input.CashAmount, input.OccurredAt, cancel);
+
+    private static async Task<bool> StageRefundAsync(NpgsqlTransaction transaction, long branchId, string subject,
+        Guid id, Guid saleId, IEnumerable<long> pieces, Guid dayId, decimal cashAmount, DateTimeOffset now, CancellationToken cancel, Guid? cardId = null)
     {
         await ExecuteAsync(transaction, cancel, """
             INSERT INTO sales.refund
-                (branch_id, id, sale_id, actor_subject, cash_amount, cash_movement_id, day_id, occurred_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-            """, branchId, input.Id, input.SaleId, subject, input.CashAmount,
-            OptionalId(input.CashAmount > 0 ? input.Id : null), input.DayId, input.OccurredAt);
+                (branch_id, id, sale_id, actor_subject, cash_amount, cash_movement_id, day_id, occurred_at, card_movement_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            """, branchId, id, saleId, subject, cashAmount,
+            OptionalId(cashAmount > 0 ? id : null), dayId, now, OptionalId(cardId));
 
-        await using var restore = Command(transaction, """
-            UPDATE inventory.piece SET active_sale_id = NULL
-            WHERE branch_id = $1 AND id = $2 AND active_sale_id = $3 RETURNING id
-            """, branchId, input.PieceId, input.SaleId);
-        if (await restore.ExecuteScalarAsync(cancel) is not long)
+        foreach (var piece in pieces)
         {
-            return false;
+            await using var restore = Command(transaction, """
+                UPDATE inventory.piece SET active_sale_id = NULL
+                WHERE branch_id = $1 AND id = $2 AND active_sale_id = $3 RETURNING id
+                """, branchId, piece, saleId);
+            if (await restore.ExecuteScalarAsync(cancel) is not long)
+            {
+                return false;
+            }
+            await AppendStockAsync(transaction, branchId, piece, saleId, subject, "returned", now, cancel);
         }
-
-        await AppendStockAsync(transaction, branchId, input.PieceId, input.SaleId, subject, "returned", input.OccurredAt, cancel);
         return true;
     }
 
@@ -281,12 +391,13 @@ internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, Cas
         var key = byRequest ? "s.request_id" : "s.id";
         await using var command = Command(transaction, $"""
             SELECT s.id, s.actor_subject, l.piece_id, p.barcode, l.product_name, l.amount, s.day_id,
-                   d.business_date, s.occurred_at, s.customer_id, s.cash_amount, s.is_exchange
+                   d.business_date, s.occurred_at, s.customer_id, s.cash_amount, s.is_exchange, s.payment_request
             FROM sales.sale s
             JOIN sales.sale_line l ON (l.branch_id, l.sale_id) = (s.branch_id, s.id)
             JOIN inventory.piece p ON (p.branch_id, p.id) = (l.branch_id, l.piece_id)
             JOIN cash.register_day d ON (d.branch_id, d.id) = (s.branch_id, s.day_id)
             WHERE s.branch_id = $1 AND {key} = $2
+            ORDER BY p.barcode COLLATE "C"
             """, branchId, id);
         await using var reader = await command.ExecuteReaderAsync(cancel);
         if (!await reader.ReadAsync(cancel))
@@ -294,23 +405,49 @@ internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, Cas
             return null;
         }
 
-        var amount = reader.GetDecimal(5);
+        var saleId = reader.GetGuid(0);
+        var actor = reader.GetString(1);
+        var dayId = reader.GetGuid(6);
+        var businessDate = reader.GetFieldValue<DateOnly>(7);
+        var occurredAt = reader.GetFieldValue<DateTimeOffset>(8);
+        Guid? customerId = reader.IsDBNull(9) ? null : reader.GetGuid(9);
         var cashAmount = reader.GetDecimal(10);
-        return new(new(reader.GetGuid(0), reader.GetString(3), reader.GetString(4), CashAmounts.Format(amount),
-            reader.GetGuid(6), reader.GetFieldValue<DateOnly>(7), reader.GetFieldValue<DateTimeOffset>(8),
-            reader.IsDBNull(9) ? null : reader.GetGuid(9), CashAmounts.Format(cashAmount)),
-            reader.GetInt64(2), reader.GetString(1), amount, cashAmount, reader.GetBoolean(11));
+        var exchange = reader.GetBoolean(11);
+        var paymentRequest = reader.IsDBNull(12) ? null : reader.GetString(12);
+        var lines = new List<SaleLine>();
+        do
+        {
+            var price = reader.GetDecimal(5);
+            lines.Add(new(reader.GetInt64(2), price, new(reader.GetString(3), reader.GetString(4), CashAmounts.Format(price))));
+        }
+        while (await reader.ReadAsync(cancel));
+
+        await reader.DisposeAsync();
+        var payments = paymentRequest is null ? null :
+            await PaymentStore.ReadSalePaymentsAsync(transaction, branchId, saleId, cancel);
+        var total = lines.Sum(line => line.Amount);
+        var first = lines[0].Receipt;
+        return new(new(saleId, first.Barcode, first.ProductName, CashAmounts.Format(total), dayId, businessDate,
+            occurredAt, customerId, CashAmounts.Format(cashAmount), lines.Select(line => line.Receipt).ToList(), payments),
+            lines, actor, total, cashAmount, exchange, paymentRequest);
     }
 
-    private sealed record SaleRow(SaleReceipt Receipt, long PieceId, string Actor, decimal Amount, decimal CashAmount, bool IsExchange);
+    private sealed record SaleLine(long PieceId, decimal Amount, SaleLineReceipt Receipt);
+    private sealed record RefundRow(RefundReceipt Receipt, string Actor);
+    private sealed record SaleRow(SaleReceipt Receipt, List<SaleLine> Lines, string Actor, decimal Amount, decimal CashAmount, bool IsExchange, string? PaymentRequest);
 }
 
 internal sealed record SalePermissions(bool CanSell, bool CanReturn);
 internal sealed record SaleInput(Guid RequestId, string Barcode, decimal ExpectedAmount, Guid? CustomerId, decimal CashAmount);
+internal sealed record BasketInput(Guid RequestId, IReadOnlyDictionary<string, decimal> Lines, Guid? CustomerId, decimal CashAmount,
+    SalePaymentInput? Payments = null);
+internal sealed record SaleLineReceipt(string Barcode, string ProductName, string Amount);
 internal sealed record SaleReceipt(Guid Id, string Barcode, string ProductName, string Amount, Guid CashDayId,
-    DateOnly BusinessDate, DateTimeOffset OccurredAt, Guid? CustomerId, string CashAmount);
+    DateOnly BusinessDate, DateTimeOffset OccurredAt, Guid? CustomerId, string CashAmount, List<SaleLineReceipt> Lines,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<PaymentLine>? Payments = null);
 internal sealed record RefundInput(Guid Id, Guid SaleId, long PieceId, Guid DayId, decimal CashAmount, DateTimeOffset OccurredAt);
-internal sealed record RefundReceipt(Guid Id, Guid SaleId, string Amount, Guid CashDayId, DateOnly BusinessDate, DateTimeOffset OccurredAt);
+internal sealed record RefundReceipt(Guid Id, Guid SaleId, string Amount, Guid CashDayId, DateOnly BusinessDate, DateTimeOffset OccurredAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CardMovementId = null);
 internal sealed record SaleDetails(SaleReceipt Sale, RefundReceipt? Refund,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SaleBalance? Balance);
 internal sealed record SaleBalance(string Due, string RefundableCash);

@@ -11,6 +11,7 @@ from postgres_inventory import seed_legacy_stock, totals as stock_totals, call a
 from postgres_pricing import APP_ROLE, MIGRATION_ROLE, ROOT, TESTS, Blocked, Cluster, equal, http, wait_for
 
 NEW_MIGRATION = "db/migrations/004_cash_register.sql"
+REOPEN_MIGRATION = "db/migrations/011_cash_reopening.sql"
 
 
 def call(api, path="", status=200, *, branch=1, subject="fixture-a", data=None):
@@ -32,7 +33,12 @@ def move(api, day, data, status=201, **kwargs):
 
 
 def close(api, day, count, status=200, **kwargs):
-    return call(api, f"/{day['id']}/close", status, data={"countedCash": count}, **kwargs)
+    return call(api, f"/{day['id']}/close", status,
+                data={"countedCash": count, "reopenCount": day.get("reopenCount", 0)}, **kwargs)
+
+
+def reopen(api, day, status=200, **kwargs):
+    return call(api, f"/{day['id']}/reopen", status, data={"reopenCount": day["reopenCount"]}, **kwargs)
 
 
 def counts(db):
@@ -80,6 +86,9 @@ def existing(db):
     equal("Mevcut fiyat verileri aynı", before_prices, db.persisted_rows())
     equal("Ürün, tekil parça ve hareket sayısı aynı", before, stock_totals(db))
     db.file("db/migrations/005_sales.sql", MIGRATION_ROLE)
+    db.file("db/migrations/006_accounts.sql", MIGRATION_ROLE)
+    db.file(REOPEN_MIGRATION, MIGRATION_ROLE)
+    db.file("db/migrations/012_purchase_documents_and_sale_baskets.sql", MIGRATION_ROLE)
     with db.api(fixture=True) as (api, _):
         inventory = inventory_call(api)
         equal("Eski kart, barkod, stok ve üyelik erişilebilir",
@@ -272,6 +281,84 @@ def commerce(db, api):
           [state["expectedCash"], state["cardTotal"], len(state["movements"])])
 
 
+def reopening_upgrade(db):
+    db.migrate(cash_reopening=False, purchase_documents=False)
+    fixtures(db)
+    clockfile = db.directory / "cash-clock"
+    clockfile.write_text("2026-12-03T09:00:00Z")
+    db.env["CashFixture__ClockFile"] = str(clockfile)
+    db.sql("""
+        INSERT INTO cash.register_day (branch_id, id, business_date, opening_amount, opened_by, opened_at,
+                closed_by, closed_at, counted_amount, closing_expected_amount, closing_card_amount)
+        VALUES (1, '10000000-0000-4000-8000-000000000011', '2026-12-03', 2000, 'fixture-a', '2026-12-03T07:00:00Z',
+                'fixture-a', '2026-12-03T08:00:00Z', 2500, 2500, 300);
+        INSERT INTO cash.movement (branch_id, day_id, id, kind, amount, reason, operation_reference, actor_subject, occurred_at)
+        VALUES (1, '10000000-0000-4000-8000-000000000011', gen_random_uuid(), 'cash_in', 500,
+                'Deneme', 'LEGACY-CASH', 'fixture-a', '2026-12-03T07:30:00Z'),
+               (1, '10000000-0000-4000-8000-000000000011', gen_random_uuid(), 'card_in', 300,
+                'Deneme', 'LEGACY-POS', 'fixture-a', '2026-12-03T07:40:00Z');
+        """, role=MIGRATION_ROLE)
+    db.file(REOPEN_MIGRATION, MIGRATION_ROLE)
+    with db.api(fixture=True) as (api, _):
+        original = call(api)["day"]
+        equal("Yükseltme sonrası özgün kapanış", ["2500.00", "300.00", 0],
+              [original["countedCash"], original["cardTotal"], original["reopenCount"]])
+        reopened = reopen(api, original)
+        equal("Aynı gün ve hareketler, devreden nakit ve POS",
+              [original["id"], original["movements"], "2500.00", "300.00", None, 1],
+              [reopened["id"], reopened["movements"], reopened["expectedCash"], reopened["cardTotal"],
+               reopened["closedAt"], reopened["reopenCount"]])
+        event = reopened["reopenings"][0]
+        equal("Arşivde kapanış ve yeniden açan yönetici",
+              [original["closedAt"], "fixture-a", "2500.00", "2500.00", "300.00", "fixture-a"],
+              [event[key] for key in ("closedAt", "closedBy", "countedCash", "expectedCash", "cardTotal", "reopenedBy")])
+
+
+def reopening_lifecycle(db, api):
+    day = start(api)
+    close(api, day, "2000.00")
+    with ThreadPoolExecutor(max_workers=2) as clients:
+        def attempt():
+            return call(api, f"/{day['id']}/reopen", status=None, data={"reopenCount": 0})
+
+        results = list(clients.map(lambda _: attempt(), range(2)))
+    equal("Eşzamanlı yeniden açılış", [200, 409], sorted(code for code, _ in results))
+    current = call(api)["day"]
+    equal("Tek arşiv ve tek açık kayıt", [1, 1, "1|1|0|0"],
+          [current["reopenCount"], len(current["reopenings"]), counts(db)])
+    equal("Eski sayım formu açık günü kapatamaz", "cash_changed", close(api, day, "2000.00", 409)["status"])
+    move(api, current, movement(amount="100.00"))
+    closed = close(api, current, "2100.00")
+    equal("Önceki sayım ve yeni kapanış", ["2000.00", "2100.00", 1],
+          [closed["reopenings"][0]["countedCash"], closed["countedCash"], len(closed["movements"])])
+    equal("Eski yeniden açma isteği yeni kapanışı değiştiremez", "cash_changed", reopen(api, day, 409)["status"])
+    second = reopen(api, closed)
+    equal("İki arşiv kaydı ve son bakiye", ["2100.00", "2100.00", "2000.00"],
+          [second["expectedCash"], *(event["countedCash"] for event in second["reopenings"])])
+    assert second == call(api)["day"]
+    equal("RLS altında eski kapanışlar yabancı işletmeye görünmez", "0", db.sql("""
+        SET pricing.auth_subject = 'fixture-b';
+        SET pricing.branch_id = '1';
+        SELECT count(*) FROM cash.register_reopening
+        """, role=APP_ROLE))
+
+
+def reopening_permissions(db, api, clockfile):
+    day = start(api, subject="fixture-cashier")
+    close(api, day, "2000.00")
+    reopen(api, day, 401, subject=None)
+    reopen(api, day, 403, subject="fixture-cashier")
+    reopen(api, day, 403, subject="fixture-a-viewer")
+    reopen(api, day, 404, subject="fixture-b")
+    reopen(api, day, 404, subject="fixture-b", branch=2)
+    call(api, f"/{day['id']}/reopen", 400, data={"reopenCount": -1})
+    clockfile.write_text("2026-12-03T21:00:00Z")
+    equal("İstanbul gece yarısından sonra eski kasa açılamaz", "reopen_day_mismatch",
+          reopen(api, day, 409)["status"])
+    start(api)
+    equal("Eski gün korunur, yeni iş gününde olağan açılış çalışır", "2|1|1|0", counts(db))
+
+
 BAD_INPUT = {"C05-INPUT[-1]": "-1", "C05-INPUT[0.001]": "0.001", "C05-INPUT[1000000000000]": "1000000000000"}
 CASES = {
     "C05-MIGRATION[empty]": "001–004 boş PostgreSQL kümesine uygulanır.",
@@ -285,6 +372,9 @@ CASES = {
     "C05-RACE[movement-first]": "Önceki nakit hareketi kapanış toplamına dahil edilir.",
     "C05-RACE[close-first]": "Kapanıştan sonra yarışan hareket HTTP 409 alır.",
     "C05-COMMERCE": "Çağıranın işleminde satış/iade hareketi, yetki, commit ve rollback.",
+    "C11-REOPEN[upgrade]": "Eski kapanış yükseltme sonrası aynı kayıtla yeniden açılır. Nakit, POS ve önceki sayım korunur.",
+    "C11-REOPEN[parallel]": "Tek eşzamanlı açılış, eski istek reddi, hareket sonrası yeni sayım ve iki geçmiş kayıt.",
+    "C11-REOPEN[permission-midnight]": "Oturum, izin, şube ve İstanbul iş günü sınırı korunur.",
     **{case: f"{value} açılış tutarı reddedilir." for case, value in BAD_INPUT.items()},
 }
 
@@ -299,15 +389,19 @@ def run_case(case):
             if case == "C05-MIGRATION[existing]":
                 existing(db)
                 return
-            db.migrate()
+            if case == "C11-REOPEN[upgrade]":
+                reopening_upgrade(db)
+                return
             if case == "C05-MIGRATION[empty]":
+                db.migrate(sales=False, cash_reopening=False)
                 verify_layout(db)
                 return
+            db.migrate()
             fixtures(db)
             db.env["ConnectionStrings__Pricing"] = db.env["ConnectionStrings__Pricing"].replace(
                 "Maximum Pool Size=1", "Maximum Pool Size=4")
             clockfile = db.directory / "cash-clock"
-            if case.startswith("C05-DAY"):
+            if case.startswith("C05-DAY") or case == "C11-REOPEN[permission-midnight]":
                 clockfile.write_text("2026-12-03T20:59:59Z")
                 db.env["CashFixture__ClockFile"] = str(clockfile)
             with db.api(fixture=True) as (api, _):
@@ -317,6 +411,10 @@ def run_case(case):
                     midnight(db, api, clockfile)
                 elif case.startswith("C05-RACE"):
                     ordered_race(db, api, case.endswith("[movement-first]"))
+                elif case == "C11-REOPEN[permission-midnight]":
+                    reopening_permissions(db, api, clockfile)
+                elif case == "C11-REOPEN[parallel]":
+                    reopening_lifecycle(db, api)
                 else:
                     {"C05-DEMO": demo, "C05-OPEN[parallel]": parallel_open, "C05-CLOSE[parallel]": parallel_close,
                      "C05-AUTH": authorization, "C05-CENTS": exact_money, "C05-COMMERCE": commerce}[case](db, api)

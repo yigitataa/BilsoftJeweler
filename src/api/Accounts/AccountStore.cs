@@ -35,10 +35,13 @@ internal sealed class AccountStore(NpgsqlDataSource dataSource, CashStore cash, 
 
             var entries = new List<StatementEntry>();
             var sources = new Dictionary<Guid, decimal>();
+            var fineSources = new Dictionary<Guid, decimal>();
             decimal lira = 0, fineGrams = 0;
             await using (var command = Command(transaction, """
-                SELECT id, kind, unit, amount, is_debit, COALESCE(purchase_id, sale_id, id), occurred_at
-                FROM accounts.entry WHERE branch_id = $1 AND party_id = $2 ORDER BY sequence
+                SELECT e.id, e.kind, e.unit, e.amount, e.is_debit, COALESCE(e.purchase_id, e.sale_id, f.source_id, e.id),
+                       e.occurred_at, f.lot_id, f.cash_movement_id, f.gold_movement_id, f.day_id, f.rate, f.amount_try
+                FROM accounts.entry e LEFT JOIN accounts.fine_settlement f ON (f.branch_id, f.id) = (e.branch_id, e.fine_settlement_id)
+                WHERE e.branch_id = $1 AND e.party_id = $2 ORDER BY e.sequence
                 """, branchId, partyId))
             await using (var reader = await command.ExecuteReaderAsync(cancel))
             {
@@ -51,13 +54,23 @@ internal sealed class AccountStore(NpgsqlDataSource dataSource, CashStore cash, 
                     var source = reader.GetGuid(5);
                     var change = debit ? amount : -amount;
                     var balance = unit == "TRY" ? lira += change : fineGrams += change;
-                    if (kind != "opening")
+                    if (unit == "TRY" && kind != "opening")
                     {
                         sources[source] = sources.GetValueOrDefault(source) + change;
                     }
+                    if (unit == "FINE_GRAM" && party.Kind == "supplier")
+                    {
+                        fineSources[source] = fineSources.GetValueOrDefault(source) + change;
+                    }
 
+                    FinePaymentLink? payment = kind == "fine_settlement"
+                        ? new(reader.IsDBNull(7) ? "TRY" : "FINE_GRAM", ReadId(reader, 7),
+                            reader.IsDBNull(8) ? reader.GetGuid(9) : reader.GetGuid(8), ReadId(reader, 10),
+                            reader.IsDBNull(11) ? null : CashAmounts.Format(reader.GetDecimal(11)),
+                            reader.IsDBNull(12) ? null : CashAmounts.Format(reader.GetDecimal(12)))
+                        : null;
                     entries.Add(new(reader.GetGuid(0), kind, unit, Format(unit, debit ? amount : 0),
-                        Format(unit, debit ? 0 : amount), Format(unit, balance), source, reader.GetFieldValue<DateTimeOffset>(6)));
+                        Format(unit, debit ? 0 : amount), Format(unit, balance), source, reader.GetFieldValue<DateTimeOffset>(6), payment));
                 }
             }
 
@@ -78,7 +91,10 @@ internal sealed class AccountStore(NpgsqlDataSource dataSource, CashStore cash, 
 
             var openSources = sources.Where(source => source.Value > 0)
                 .Select(source => new AccountDue(source.Key, CashAmounts.Format(source.Value))).ToList();
-            return new("found", new(party, CashAmounts.Format(lira), Format("FINE_GRAM", fineGrams), entries, openSources, purchases));
+            var openFineSources = fineSources.Where(source => source.Value > 0)
+                .Select(source => new AccountDue(source.Key, Format("FINE_GRAM", source.Value))).ToList();
+            return new("found", new(party, CashAmounts.Format(lira), Format("FINE_GRAM", fineGrams), entries, openSources,
+                purchases, openFineSources));
         }, cancel);
 
     public Task<AccountResult<AccountParty>> CreatePartyAsync(string subject, long branchId, AccountParty party, CancellationToken cancel) =>
@@ -168,33 +184,58 @@ internal sealed class AccountStore(NpgsqlDataSource dataSource, CashStore cash, 
             }
 
             var now = clock.UtcNow();
+            var status = await RecordPurchaseAsync(transaction, subject, branchId, id, input.RequestId, input.SupplierId,
+                received.Id, input.Cost, input.CashAmount, now, cancel);
+            if (status != "created")
+            {
+                return new(status);
+            }
             await ExecuteAsync(transaction, cancel, """
-                INSERT INTO accounts.purchase
-                    (branch_id, id, request_id, supplier_id, piece_id, cost, cash_amount, cash_movement_id, actor_subject, occurred_at)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-                """, branchId, id, input.RequestId, input.SupplierId, received.Id, input.Cost, input.CashAmount,
-                OptionalId(input.CashAmount > 0 ? id : null), subject, now);
-
-            if (input.CashAmount > 0)
-            {
-                var payment = await cash.AppendCommerceMovementAsync(transaction, subject, branchId,
-                    new(id, CommerceCashKind.PurchaseCash, input.CashAmount, id.ToString()), cancel, now);
-                if (payment.Status != "created")
-                {
-                    return new(payment.Status);
-                }
-            }
-
-            var due = input.Cost - input.CashAmount;
-            if (due > 0)
-            {
-                await AppendAsync(transaction, branchId, subject, now,
-                    new(id, input.SupplierId, "purchase", "TRY", due, true, PurchaseId: id), cancel);
-            }
-
+                INSERT INTO accounts.purchase_document (branch_id, id, supplier_id, status, cash_amount, actor_subject, created_at, purchase_id)
+                VALUES ($1, $2, $3, 'received', $4, $5, $6, $2)
+                """, branchId, id, input.SupplierId, input.CashAmount, subject, now);
+            await ExecuteAsync(transaction, cancel, """
+                INSERT INTO accounts.purchase_document_line
+                    (branch_id, document_id, id, position, product_id, fineness, physical_grams, metal_grams, cost, piece_id)
+                VALUES ($1, $2, $2, 1, $3, $4, $5, $6, $7, $8)
+                """, branchId, id, input.ProductId,
+                received.Piece.Fineness, input.PhysicalGrams, input.MetalGrams, input.Cost, received.Id);
             return new("created", new(id, input.SupplierId, input.ProductId, received.Piece.Barcode,
                 CashAmounts.Format(input.Cost), CashAmounts.Format(input.CashAmount), now));
         }, cancel);
+
+    internal async Task<string> RecordPurchaseAsync(NpgsqlTransaction transaction, string subject, long branchId,
+        Guid id, Guid requestId, Guid supplierId, long firstPiece, decimal cost, decimal cashAmount, DateTimeOffset now,
+        CancellationToken cancel)
+    {
+        await using var command = Command(transaction, """
+                INSERT INTO accounts.purchase
+                    (branch_id, id, request_id, supplier_id, piece_id, cost, cash_amount, cash_movement_id, actor_subject, occurred_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                ON CONFLICT DO NOTHING
+                """, branchId, id, requestId, supplierId, firstPiece, cost, cashAmount,
+            OptionalId(cashAmount > 0 ? id : null), subject, now);
+        if (await command.ExecuteNonQueryAsync(cancel) != 1)
+        {
+            return "purchase_conflict";
+        }
+        if (cashAmount > 0)
+        {
+            var payment = await cash.AppendCommerceMovementAsync(transaction, subject, branchId,
+                new(id, CommerceCashKind.PurchaseCash, cashAmount, id.ToString()), cancel, now);
+            if (payment.Status != "created")
+            {
+                return payment.Status;
+            }
+        }
+        var due = cost - cashAmount;
+        if (due > 0)
+        {
+            await AppendAsync(transaction, branchId, subject, now,
+                new(id, supplierId, "purchase", "TRY", due, true, PurchaseId: id), cancel);
+        }
+        return "created";
+    }
 
     public Task<AccountResult<SettlementReceipt>> SettleAsync(string subject, long branchId, Guid sourceId, bool collection,
         Guid requestId, decimal amount, CancellationToken cancel) =>
@@ -279,7 +320,7 @@ internal sealed class AccountStore(NpgsqlDataSource dataSource, CashStore cash, 
         return (decimal)(await command.ExecuteScalarAsync(cancel))!;
     }
 
-    private async Task<AccountResult<T>> InBranchAsync<T>(string subject, long branchId, Func<AccountPermissions, bool>? write,
+    internal async Task<AccountResult<T>> InBranchAsync<T>(string subject, long branchId, Func<AccountPermissions, bool>? write,
         Func<NpgsqlTransaction, AccountPermissions, Task<AccountResult<T>>> action, CancellationToken cancel) where T : class
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancel);
@@ -326,6 +367,8 @@ internal sealed class AccountStore(NpgsqlDataSource dataSource, CashStore cash, 
         new(reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2), reader.GetString(3), CashAmounts.Format(reader.GetDecimal(4)),
             CashAmounts.Format(reader.GetDecimal(5)), reader.GetFieldValue<DateTimeOffset>(6));
 
+    private static Guid? ReadId(NpgsqlDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetGuid(column);
+
     private static string Format(string unit, decimal amount) => unit == "TRY"
         ? CashAmounts.Format(amount) : amount.ToString("0.000000", CultureInfo.InvariantCulture);
 }
@@ -334,9 +377,10 @@ internal sealed record AccountPermissions(bool CanManageAccounts, bool CanPurcha
 internal sealed record AccountParty(Guid Id, string Kind, string Name);
 internal sealed record AccountSnapshot(AccountPermissions Permissions, List<AccountParty> Parties);
 internal sealed record AccountStatement(AccountParty Party, string BalanceTry, string BalanceFineGrams, List<StatementEntry> Entries,
-    List<AccountDue> OpenSources, List<PurchaseReceipt> Purchases);
+    List<AccountDue> OpenSources, List<PurchaseReceipt> Purchases, List<AccountDue> OpenFineSources);
 internal sealed record StatementEntry(Guid Id, string Kind, string Unit, string Debit, string Credit, string Balance, Guid SourceId,
-    DateTimeOffset OccurredAt);
+    DateTimeOffset OccurredAt, FinePaymentLink? Payment);
+internal sealed record FinePaymentLink(string Unit, Guid? LotId, Guid MovementId, Guid? CashDayId, string? Rate, string? AmountTry);
 internal sealed record AccountDue(Guid SourceId, string Balance);
 internal sealed record OpeningInput(Guid Id, string Unit, decimal Amount, bool IsDebit);
 internal sealed record OpeningReceipt(Guid Id, Guid PartyId, string Unit, string Amount, bool IsDebit);

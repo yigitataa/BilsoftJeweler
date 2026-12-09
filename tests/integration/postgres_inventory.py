@@ -89,7 +89,7 @@ def migrate_existing(db):
         SELECT count(*) FROM pricing.branch_membership WHERE can_write_catalog OR can_receive_stock
         """))
     verify_layout(db)
-    for migration in ("004_cash_register.sql", "005_sales.sql"):
+    for migration in ("004_cash_register.sql", "005_sales.sql", "006_accounts.sql", "012_purchase_documents_and_sale_baskets.sql"):
         db.file("db/migrations/" + migration, MIGRATION_ROLE)
     with db.api(fixture=True) as (api, _):
         equal("Eski üyelik fiyat yetkisi", {"ruleVersion": 1, "spread": 0.01},

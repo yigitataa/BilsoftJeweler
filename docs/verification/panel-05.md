@@ -1,5 +1,7 @@
 # 05 · TL kasa, hareketler ve gün sonu
 
+Güncel sürüm aynı iş günü içinde kapanışı arşivleyerek kasayı yeniden açabilir. [Kasa yeniden açılışı](cash-reopening.md)
+
 ## İşlev sözleşmeleri
 
 | İşlev | Girdi | Çıktı ve hata davranışı | Test |

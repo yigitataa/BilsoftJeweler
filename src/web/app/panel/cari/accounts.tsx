@@ -5,8 +5,10 @@ import Link from "next/link";
 import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
 import styles from "../panel.module.css";
-import { branchValue, recordId, stockLink, type PanelQuery } from "../record-links";
+import { branchValue, cashLink, purchaseLink, recordId, stockLink, type PanelQuery } from "../record-links";
 import accountStyles from "./accounts.module.css";
+import { FineSettlementForm, type FineSource } from "./fine-settlement";
+import { PurchaseDocuments } from "./purchase-documents";
 
 export type AccountParty = { id: string; kind: "customer" | "supplier"; name: string };
 type Snapshot = {
@@ -16,10 +18,13 @@ type Snapshot = {
 type Purchase = { id: string; barcode: string; cost: string; cashAmount: string };
 type Statement = {
   party: AccountParty; balanceTry: string; balanceFineGrams: string; purchases: Purchase[];
-  entries: { id: string; kind: string; unit: string; debit: string; credit: string; balance: string; sourceId: string; occurredAt: string }[];
+  entries: { id: string; kind: string; unit: string; debit: string; credit: string; balance: string; sourceId: string; occurredAt: string;
+    payment?: { unit: string; lotId: string | null; cashDayId: string | null; amountTry: string | null; rate: string | null; movementId: string }
+  }[];
+  openFineSources: FineSource[];
   openSources: { sourceId: string; balance: string }[];
 };
-type Product = { id: string; sku: string; name: string };
+type Product = { id: string; sku: string; name: string; fineness: number };
 type Feedback = { text: string; error?: boolean; href?: string };
 type AccountWrite = { id: string; barcode?: string; supplierId?: string };
 
@@ -27,6 +32,7 @@ const partyNames = { customer: "Müşteri", supplier: "Tedarikçi" };
 const dateText = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
 const entryNames: Record<string, string> = {
   opening: "Açılış", purchase: "Tedarikçi alımı", sale: "Vadeli satış", settlement: "Ödeme / tahsilat", refund: "Tam iade",
+  supplier_return: "Tedarikçiye iade", fine_settlement: "Has gram borcu ödemesi",
 };
 const errorMessages: Record<string, string> = {
   opening_conflict: "Bu kart ve birim için açılış kaydı zaten var.",
@@ -236,6 +242,12 @@ function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: st
       </section>}
     </div>
 
+    {(permissions.canPurchase || purchase) && <PurchaseDocuments branch={branch.id} suppliers={suppliers} products={products}
+      canWrite={permissions.canPurchase} initialId={purchase} request={request} refreshStatement={(supplierId) => {
+        if (supplierId !== partyId) setPartyId(supplierId);
+        else if (lifetime.current) void loadStatement(supplierId, lifetime.current.signal);
+      }} />}
+
     <section className={styles.surface} aria-labelledby="statement-title">
       <header className={styles.sectionBar}><h2 id="statement-title">Cari ekstre</h2></header>
       <div className={accountStyles.body}>
@@ -258,7 +270,16 @@ function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: st
                 const unit = entry.unit === "TRY" ? "TL" : "g";
                 return <tr key={entry.id}><th scope="row">{entry.kind === "settlement"
                   ? customer ? "Müşteri tahsilatı" : "Tedarikçi ödemesi" : entryNames[entry.kind]}</th>
-                  <td>{dateText.format(new Date(entry.occurredAt))}</td><td><code>{entry.sourceId}</code></td><td>{entry.unit === "TRY" ? "TL" : "Has gram"}</td>
+                  <td>{dateText.format(new Date(entry.occurredAt))}</td><td><code>{entry.sourceId}</code>{entry.payment && <>
+                    <br />{entry.payment.cashDayId
+                      ? <Link className={styles.recordLink} href={cashLink(branch.id, entry.payment.cashDayId, entry.payment.movementId)}>TL kasa hareketi</Link>
+                      : <Link className={styles.recordLink} href={`/panel/altin?sube=${branch.id}&hareket=${entry.payment.movementId}`}>Altın hareketi</Link>}
+                    <br /><code>{entry.payment.movementId}</code>
+                    {entry.payment.lotId && <><br />Kaynak parti <code>{entry.payment.lotId}</code></>}
+                  </>}</td><td>{entry.unit === "TRY" ? "TL" : "Has gram"}
+                    {entry.payment && <><br />{entry.payment.amountTry && entry.payment.rate
+                      ? `TL ödeme ${decimalText(entry.payment.amountTry, "TL")} · kur ${decimalText(entry.payment.rate, "TL / has g")}`
+                      : "Fiziksel altın ödemesi"}</>}</td>
                   <td>{decimalText(entry.debit, unit)}</td><td>{decimalText(entry.credit, unit)}</td><td>{decimalText(entry.balance, unit)}</td></tr>;
               }) : <tr><td colSpan={7}>Cari hareket bulunamadı.</td></tr>}</tbody>
             </table>
@@ -272,7 +293,9 @@ function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: st
                 ref={item.id === purchase ? purchaseRow : undefined} tabIndex={item.id === purchase ? -1 : undefined}
                 className={item.id === purchase ? styles.recordTarget : undefined}>
                 <th scope="row"><Link className={styles.recordLink} href={stockLink(branch.id, item.barcode)}><code>{item.barcode}</code></Link></th>
-                <td><code>{item.id}</code></td><td>{decimalText(item.cost, "TL")}</td><td>{decimalText(item.cashAmount, "TL")}</td></tr>)}</tbody>
+                <td><Link className={styles.recordLink} href={purchaseLink(branch.id, statement.party.id, item.id)}>Belgeyi aç</Link>
+                  <br /><code>{item.id}</code></td>
+                <td>{decimalText(item.cost, "TL")}</td><td>{decimalText(item.cashAmount, "TL")}</td></tr>)}</tbody>
             </table>
           </div>}
           <div className={accountStyles.forms} key={partyId}>
@@ -293,6 +316,11 @@ function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: st
                 <button className={styles.secondaryButton}>Açılışı kaydet</button>
               </fieldset>
             </form>}
+            {!customer && permissions.canPaySupplier && <FineSettlementForm partyId={partyId}
+              sources={statement.openFineSources} disabled={busy} onSaved={async () => {
+                const signal = lifetime.current?.signal;
+                if (signal) await loadStatement(partyId, signal);
+              }} />}
             {(customer ? permissions.canCollect : permissions.canPaySupplier) && statement.openSources.length > 0 &&
               <form aria-label={customer ? "Müşteri tahsilatı" : "Tedarikçi ödemesi"} onSubmit={(event) => {
                 const read = values(event);

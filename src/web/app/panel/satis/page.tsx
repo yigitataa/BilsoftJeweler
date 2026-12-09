@@ -8,7 +8,7 @@ export default async function SalePage({ searchParams }: { searchParams: Promise
     <>
       <PanelHeading
         title="Hızlı Satış"
-        description="Barkodu okutun. Nakit ve varsa cari tutarı kontrol edip satışı onaylayın."
+        description="Barkodları okutun, ödeme bileşenlerini kontrol edin ve satışı onaylayın."
       />
       <QuickSale query={query} />
     </>

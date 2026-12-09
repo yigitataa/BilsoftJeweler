@@ -1,0 +1,134 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { decimalText } from "../decimal-text";
+import { decimalInput, paymentDate, paymentError, usePaymentApi, type DirectionalRate } from "../odemeler/payment-api";
+import styles from "../panel.module.css";
+import formStyles from "./accounts.module.css";
+
+export type FineSource = { sourceId: string; balance: string };
+type Gold = {
+  permissions: { canWithdraw: boolean };
+  lots: { status: string; remainingFineGrams: string; receipt: { id: string; customerName: string } }[];
+};
+
+export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
+  partyId: string; sources: FineSource[]; disabled: boolean; onSaved: () => Promise<void>;
+}) {
+  const request = usePaymentApi();
+  const scope = useRef<AbortController | null>(null);
+  const attempt = useRef<{ key: string; id: string } | undefined>(undefined);
+  const pending = useRef(false);
+  const [method, setMethod] = useState<"cash" | "gold">("cash");
+  const [rate, setRate] = useState<DirectionalRate>();
+  const [gold, setGold] = useState<Gold>();
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<{ message: string; error: boolean }>();
+
+  const hasSources = sources.length > 0;
+  useEffect(() => {
+    if (!hasSources) {
+      setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    scope.current = controller;
+    setLoading(true);
+    void refresh(controller.signal);
+    return () => controller.abort();
+
+    async function refresh(signal: AbortSignal) {
+      try {
+        const [market, lots] = await Promise.all([
+          request<{ prices: DirectionalRate[] }>("/market-prices", signal), request<Gold>("/gold", signal),
+        ]);
+        if (!signal.aborted) {
+          setRate(market.prices.find((row) => row.symbol === "XAU_FINE_GRAM" && row.direction === "SELL"));
+          setGold(lots);
+        }
+      } catch (error) {
+        if (!signal.aborted) setNotice({ message: paymentError(error), error: true });
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+  }, [hasSources, request]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const signal = scope.current?.signal;
+    if (!signal || pending.current) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const body = { partyId, method, sourceId: String(fields.get("source")), amount: decimalInput(fields.get("grams")),
+      ...(method === "cash" ? { expectedRate: rate?.amount } : { lotId: String(fields.get("lot")) }) };
+    const key = JSON.stringify(body);
+    if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
+    pending.current = true;
+    setBusy(true);
+    setNotice(undefined);
+    try {
+      await request("/payments/fine-settlements", signal, { ...body, requestId: attempt.current.id });
+      if (signal.aborted) return;
+      attempt.current = undefined;
+      form.reset();
+      await onSaved();
+      if (!signal.aborted) {
+        setNotice({ message: "Has gram borcu ödemesi kaydedildi.", error: false });
+        if (method === "gold") {
+          const latest = await request<Gold>("/gold", signal).catch(() => undefined);
+          if (!signal.aborted && latest) setGold(latest);
+        }
+      }
+    } catch (error) {
+      if (!signal.aborted) {
+        setNotice({ message: paymentError(error), error: true });
+        const code = error instanceof Error ? error.message : "";
+        if (["rate_changed", "rate_stale", "rate_unavailable", "insufficient_gold"].includes(code)) {
+          const latest = method === "cash"
+            ? await request<{ prices: DirectionalRate[] }>("/market-prices", signal).catch(() => undefined)
+            : undefined;
+          const lots = method === "gold" ? await request<Gold>("/gold", signal).catch(() => undefined) : undefined;
+          if (!signal.aborted && latest) setRate(latest.prices.find((row) => row.symbol === "XAU_FINE_GRAM" && row.direction === "SELL"));
+          if (!signal.aborted && lots) setGold(lots);
+        }
+      }
+    } finally {
+      pending.current = false;
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+
+  const lots = gold?.lots.filter((lot) => lot.status === "available") ?? [];
+  return <form aria-label="Has gram borcu kapama" onSubmit={(event) => void submit(event)}>
+    <fieldset disabled={disabled || busy || loading} className={formStyles.fields}>
+      <legend>Has gram borcu kapama</legend>
+      {notice && <p role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.message}</p>}
+      {sources.length ? <>
+        <div className={formStyles.field}><label htmlFor="fine-source">Kaynak has gram borcu</label><select id="fine-source" name="source" required defaultValue={sources[0].sourceId}>
+          {sources.map((source) => <option key={source.sourceId} value={source.sourceId}>
+            {decimalText(source.balance, "has g")} · {source.sourceId}
+          </option>)}
+        </select></div>
+        <div className={formStyles.field}><label htmlFor="fine-method">Kapama yöntemi</label><select id="fine-method" value={method} onChange={(event) => setMethod(event.target.value === "gold" ? "gold" : "cash")}>
+          <option value="cash">TL karşılığıyla ödeme</option>
+          {gold?.permissions.canWithdraw && <option value="gold">Fiziksel altınla ödeme</option>}
+        </select></div>
+        <label>Kapatılacak has gram<input name="grams" required inputMode="decimal" /></label>
+        {method === "cash" ? <p>{rate?.status === "FRESH" && rate.amount && rate.observedAt
+          ? `Şube has gram satış kuru ${decimalText(rate.amount, "TL / has g")} · ${paymentDate.format(new Date(rate.observedAt))}`
+          : loading ? "Has gram kuru yükleniyor…" : rate?.status === "STALE" ? "Has gram kuru bayat." : "Güncel has gram kuru bulunamadı."}</p>
+          : lots.length ? <div className={formStyles.field}><label htmlFor="fine-lot">Kaynak altın partisi</label><select id="fine-lot" name="lot" required defaultValue="">
+            <option value="" disabled>Altın partisi seçin</option>
+            {lots.map((lot) => <option key={lot.receipt.id} value={lot.receipt.id}>
+              {lot.receipt.customerName} · {decimalText(lot.remainingFineGrams, "has g")} · {lot.receipt.id}
+            </option>)}
+          </select></div> : <Link href="/panel/altin">Altın kasasında kullanılabilir parti yok</Link>}
+        <button className={styles.primaryButton}
+          disabled={method === "cash" ? rate?.status !== "FRESH" : !lots.length}>Has gram ödemesini kaydet</button>
+      </> : <p>Açık has gram borcu bulunmuyor.</p>}
+    </fieldset>
+  </form>;
+}

@@ -18,19 +18,27 @@ internal sealed class StoreDayStore(NpgsqlDataSource dataSource, CashClock clock
               AND p.occurred_at >= ($2::date::timestamp AT TIME ZONE 'Europe/Istanbul')
               AND p.occurred_at < (($2::date + 1)::timestamp AT TIME ZONE 'Europe/Istanbul')
             UNION ALL
-            SELECT 'sale', s.id, s.id, NULL, i.barcode, l.product_name, l.amount, s.day_id, s.cash_movement_id, s.occurred_at
+            SELECT 'sale', s.id, s.id, NULL, l.barcode, l.label, l.amount, s.day_id, s.cash_movement_id, s.occurred_at
             FROM sales.sale s
             JOIN cash.register_day d ON (d.branch_id, d.id) = (s.branch_id, s.day_id)
-            JOIN sales.sale_line l ON (l.branch_id, l.sale_id) = (s.branch_id, s.id)
-            JOIN inventory.piece i ON (i.branch_id, i.id) = (l.branch_id, l.piece_id)
+            JOIN LATERAL (
+                SELECT min(i.barcode) AS barcode, sum(x.amount) AS amount,
+                       CASE WHEN count(*) = 1 THEN min(x.product_name) ELSE count(*) || ' parça' END AS label
+                FROM sales.sale_line x JOIN inventory.piece i ON (i.branch_id, i.id) = (x.branch_id, x.piece_id)
+                WHERE (x.branch_id, x.sale_id) = (s.branch_id, s.id) HAVING count(*) > 0
+            ) l ON true
             WHERE s.branch_id = $1 AND d.business_date = $2 AND NOT s.is_exchange
             UNION ALL
-            SELECT 'refund', r.id, r.sale_id, NULL, i.barcode, l.product_name, l.amount, r.day_id, r.cash_movement_id, r.occurred_at
+            SELECT 'refund', r.id, r.sale_id, NULL, l.barcode, l.label, l.amount, r.day_id, r.cash_movement_id, r.occurred_at
             FROM sales.refund r
             JOIN sales.sale s ON (s.branch_id, s.id) = (r.branch_id, r.sale_id)
             JOIN cash.register_day d ON (d.branch_id, d.id) = (r.branch_id, r.day_id)
-            JOIN sales.sale_line l ON (l.branch_id, l.sale_id) = (r.branch_id, r.sale_id)
-            JOIN inventory.piece i ON (i.branch_id, i.id) = (l.branch_id, l.piece_id)
+            JOIN LATERAL (
+                SELECT min(i.barcode) AS barcode, sum(x.amount) AS amount,
+                       CASE WHEN count(*) = 1 THEN min(x.product_name) ELSE count(*) || ' parça' END AS label
+                FROM sales.sale_line x JOIN inventory.piece i ON (i.branch_id, i.id) = (x.branch_id, x.piece_id)
+                WHERE (x.branch_id, x.sale_id) = (r.branch_id, r.sale_id) HAVING count(*) > 0
+            ) l ON true
             WHERE r.branch_id = $1 AND d.business_date = $2 AND NOT s.is_exchange
         )
         """;
@@ -64,7 +72,7 @@ internal sealed class StoreDayStore(NpgsqlDataSource dataSource, CashClock clock
                    count(*) FILTER (WHERE kind = 'sale'), COALESCE(sum(amount) FILTER (WHERE kind = 'sale'), 0),
                    count(*) FILTER (WHERE kind = 'refund'), COALESCE(sum(amount) FILTER (WHERE kind = 'refund'), 0),
                    (SELECT count(*) FROM inventory.product WHERE branch_id = $1),
-                   (SELECT count(*) FROM inventory.piece WHERE branch_id = $1 AND active_sale_id IS NULL)
+                   (SELECT count(*) FROM inventory.piece WHERE branch_id = $1 AND active_sale_id IS NULL AND NOT supplier_returned)
             FROM activity
             """, branchId, today))
         await using (var reader = await command.ExecuteReaderAsync(cancel))

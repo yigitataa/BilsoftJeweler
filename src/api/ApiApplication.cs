@@ -1,3 +1,4 @@
+using Bilsoft.Kuyumculuk.Api.Payments;
 using Bilsoft.Kuyumculuk.Api.Access;
 using Bilsoft.Kuyumculuk.Api.Accounts;
 using Bilsoft.Kuyumculuk.Api.Cash;
@@ -60,7 +61,9 @@ public static class ApiApplication
             builder.Services.AddSingleton<CashStore>();
             builder.Services.AddSingleton<StoreDayStore>();
             builder.Services.AddSingleton<SaleStore>();
+            builder.Services.AddSingleton<PaymentStore>();
             builder.Services.AddSingleton<AccountStore>();
+            builder.Services.AddSingleton<PurchaseDocumentStore>();
             builder.Services.AddSingleton(GoldPurchasePrice.Read(builder.Configuration["GoldTrade:PurchasePriceTryPerFineGram"]));
             builder.Services.AddSingleton<GoldStore>();
         }
@@ -113,7 +116,9 @@ public static class ApiApplication
         app.MapCashEndpoints();
         app.MapStoreDayEndpoints();
         app.MapSaleEndpoints();
+        app.MapPaymentEndpoints();
         app.MapAccountEndpoints();
+        app.MapPurchaseDocumentEndpoints();
         app.MapGoldEndpoints();
 
         if (useTestStore)

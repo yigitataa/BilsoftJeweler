@@ -24,7 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integration"))
 from postgres_pricing import API, ROOT, TESTS, BUSINESS_A, BUSINESS_B, Blocked, Cluster, utc_now
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from local_ports import API_PORT, WEB_PORT, PortConflict, prepare_ports
+from local_ports import API_PORT, WEB_PORT, PortConflict, ensure_bind, prepare_ports
+from store_day_samples import seed_store_day_samples
 
 
 AUDIENCE = "bilsoft-panel-fixture"
@@ -189,11 +190,11 @@ class ProviderHandler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def panel_fixture(directory, web_server, *, production_api=False, manual=False, market=False, roles=False, store_day=False):
+def panel_fixture(directory, web_server, *, production_api=False, ports=None, market=False, roles=False, store_day=False):
     if not API.is_file() or (not production_api and not TESTS.is_file()) or not (ROOT / "src/web/.next/BUILD_ID").is_file():
         raise Blocked("Release API, test hostu ve Next.js üretim derlemeleri gerekli.")
     db = Cluster(directory)
-    web_port = WEB_PORT if manual else free_port()
+    web_port, api_port = ports if ports is not None else (free_port(), 0)
     web_origin = f"http://127.0.0.1:{web_port}"
     db.initialize()
     db.start()
@@ -239,13 +240,13 @@ def panel_fixture(directory, web_server, *, production_api=False, manual=False, 
                 SELECT access_admin.import_legacy_memberships();
                 SELECT access_admin.bootstrap_business_admin('{BUSINESS_A}', '{BUSINESS_ADMIN}');
                 """, role="bilsoft_migration")
-        with PanelProvider(directory, web_origin, short_lifetime=20 if manual else 8,
+        with PanelProvider(directory, web_origin, short_lifetime=20 if ports else 8,
                            roles=roles or store_day, store_day=store_day).serve() as provider:
             db.env.update(
                 GoldTrade__PurchasePriceTryPerFineGram="800.00",
                 PanelFixture__Issuer=provider.issuer,
                 PanelFixture__SigningKey=base64.b64encode(provider.key).decode(),
-                PanelFixture__ApiUrl=f"http://127.0.0.1:{API_PORT}" if manual else "http://127.0.0.1:0",
+                PanelFixture__ApiUrl=f"http://127.0.0.1:{api_port}",
             )
             if market:
                 db.env.update(PanelFixture__MarketDirectory=str(directory),
@@ -268,7 +269,21 @@ def panel_fixture(directory, web_server, *, production_api=False, manual=False, 
         db.control("stop", check=False)
 
 
-def refresh_manual_rates(db, market=False):
+def refresh_commerce_rates(db):
+    db.sql("""
+        INSERT INTO pricing.market_quote (branch_id, symbol, direction, amount, observed_at, received_at)
+        SELECT 1, symbol, direction, amount, now() - interval '1 second', now()
+        FROM (VALUES ('USD_TRY', 'BUY', 34.00), ('USD_TRY', 'SELL', 35.00),
+                     ('EUR_TRY', 'BUY', 37.00), ('EUR_TRY', 'SELL', 38.00)) AS rates(symbol, direction, amount)
+        ON CONFLICT (branch_id, symbol, direction) DO UPDATE
+        SET amount = EXCLUDED.amount, observed_at = EXCLUDED.observed_at, received_at = EXCLUDED.received_at,
+            version = market_quote.version + 1
+        """, role="bilsoft_migration")
+
+
+def refresh_manual_rates(db, market=False, payments=False):
+    if payments:
+        refresh_commerce_rates(db)
     branches = ((BUSINESS_A, 1, 5000), (BUSINESS_B, 2, 6000))
     for business, branch, amount in branches[1:] if market else branches:
         result = db.run(*db.operator("rate", business, branch, amount, utc_now(-1)))
@@ -278,25 +293,36 @@ def refresh_manual_rates(db, market=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manual", action="store_true", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--manual", action="store_true")
+    mode.add_argument("--samples", action="store_true", help="Boş 3000/5080 portlarında beşer sentetik alım, satış ve iade")
     parser.add_argument("--market", action="store_true", help="09 sentetik çok kalemli kur senaryosu")
     parser.add_argument("--roles", action="store_true", help="Tek İşletme Yöneticisi")
     parser.add_argument("--store-day", action="store_true", help="09B mağaza günü ve normal Chrome girişi")
+    parser.add_argument("--payments", action="store_true", help="10 sentetik ödeme kurları ve normal Chrome girişi")
     args = parser.parse_args()
+    store_day = args.store_day or args.samples or args.payments
     from run_price_screens import web_server
 
     try:
-        prepare_ports((WEB_PORT, API_PORT))
+        ports = (WEB_PORT, API_PORT)
+        if args.samples:
+            for port in ports:
+                ensure_bind(port)
+        else:
+            prepare_ports(ports)
         with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
-            with panel_fixture(directory, web_server, manual=True, market=args.market, roles=args.roles,
-                               store_day=args.store_day) as (db, provider, api, web):
-                refresh_manual_rates(db, args.market)
-                panel = "" if args.store_day else "/kullanicilar" if args.roles else "/fiyatlar" if args.market else "/altin"
+            with panel_fixture(directory, web_server, ports=ports, market=args.market, roles=args.roles,
+                               store_day=store_day) as (db, provider, api, web):
+                if args.samples:
+                    seed_store_day_samples(api, provider.jwt(BUSINESS_ADMIN))
+                refresh_manual_rates(db, args.market, args.payments)
+                panel = "/odemeler" if args.payments else "" if store_day else "/kullanicilar" if args.roles else "/fiyatlar" if args.market else "/altin"
                 print(f"Panel {web}/panel{panel}\nTV {web}/tv\nVitrin {web}/vitrin\nAPI {api}\nSentetik sağlayıcı {provider.issuer}\n"
                       "Durdurmak için Ctrl+C.", flush=True)
                 while True:
                     time.sleep(35)
-                    refresh_manual_rates(db, args.market)
+                    refresh_manual_rates(db, args.market, args.payments)
     except PortConflict as error:
         print(error, file=sys.stderr)
         sys.exit(1)

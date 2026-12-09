@@ -21,7 +21,7 @@ internal sealed record GoldInput(Guid RequestId, GoldWeighing Weight, decimal Ex
 internal sealed record GoldPermissions(bool CanBuy, bool CanExchange, bool CanWithdraw, bool CanReverse);
 internal sealed record GoldSnapshot(GoldPermissions Permissions, string? PricePerFineGram, string BalanceFineGrams,
     List<GoldLot> Lots, List<GoldMovement> Movements);
-internal sealed record GoldLot(GoldReceipt Receipt, string Status);
+internal sealed record GoldLot(GoldReceipt Receipt, string Status, string RemainingFineGrams);
 internal sealed record GoldQuote(string FineGrams, string PricePerFineGram, string ReferenceValue, string AgreedAmount,
     string? Barcode, string? ProductName, string? SaleAmount, string? Difference);
 internal sealed record GoldReceipt(Guid Id, Guid CustomerId, string CustomerName, string PhysicalGrams, string MetalGrams,

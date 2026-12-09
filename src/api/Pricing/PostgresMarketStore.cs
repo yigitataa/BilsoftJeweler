@@ -154,7 +154,7 @@ internal sealed partial class PostgresPriceStore
             WHERE market_quote.observed_at < EXCLUDED.observed_at
             """, branchId, quote.Symbol, quote.Direction, quote.Amount, observedAt, receivedAt);
 
-    private async Task<PrivateMarket> ReadMarketAsync(NpgsqlTransaction transaction, long branchId,
+    internal async Task<PrivateMarket> ReadMarketAsync(NpgsqlTransaction transaction, long branchId,
         CancellationToken cancellationToken)
     {
         var selection = await ReadSelectionAsync(transaction, branchId, cancellationToken);

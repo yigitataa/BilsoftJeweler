@@ -15,7 +15,7 @@ from urllib.request import urlopen
 
 # PostgreSQL ve Kestrel kurulumunu entegrasyon koşucusundan kullan.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integration"))
-from panel_fixture import panel_fixture
+from panel_fixture import panel_fixture, refresh_commerce_rates
 from postgres_pricing import (
     API, ROOT, TESTS, BUSINESS_A, BUSINESS_B, Blocked, Cluster, equal, http, public_price, utc_now, wait_for,
 )
@@ -45,6 +45,7 @@ PANEL_CASES = {
     "PANEL-CASH": "Kalıcı açılış, nakit hareketleri, ayrı POS, sayım farkı ve kapanış",
     "PANEL-ROLES": "İzole Chrome: tek İşletme Yöneticisi, mevcut modüllerde işlem ve son yönetici koruması.",
     "PANEL-09B-DAY": "Tek yöneticiyle normal tarayıcıda kasa, vadeli alım, barkodla satış, tam iade ve kapanış. Yenileme, şube ve kayıt bağlantıları.",
+    "PANEL-09C-DAY": "Dört parçalı alış, yinelenen barkod ve iki satırlı satış ile tam iade.",
     "PANEL-MARKET": "Aynı TV ve vitrin satırları, şube seçimi, manuel giriş ve çevrimdışı süre sonu.",
     "PANEL-PRICES": "Özel şube API'siyle boş, taze ve eski yayın; ilk HTTP hatasında UNAVAILABLE",
 }
@@ -69,6 +70,16 @@ CASES.update(PANEL_ACCESS_CASES)
 CASES["I04-UI[states]"] = "Stok açılışında yükleniyor, boş, hata ve yetkisiz durumları."
 CASES["C05-UI[overnight]"] = "Önceki açık iş günü gösterilir ve kapatılmadan yeni gün açılmaz."
 CASES["PANEL-09B-SUMMARY[states]"] = "Geciken özet yükleniyor, 503 ayrı hata, tekrar gerçek boş gün gösterir."
+CASES["PANEL-09B-CASH[reopen]"] = "Tek yönetici aynı gün kasayı yeniden açar, satış yapar ve önceki sayımı koruyarak yeni sayımla kapatır."
+CASES.update({
+    "PANEL-10[USD]": "USD alım ve satımı, 60 USD ve 3000 TL bakiye.",
+    "PANEL-10[EUR]": "EUR alım ve satımı, 30 EUR ve 3910 TL bakiye.",
+    "PANEL-10[mixed]": "İki parçalı karma satış, iki kayıtlı ödeme ve özgün tutarlı tam iade.",
+    "PANEL-10[POS]": "Kart, taksit ve komisyon önizlemesi ile POS onayı ve fiziksel kasa ayrımı.",
+    "PANEL-10[cash]": "Has gram borcunun TL karşılığıyla kapatılması ve ekstre bağlantısı.",
+    "PANEL-10[gold]": "Has gram borcunun fiziksel altınla kapatılması ve kaynak parti.",
+})
+CASES["PANEL-09C-PURCHASE[return]"] = "Teslim edilmiş stok parçası aynı alış satırından tedarikçiye iade edilir."
 CASES["PANEL-09B-LOGIN[legacy-certificate]"] = "Normal Chrome'da eski sağlayıcının kendinden imzalı sertifikası reddedilir."
 CASES["PANEL-09B-LOGIN[production]"] = "Loopback OIDC akışı sentetik belirteç üretir ve üretim API'si panel oturumunu reddeder."
 
@@ -171,7 +182,7 @@ def run_case(case, evidence):
 
 def run_panel_case(case, evidence):
     production = case in ("P03-PRODUCTION", "PANEL-09B-LOGIN[production]")
-    store_day = case.startswith("PANEL-09B") and not case.endswith("[legacy-certificate]")
+    store_day = case.startswith(("PANEL-09B", "PANEL-09C", "PANEL-10")) and not case.endswith("[legacy-certificate]")
     with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
         with panel_fixture(directory, web_server, production_api=production, market=case.startswith("PANEL-MARKET"),
                            roles=case.startswith("PANEL-ROLES") or case.endswith("[legacy-certificate]"),
@@ -183,6 +194,9 @@ def run_panel_case(case, evidence):
                 db.seed_rate(business=BUSINESS_B, branch=2, amount=6000)
             if case == "P03-RATE[stale]":
                 db.seed_rate(business=BUSINESS_A, branch=3, amount=5000, observed=utc_now(-91))
+            if case.startswith("PANEL-10"):
+                db.seed_rate()
+                refresh_commerce_rates(db)
             if case == "C05-UI[overnight]":
                 db.sql("""
                     INSERT INTO cash.register_day (branch_id, id, business_date, opening_amount, opened_by, opened_at)
@@ -197,7 +211,9 @@ def run_panel_case(case, evidence):
             }
             print(f"Next.js: production; Kestrel: {'Production' if production else 'Testing/JWT'}; "
                   f"PostgreSQL ve {'loopback HTTP' if store_day else 'HTTPS'} OIDC sentetik.", flush=True)
-            if case.startswith("PANEL-09B"):
+            if case.startswith("PANEL-10"):
+                script = "payment_screens"
+            elif case.startswith(("PANEL-09B", "PANEL-09C")):
                 script = "store_day_screens"
             elif case.startswith("PANEL-ROLES"):
                 script = "role_screens"

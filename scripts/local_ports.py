@@ -71,7 +71,7 @@ def manual_supervisor(pid):
         return None
     cwd, argv, _ = identity
     fixture = re.escape(str(ROOT / "tests/e2e/panel_fixture.py"))
-    if cwd == ROOT and re.match(rf"^(?:\S*/)?[Pp]ython\S*\s+(?:-B\s+)?(?:{fixture}|(?:\./)?tests/e2e/panel_fixture\.py)\s+--manual(?:\s+--(?:market|roles|store-day))*$", argv):
+    if cwd == ROOT and re.match(rf"^(?:\S*/)?[Pp]ython\S*\s+(?:-B\s+)?(?:{fixture}|(?:\./)?tests/e2e/panel_fixture\.py)\s+--manual(?:\s+--(?:market|roles|store-day|payments))*$", argv):
         return parent_pid, identity
     return None
 

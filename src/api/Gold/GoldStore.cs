@@ -13,12 +13,16 @@ internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, Cas
     private const string ReadLots = """
         SELECT r.id, r.customer_id, p.name, r.physical_grams, r.metal_grams, r.fineness, r.fine_grams,
                r.price_per_fine_gram, r.agreed_amount, r.settlement, r.cash_delta, r.occurred_at, r.actor_subject,
-               i.barcode, l.product_name, l.amount, l.piece_id, i.active_sale_id, e.kind
+               i.barcode, l.product_name, l.amount, l.piece_id, i.active_sale_id, e.kind, r.fine_grams - spent.amount
         FROM gold.receipt r
         JOIN accounts.party p ON (p.branch_id, p.id) = (r.branch_id, r.customer_id)
         LEFT JOIN sales.sale_line l ON (l.branch_id, l.sale_id) = (r.branch_id, r.sale_id)
         LEFT JOIN inventory.piece i ON (i.branch_id, i.id) = (l.branch_id, l.piece_id)
-        LEFT JOIN gold.movement e ON (e.branch_id, e.receipt_id) = (r.branch_id, r.id) AND e.kind <> 'received'
+        LEFT JOIN gold.movement e ON (e.branch_id, e.receipt_id) = (r.branch_id, r.id) AND e.kind IN ('withdrawn', 'reversed')
+        CROSS JOIN LATERAL (
+            SELECT COALESCE(sum(m.fine_grams), 0) AS amount FROM gold.movement m
+            WHERE (m.branch_id, m.receipt_id) = (r.branch_id, r.id) AND m.kind <> 'received'
+        ) spent
         """;
     private const string ReadMovements = """
         SELECT id, receipt_id, kind, fine_grams, reason, cash_delta, due_reversed, occurred_at, request_id, actor_subject
@@ -35,7 +39,8 @@ internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, Cas
                 while (await reader.ReadAsync(cancel))
                 {
                     var row = ReadLot(reader);
-                    lots.Add(new(row.Receipt, row.Exit ?? "available"));
+                    lots.Add(new(row.Receipt, row.Exit ?? (row.Remaining > 0 ? "available" : "settled"),
+                        GoldWeighing.Fine(row.Remaining)));
                 }
             }
 
@@ -211,7 +216,8 @@ internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, Cas
 
             var reversal = await ReversalAmountsAsync(transaction, branchId, lot, cancel);
             return new("found", new(lot.Receipt, null,
-                new(CashAmounts.Format(reversal.CashDelta), CashAmounts.Format(reversal.Due)), lot.ProductReturnable));
+                new(CashAmounts.Format(reversal.CashDelta), CashAmounts.Format(reversal.Due)),
+                lot.ProductReturnable && lot.Remaining == lot.Weight.FineGrams));
         }, cancel);
 
     public Task<GoldResult<GoldMovement>> ReverseAsync(string subject, long branchId, Guid id, TradeReverseInput input, CancellationToken cancel) =>
@@ -234,6 +240,10 @@ internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, Cas
             if (lot.Exit is not null)
             {
                 return new(lot.Exit == "reversed" ? "already_reversed" : "scrap_unavailable");
+            }
+            if (lot.Remaining != lot.Weight.FineGrams)
+            {
+                return new("scrap_unavailable");
             }
             if (!lot.ProductReturnable)
             {
@@ -304,7 +314,7 @@ internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, Cas
             {
                 return new("not_found");
             }
-            if (lot.Exit is not null)
+            if (lot.Remaining <= 0)
             {
                 return new("scrap_unavailable");
             }
@@ -314,9 +324,24 @@ internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, Cas
             await ExecuteAsync(transaction, cancel, """
                 INSERT INTO gold.movement (branch_id, id, receipt_id, request_id, kind, fine_grams, reason, actor_subject, occurred_at)
                 VALUES ($1, $2, $3, $4, 'withdrawn', $5, $6, $7, $8)
-                """, branchId, movementId, id, requestId, lot.Weight.FineGrams, reason, subject, now);
-            return new("created", new(movementId, id, "withdrawn", GoldWeighing.Fine(lot.Weight.FineGrams), reason, null, null, now));
+                """, branchId, movementId, id, requestId, lot.Remaining, reason, subject, now);
+            return new("created", new(movementId, id, "withdrawn", GoldWeighing.Fine(lot.Remaining), reason, null, null, now));
         }, cancel);
+
+    internal static async Task<string> PaySupplierInTransactionAsync(NpgsqlTransaction transaction, long branchId,
+        string subject, Guid id, Guid lotId, decimal grams, DateTimeOffset now, CancellationToken cancel)
+    {
+        var lot = await FindLotAsync(transaction, branchId, lotId, byRequest: false, cancel);
+        if (lot is null || lot.Remaining < grams)
+        {
+            return lot is null ? "not_found" : "insufficient_gold";
+        }
+        await ExecuteAsync(transaction, cancel, """
+            INSERT INTO gold.movement (branch_id, id, receipt_id, kind, fine_grams, reason, actor_subject, occurred_at)
+            VALUES ($1, $2, $3, 'supplier_payment', $4, 'Has gram borcu fiziksel altın ödemesi', $5, $6)
+            """, branchId, id, lotId, grams, subject, now);
+        return "created";
+    }
 
     private async Task<GoldResult<T>> InBranchAsync<T>(string subject, long branchId, Func<GoldPermissions, bool>? permit, bool write,
         Func<NpgsqlTransaction, GoldPermissions, Task<GoldResult<T>>> action, CancellationToken cancel) where T : class
@@ -383,7 +408,7 @@ internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, Cas
             reader.GetFieldValue<DateTimeOffset>(11), reader.IsDBNull(13) ? null : reader.GetString(13),
             reader.IsDBNull(14) ? null : reader.GetString(14), saleAmount);
         return new(receipt, reader.GetString(12), weight, price, cashDelta, saleAmount, reader.IsDBNull(16) ? null : reader.GetInt64(16),
-            !reader.IsDBNull(17) && reader.GetGuid(17) == id, reader.IsDBNull(18) ? null : reader.GetString(18));
+            !reader.IsDBNull(17) && reader.GetGuid(17) == id, reader.IsDBNull(18) ? null : reader.GetString(18), reader.GetDecimal(19));
     }
 
     private static GoldReceipt MakeReceipt(Guid id, GoldWeighing weight, string customerName, decimal price, string settlement,
@@ -396,7 +421,7 @@ internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, Cas
     private static async Task<ExitRow?> FindExitAsync(NpgsqlTransaction transaction, long branchId, Guid id, bool byRequest, CancellationToken cancel)
     {
         var key = byRequest ? "request_id" : "receipt_id";
-        await using var command = Command(transaction, $"{ReadMovements} WHERE branch_id = $1 AND kind <> 'received' AND {key} = $2",
+        await using var command = Command(transaction, $"{ReadMovements} WHERE branch_id = $1 AND kind IN ('withdrawn', 'reversed') AND {key} = $2",
             branchId, id);
         await using var reader = await command.ExecuteReaderAsync(cancel);
         return await reader.ReadAsync(cancel) ? new(ReadMovement(reader), reader.GetString(9)) : null;
@@ -421,6 +446,6 @@ internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, Cas
     }
 
     private sealed record LotRow(GoldReceipt Receipt, string Actor, GoldWeighing Weight, decimal UnitPrice, decimal CashDelta,
-        decimal? SaleAmount, long? PieceId, bool ProductReturnable, string? Exit);
+        decimal? SaleAmount, long? PieceId, bool ProductReturnable, string? Exit, decimal Remaining);
     private sealed record ExitRow(GoldMovement Movement, string Actor);
 }

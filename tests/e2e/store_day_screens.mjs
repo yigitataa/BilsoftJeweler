@@ -244,6 +244,170 @@ async function storeDay() {
   await cover("kapanis-ozeti");
 }
 
+async function reopenCash() {
+  await standardSignIn();
+  await text("Bugün kasa açılmadı").waitFor();
+  await nav("Kasa");
+  await field("Açılış bakiyesi (TL)").fill("2000,00");
+  await button("Kasayı aç").click();
+  await text("2.000,00 TL", cash).waitFor();
+  await page.getByRole("form", { name: "Kasa hareketi" }).getByLabel("Hareket türü").selectOption("card_in");
+  await setFields({ "Tutar (TL)": "300,00", Gerekçe: "Sentetik POS" });
+  await button("Hareketi kaydet").click();
+  await text("300,00 TL", cash).waitFor();
+  await field("Sayılan nakit (TL)").fill("2000,00");
+  await button("Günü kapat").click();
+  await button("Kasayı yeniden aç").click();
+  await text("Kasa yeniden açıldı.").waitFor();
+  const archive = page.getByRole("table", { name: "Önceki kapanışlar", exact: true });
+  await text("2.000,00 TL", archive).waitFor();
+  await text("300,00 TL", archive).waitFor();
+  await page.reload();
+  await text("2.000,00 TL", archive).waitFor();
+  await nav("Mağaza Özeti");
+  await metric("Kasa", "Açık");
+  await nav("Stok");
+  await button("Ürün kartı aç").click();
+  await setFields({ SKU: "DEMO-C11-01", "Ürün adı": "Sentetik kolye", Kategori: "Kolye",
+    Milyem: "925", "Sabit satış fiyatı (TL)": "1250,00" });
+  await button("Kartı kaydet").click();
+  await text("DEMO-C11-01 kartı açıldı. Stok adedi 0.").waitFor();
+  await button("Stok girişi").click();
+  await setFields({ "Fiziksel ağırlık (g)": "2,500", "Metal ağırlığı (g)": "2,500" });
+  await button("Parçayı stoka al").click();
+  const barcode = await stock.getByRole("rowheader").locator("code").innerText();
+  await nav("Hızlı Satış");
+  await lookup(barcode);
+  await button("Satışı onayla").click();
+  await text("Satış kaydedildi · 1.250,00 TL").waitFor();
+  await nav("Kasa");
+  await text("3.250,00 TL", cash).waitFor();
+  await field("Sayılan nakit (TL)").fill("3250,00");
+  await button("Günü kapat").click();
+  await text("Kapalı").waitFor();
+  await text("2.000,00 TL", archive).waitFor();
+  await text("300,00 TL", archive).waitFor();
+  await cover("yeniden-kapanis");
+  console.log("İlk kapanış 2.000,00 TL ve POS 300,00 TL arşivde. Yeniden açılış ve 1.250,00 TL satış sonrası kapanış 3.250,00 TL.");
+}
+
+async function purchaseFour() {
+  await standardSignIn();
+  await text("Bugün kasa açılmadı").waitFor();
+  await nav("Kasa");
+  await field("Açılış bakiyesi (TL)").fill("2000,00");
+  await button("Kasayı aç").click();
+  await text("2.000,00 TL", cash).waitFor();
+  await nav("Stok");
+  await button("Ürün kartı aç").click();
+  await setFields({ SKU: "DEMO-09C-01", "Ürün adı": "Sentetik kolye ucu", Kategori: "Kolye ucu",
+    Milyem: "925", "Sabit satış fiyatı (TL)": "1250,00" });
+  await button("Kartı kaydet").click();
+  await text("DEMO-09C-01 kartı açıldı. Stok adedi 0.").waitFor();
+  await nav("Cari Hesaplar");
+  await field("Kart türü").selectOption("supplier");
+  await field("Kart adı").fill("Sentetik Tedarikçi 09C");
+  await button("Cari kartı kaydet").click();
+  await text("Cari kart kaydedildi.").waitFor();
+  await button("Alış belgelerini aç").click();
+  await button("Yeni alış belgesi").click();
+  await page.getByLabel("Belge tedarikçisi").selectOption({ label: "Sentetik Tedarikçi 09C" });
+  await field("Belgede ödenen nakit (TL)").fill("0");
+  for (let index = 1; index <= 4; index += 1) {
+    await button("Satır ekle").click();
+    const row = page.getByRole("group", { name: `Alış satırı ${index}`, exact: true });
+    await row.getByLabel("Satır ürün kartı").selectOption({ label: "DEMO-09C-01 · Sentetik kolye ucu" });
+    const grams = ["2,000", "2,300", "2,500", "2,700"][index - 1];
+    await row.getByLabel("Satır fiziksel gram", { exact: true }).fill(grams);
+    await row.getByLabel("Satır metal gram", { exact: true }).fill(grams);
+    await row.getByLabel("Satır alış maliyeti (TL)", { exact: true }).fill("800,00");
+    await text("925 milyem", row).waitFor();
+  }
+  const first = page.getByRole("group", { name: "Alış satırı 1", exact: true });
+  await first.getByLabel("Satır fiziksel gram", { exact: true }).fill("2,100");
+  await first.getByLabel("Satır metal gram", { exact: true }).fill("2,100");
+  await button("Satır ekle").click();
+  await page.getByRole("group", { name: "Alış satırı 5", exact: true }).getByRole("button", { name: "Satırı çıkar" }).click();
+  await button("Taslağı kaydet").click();
+  await text("Taslak kaydedildi.").waitFor();
+  const list = page.getByLabel("Alış belgesi", { exact: false }).and(page.getByRole("combobox"));
+  await list.locator("option:checked").filter({ hasText: "Sentetik Tedarikçi 09C" }).waitFor({ state: "attached" });
+  const documentId = await list.inputValue();
+  assert.ok(documentId);
+  await page.reload();
+  await button("Alış belgelerini aç").click();
+  await list.selectOption(documentId);
+  assert.equal(await first.getByLabel("Satır fiziksel gram", { exact: true }).inputValue(), "2.100");
+  await button("Belgeyi onayla").click();
+  await text("Belge onaylandı. Teslim alınabilir.").waitFor();
+  await button("Teslim al").click();
+  await text("Teslim alındı. Parçalar stoka işlendi.").waitFor();
+  const table = page.getByRole("table", { name: "Alış belgesi satırları", exact: true });
+  const codes = await table.getByRole("link").allTextContents();
+  assert.deepEqual(codes, ["BK-D000001", "BK-D000002", "BK-D000003", "BK-D000004"]);
+  await text("3.200,00 TL", page.getByTestId("account-try")).waitFor();
+  await cover("dort-parca-teslim");
+  return { codes, table };
+}
+
+async function tradeDay() {
+  const { codes } = await purchaseFour();
+  await nav("Mağaza Özeti");
+  await metric("Satılabilir stok", "4 parça");
+  await metric("Tedarikçi alımı", "3.200,00 TL");
+  await text("Beklenen nakit · 2.000,00 TL").waitFor();
+  await nav("Hızlı Satış");
+  await lookup(codes[0]);
+  await lookup(codes[1]);
+  const scan = field("Ürün barkodu");
+  await scan.fill(codes[0]);
+  await scan.press("Enter");
+  await text("Bu barkod sepette zaten var.").waitFor();
+  const cart = page.getByRole("region", { name: "Satış sepeti", exact: true });
+  await text("2 satır", cart).waitFor();
+  await text("2.500,00 TL", page.getByTestId("sale-total")).waitFor();
+  await cart.getByRole("button", { name: `${codes[1]} satırını çıkar` }).click();
+  await text("1 satır", cart).waitFor();
+  await text("1.250,00 TL", page.getByTestId("sale-total")).waitFor();
+  await lookup(codes[1]);
+  await button("Satışı onayla").click();
+  await text("Satış kaydedildi · 2.500,00 TL").waitFor();
+  await nav("Mağaza Özeti");
+  await metric("Satış", "2.500,00 TL");
+  await text("1 işlem", page.getByLabel("Mağaza göstergeleri").locator("div").filter({
+    has: text("Satış"),
+  })).waitFor();
+  await metric("Satılabilir stok", "2 parça");
+  await text("Beklenen nakit · 4.500,00 TL").waitFor();
+  await link("Satış detayı", recent).click();
+  const rows = page.getByRole("table", { name: "Satış satırları" });
+  await rows.waitFor();
+  assert.deepEqual(await rows.getByRole("link").allTextContents(), codes.slice(0, 2));
+  await cover("iki-satir-satis");
+  await button("Tam iadeyi onayla").click();
+  await page.getByRole("status").filter({ hasText: "Tam iade kaydedildi" }).waitFor();
+  await nav("Mağaza Özeti");
+  await metric("Tam iade", "2.500,00 TL");
+  await metric("Satılabilir stok", "4 parça");
+  await text("Beklenen nakit · 2.000,00 TL").waitFor();
+  await link("Alım kaydı", recent).click();
+  await text("3.200,00 TL", page.getByTestId("account-try")).waitFor();
+  console.log("4 barkod ve 3.200,00 TL tedarikçi borcu. Çift barkodda 2 satır ve 2.500,00 TL. Bir satış, iki satır, 4.500,00 TL kasa. Tam iadede stok 4, kasa 2.000,00 TL.");
+}
+
+async function returnPurchasePiece() {
+  const { codes, table } = await purchaseFour();
+  const row = table.getByRole("row").filter({ has: link(codes[1]) });
+  await row.getByRole("button", { name: "Tedarikçiye iade et", exact: true }).click();
+  await text("Parça tedarikçiye iade edildi.").waitFor();
+  await text("2.400,00 TL", page.getByTestId("account-try")).waitFor();
+  await text("Tedarikçiye iade edildi", row).waitFor();
+  await nav("Mağaza Özeti");
+  await metric("Satılabilir stok", "3 parça");
+  await text("Beklenen nakit · 2.000,00 TL").waitFor();
+  console.log("Kaynak alış satırı iade edildi. Stok 3, borç 2.400,00 TL ve kasa 2.000,00 TL.");
+}
+
 try {
   if (test.endsWith("[legacy-certificate]")) await legacyCertificate();
   else if (test.endsWith("[production]")) {
@@ -253,6 +417,9 @@ try {
     assert.equal(result.status(), 401);
     console.log("Üretim API'si sentetik belirteci reddetti. Panel oturumu açılmadı, özel özet 401.");
   } else if (test.endsWith("[states]")) await summaryStates();
+  else if (test.endsWith("[reopen]")) await reopenCash();
+  else if (test.endsWith("[return]")) await returnPurchasePiece();
+  else if (test.startsWith("PANEL-09C-DAY")) await tradeDay();
   else await storeDay();
   assert.deepEqual(errors, []);
 } catch (error) {

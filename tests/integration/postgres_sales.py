@@ -66,6 +66,7 @@ def verify_layout(db, expected):
     equal("Yeni RLS tabloları", "refund,sale,sale_line", db.sql("""
         SELECT string_agg(relname, ',' ORDER BY relname) FROM pg_class
         WHERE relnamespace = 'sales'::regnamespace AND relkind = 'r' AND relrowsecurity
+          AND relname IN ('sale', 'sale_line', 'refund')
         """))
     counts(db, expected)
 
@@ -85,6 +86,8 @@ def existing(db):
         equal("Fiyat ve izinler korundu", [prices, membership], [db.persisted_rows(), db.sql(
             "SELECT row_to_json(m) FROM pricing.branch_membership m ORDER BY subject, branch_id")])
         equal("05 kapanışı korundu", closed, cash(api)["day"])
+        db.file("db/migrations/006_accounts.sql", MIGRATION_ROLE)
+        db.file("db/migrations/012_purchase_documents_and_sale_baskets.sql", MIGRATION_ROLE)
         equal("04 parçası barkodla ve eski fiyatla satışa hazır", [True, "1250.00", "2.3125"], [
             inventory(api, "/pieces/BK-D000001")[key] for key in ("available", "salePriceTry", "fineGrams")])
 

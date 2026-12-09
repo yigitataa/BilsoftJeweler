@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { AccountParty } from "../cari/accounts";
 import { decimalText } from "../decimal-text";
 import styles from "../panel.module.css";
+import { branchValue, recordId, type PanelQuery } from "../record-links";
 import { usePanelBranch } from "../panel-session";
 import layout from "./gold.module.css";
 
@@ -16,20 +17,20 @@ type Draft = { weighing: Weighing; barcode: string | null; quote: Quote };
 type Receipt = { id: string; customerName: string; barcode: string | null; physicalGrams: string; metalGrams: string;
   fineGrams: string; fineness: number; pricePerFineGram: string; agreedAmount: string; cashDelta: string;
   saleAmount: string | null; difference: string | null; settlement: Settlement; productName: string | null; occurredAt: string };
-type Movement = { id: string; receiptId: string; kind: "received" | "withdrawn" | "reversed"; fineGrams: string;
+type Movement = { id: string; receiptId: string; kind: "received" | "withdrawn" | "reversed" | "supplier_payment"; fineGrams: string;
   reason: string; occurredAt: string; cashDelta: string | null; dueReversed: string | null };
 type Snapshot = {
   permissions: { canBuy: boolean; canExchange: boolean; canReverse: boolean; canWithdraw: boolean };
   pricePerFineGram: string | null; balanceFineGrams: string;
-  lots: { receipt: Receipt; status: "available" | "withdrawn" | "reversed" }[]; movements: Movement[];
+  lots: { receipt: Receipt; status: "available" | "withdrawn" | "reversed" | "settled"; remainingFineGrams: string }[]; movements: Movement[];
 };
 type Trade = { trade: Receipt; exit: Movement | null; reversal: { cashDelta: string; dueReversed: string } | null;
   productReturnable: boolean };
 type Notice = { message: string; error?: boolean };
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const lotState = { available: "Elde", withdrawn: "Çıkışı yapıldı", reversed: "Müşteriye iade edildi" };
-const movementNames = { received: "Hurda girişi", withdrawn: "Hurda çıkışı", reversed: "Takas iadesi" };
+const lotState = { available: "Elde", withdrawn: "Çıkışı yapıldı", reversed: "Müşteriye iade edildi", settled: "Tedarikçiye ödendi" };
+const movementNames = { received: "Hurda girişi", withdrawn: "Hurda çıkışı", reversed: "Takas iadesi", supplier_payment: "Has gram borcu ödemesi" };
 const dates = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
 const errors: Record<string, string> = {
   cash_not_open: "Bugünün TL kasasını açın.",
@@ -53,8 +54,9 @@ const errors: Record<string, string> = {
   "404": "Kayıt bu şubede bulunamadı.",
 };
 
-export function GoldDesk() {
+export function GoldDesk({ query }: { query: PanelQuery }) {
   const { branch, expire, refreshSession } = usePanelBranch();
+  const movementId = branchValue(query, branch.id, "hareket", recordId);
   const base = `/api/panel/branches/${branch.id}`;
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [customers, setCustomers] = useState<AccountParty[]>([]);
@@ -357,10 +359,11 @@ export function GoldDesk() {
         <table className={styles.table} aria-label="Hurda partileri">
           <thead><tr><th>Müşteri ve kaynak</th><th>Durum</th><th>Fiziksel / metal</th><th>Milyem</th><th>Has gram</th>
             <th>Alış referansı</th><th>Anlaşılan bedel</th></tr></thead>
-          <tbody>{lots.length ? lots.map(({ receipt: item, status }) => <tr key={item.id}>
+          <tbody>{lots.length ? lots.map(({ receipt: item, status, remainingFineGrams }) => <tr key={item.id}>
             <th scope="row">{item.customerName}<br /><code>{item.id}</code></th><td>{lotState[status]}</td>
             <td>{decimalText(item.physicalGrams, "g")} / {decimalText(item.metalGrams, "g")}</td><td>{item.fineness}</td>
-            <td>{decimalText(item.fineGrams, "g")}</td><td>{decimalText(item.pricePerFineGram, "TL / has g")}</td>
+            <td>{decimalText(item.fineGrams, "g")}{status === "available" && remainingFineGrams !== item.fineGrams &&
+              <><br />Kalan {decimalText(remainingFineGrams, "g")}</>}</td><td>{decimalText(item.pricePerFineGram, "TL / has g")}</td>
             <td>{decimalText(item.agreedAmount, "TL")}</td>
           </tr>) : <tr><td colSpan={7}>Hurda partisi bulunamadı.</td></tr>}</tbody>
         </table>
@@ -371,8 +374,8 @@ export function GoldDesk() {
           <div className={layout.field}><label htmlFor="gold-withdraw-lot">Elden çıkan hurda partisi</label>
             <select id="gold-withdraw-lot" name="lot" defaultValue="" required>
               <option value="" disabled>Seçin</option>
-              {currentLots.map(({ receipt: item }) => <option key={item.id} value={item.id}>
-                {item.customerName} · {decimalText(item.fineGrams, "g")} · {item.id}</option>)}
+              {currentLots.map(({ receipt: item, remainingFineGrams }) => <option key={item.id} value={item.id}>
+                {item.customerName} · {decimalText(remainingFineGrams, "g")} · {item.id}</option>)}
             </select></div>
           <label>Çıkış gerekçesi<input name="reason" maxLength={240} required /></label>
           <button className={styles.secondaryButton}>Hurda çıkışını kaydet</button>
@@ -385,7 +388,7 @@ export function GoldDesk() {
       <div className={layout.scroll}>
         <table className={styles.table} aria-label="Has gram hareketleri">
           <thead><tr><th>Tarih</th><th>Hareket</th><th>Kaynak referansı</th><th>Has gram</th><th>Gerekçe</th></tr></thead>
-          <tbody>{movements.length ? movements.map((item) => <tr key={item.id}>
+          <tbody>{movements.length ? movements.map((item) => <tr key={item.id} className={item.id === movementId ? styles.recordTarget : undefined}>
             <td>{dates.format(new Date(item.occurredAt))}</td><th scope="row">{movementNames[item.kind]}</th>
             <td><code>{item.receiptId}</code></td>
             <td>{item.kind === "received" ? "+" : "−"}{decimalText(item.fineGrams, "g")}</td><td>{item.reason}</td>

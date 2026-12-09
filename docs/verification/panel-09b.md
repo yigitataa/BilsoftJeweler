@@ -72,4 +72,4 @@ open -a "Google Chrome" http://127.0.0.1:3000/panel
 | `M09B-06` | Kasada **Sayılan nakit** alanına `2000,00` gir ve **Günü kapat**. Hızlı Satış’ta aynı barkodla tekrar satış dene ve uyarıdaki **Kasa ekranını aç** bağlantısını izle. | **Kapalı**, sayılan **2.000,00 TL**, fark **0,00 TL**. Satış kaydedilmez. Bağlantı ilgili şubenin kasa ekranını açar. |
 | `M09B-07` | Özetten **demo-a-ek** şubesine geç ve yenile. Ardından **demo** şubesine dön. | İkinci şubede kasa açılışı ve günün işlemleri boş, stok **0**. İlk şubeye dönünce kapanış, satış, iade ve stok **1** görünür. |
 
-Kullanıcı kabulü `M09B-01–07` **Çalıştırılmadı**. Kullanıcının sonucu bekleniyor. Komut, çıkış kodu ve süre uygulanamaz.
+Kullanıcı kabulü `M09B-01–07` **Geçti**. Kullanıcı 9 Aralık 2026’da 09C talebinde 09B manuel kabulünün geçtiğini bildirdi. Beklenen sonuç mağaza günü zincirinin tek yöneticiyle manuel olarak kabul edilmesiydi. Kanıt kullanıcı bildirimi. Komut, çıkış kodu ve süre uygulanamaz.

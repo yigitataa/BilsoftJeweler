@@ -8,7 +8,7 @@ from threading import Barrier
 from uuid import uuid4
 
 from postgres_cash import call as cash, close, move, movement, start
-from postgres_inventory import call as inventory, product, receipt
+from postgres_inventory import call as inventory, product, receipt, seed_legacy_stock
 from postgres_pricing import APP_ROLE, Blocked, Cluster, MIGRATION_ROLE, equal, http
 from postgres_sales import CASHIER, MANAGER, VIEWER, fixtures as sale_fixtures, payload, refund, sales
 
@@ -79,6 +79,7 @@ def layout(db):
     equal("Yeni tablolar ve RLS", "entry,party,purchase,settlement", db.sql("""
         SELECT string_agg(relname, ',' ORDER BY relname) FROM pg_class
         WHERE relnamespace = 'accounts'::regnamespace AND relkind = 'r' AND relrowsecurity
+          AND relname IN ('entry', 'party', 'purchase', 'settlement')
         """))
     equal("Yeni tablolar boş", "0|0|0|0", db.sql("""
         SELECT (SELECT count(*) FROM accounts.party), (SELECT count(*) FROM accounts.entry),
@@ -92,9 +93,8 @@ def existing(db):
     db.seed_rate()
     before = db.persisted_rows()
     sale_id, refund_id = uuid4(), uuid4()
+    seed_legacy_stock(db)
     with db.api(fixture=True) as (api, _):
-        item = product(api)
-        piece = inventory(api, "/pieces", 201, data=receipt(item))
         day = start(api)
         db.sql(f"""
             INSERT INTO cash.movement (branch_id, day_id, id, kind, amount, reason, operation_reference, actor_subject, occurred_at)
@@ -109,8 +109,9 @@ def existing(db):
         closed = close(api, day, "2000.00")
         db.file(MIGRATION, MIGRATION_ROLE)
         layout(db)
+        db.file("db/migrations/012_purchase_documents_and_sale_baskets.sql", MIGRATION_ROLE)
         equal("Kapanış, stok ve fiyatlar korundu", [closed, True, before],
-              [cash(api)["day"], inventory(api, f"/pieces/{piece['barcode']}")["available"], db.persisted_rows()])
+              [cash(api)["day"], inventory(api, "/pieces/BK-D000001")["available"], db.persisted_rows()])
         equal("006 migration asıl satış ve iade kasa bağlantısını korudu",
               f"{sale_id}|1250.00|{refund_id}|1250.00|{day['id']}", db.sql(f"""
                 SELECT s.id, s.cash_amount, r.id, r.cash_amount, r.day_id

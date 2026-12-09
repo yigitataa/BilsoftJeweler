@@ -132,8 +132,12 @@ try {
   await signIn(page, base, "A · Şube yöneticisi", "/panel/satis");
   await field("Asıl satış referansı").fill(sale.id);
   await button("Satışı bul").click();
-  await text("750,00 TL").waitFor();
-  await text("500,00 TL").waitFor();
+  const refundDetails = page.getByRole("region", { name: "Tam iade" });
+  async function refundAmount(label, value) {
+    await refundDetails.locator("dl > div").filter({ has: text(label) }).getByText(value, { exact: true }).waitFor();
+  }
+  await refundAmount("Nakit iade tutarı", "750,00 TL");
+  await refundAmount("Kapanacak cari borç", "500,00 TL");
   await capture("iade-onayi");
   await post(`/sales/${sale.id}/refund`, () => button("Tam iadeyi onayla").click());
   await page.getByText(/Tam iade kaydedildi/).waitFor();

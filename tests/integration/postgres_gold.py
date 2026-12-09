@@ -125,11 +125,18 @@ def migrate_existing(db):
                 VALUES (1, '{sale_id}', '{customer['id']}', 'sale', 'TRY', 750, true, '{sale_id}', 'fixture-a', now());
             """, role=MIGRATION_ROLE)
         settle(api, {"id": sale_id}, "collections", {"requestId": str(uuid4()), "amount": "250.00"})
-        observed = [cash(api), statement(api, customer), inventory(api), db.persisted_rows()]
+        entry_values = """SELECT id, kind, unit, amount, is_debit, sale_id, settlement_id
+                          FROM accounts.entry ORDER BY sequence"""
+        entries_before = db.sql(entry_values, role=MIGRATION_ROLE)
+        observed = [cash(api), inventory(api), db.persisted_rows()]
         db.file(MIGRATION, MIGRATION_ROLE)
         layout(db)
-        equal("07 kasa, stok, ekstre ve fiyatlar korundu", observed,
-              [cash(api), statement(api, customer), inventory(api), db.persisted_rows()])
+        for name in ("008_market_prices.sql", "009_user_access.sql", "010_single_business_admin.sql", "013_commerce_payments.sql"):
+            db.file(f"db/migrations/{name}", MIGRATION_ROLE)
+        equal("07 kasa, stok ve fiyatlar korundu", observed, [cash(api), inventory(api), db.persisted_rows()])
+        equal("07 cari hareketleri korundu", entries_before, db.sql(entry_values, role=MIGRATION_ROLE))
+        balance = statement(api, customer)
+        equal("07 ekstre bakiyeleri", ["500.00", "2.312500"], [balance["balanceTry"], balance["balanceFineGrams"]])
         equal("Eski üyelerin altın yazma izinleri kapalı", [False] * 4, list(gold(api)["permissions"].values()))
         restored = sales(api, f"/{sale_id}", subject=MANAGER)
         equal("07 satış referansı ve nakit/iade önizlemesi", [sale_id, piece["barcode"], "750.00", "500.00"],

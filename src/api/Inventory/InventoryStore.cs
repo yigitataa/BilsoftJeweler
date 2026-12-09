@@ -11,7 +11,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
     private const string ProductColumns = "id, sku, name, category, fineness, sale_price_try";
     private const string PieceColumns = """
         piece.product_id, piece.barcode, piece.fineness, piece.physical_grams, piece.metal_grams,
-        piece.fine_grams, piece.active_sale_id IS NULL
+        piece.fine_grams, piece.active_sale_id IS NULL AND NOT piece.supplier_returned, piece.supplier_returned
         """;
 
     public async Task<InventorySnapshot?> ReadAsync(string subject, long branchId, CancellationToken cancellationToken)
@@ -78,7 +78,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
             """, branchId, barcode);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ?
-            new(reader.GetInt64(7), ReadPiece(reader), reader.GetString(8), reader.GetDecimal(9)) : null;
+            new(reader.GetInt64(8), ReadPiece(reader), reader.GetString(9), reader.GetDecimal(10)) : null;
     }
 
     public async Task<InventoryResult<Product>> CreateProductAsync(string subject, long branchId,
@@ -149,7 +149,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
             if (await reader.ReadAsync(cancellationToken))
             {
                 piece = ReadPiece(reader);
-                pieceId = reader.GetInt64(7);
+                pieceId = reader.GetInt64(8);
             }
         }
 
@@ -166,7 +166,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
                 return new("not_found");
             }
 
-            return reader.GetBoolean(8) ? new("replayed", new(reader.GetInt64(7), ReadPiece(reader))) : new("receipt_conflict");
+            return reader.GetBoolean(9) ? new("replayed", new(reader.GetInt64(8), ReadPiece(reader))) : new("receipt_conflict");
         }
 
         await ExecuteAsync(transaction, cancellationToken, """
@@ -193,7 +193,8 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
         reader.GetString(2), reader.GetString(3), reader.GetInt16(4), Format(reader, 5, "F2"));
 
     private static StockPiece ReadPiece(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetString(1),
-        reader.GetInt16(2), Format(reader, 3, "F3"), Format(reader, 4, "F3"), Format(reader, 5, "0.0000##"), reader.GetBoolean(6));
+        reader.GetInt16(2), Format(reader, 3, "F3"), Format(reader, 4, "F3"), Format(reader, 5, "0.0000##"),
+        reader.GetBoolean(6), SupplierReturned: reader.GetBoolean(7));
 
     private static string Format(NpgsqlDataReader reader, int index, string format) =>
         reader.GetDecimal(index).ToString(format, CultureInfo.InvariantCulture);
@@ -205,7 +206,8 @@ internal sealed record Product(Guid Id, string Sku, string Name, string Category
 internal sealed record StockPiece(Guid ProductId, string Barcode, short Fineness, string PhysicalGrams, string MetalGrams,
     string FineGrams, bool Available,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProductName = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SalePriceTry = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SalePriceTry = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SupplierReturned = false);
 internal sealed record ReceivedStock(long Id, StockPiece Piece);
 internal sealed record InventoryMatch(long PieceId, StockPiece Piece, string ProductName, decimal SalePrice);
 internal sealed record ProductInput(string Sku, string Name, string Category, short Fineness, decimal SalePrice);

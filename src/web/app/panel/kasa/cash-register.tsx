@@ -15,12 +15,17 @@ type Movement = {
 type RegisterDay = {
   id: string; businessDate: string; openingAmount: string; expectedCash: string; cardTotal: string;
   closedAt: string | null; countedCash: string | null; movements: Movement[];
+  reopenCount: number; reopenings: Reopening[];
+};
+type Reopening = {
+  sequence: number; closedAt: string; closedBy: string; countedCash: string;
+  cardTotal: string; reopenedAt: string; reopenedBy: string;
 };
 type Snapshot = { businessDate: string; permissions: Permissions; day: RegisterDay | null };
 type Reconciliation = { expectedCash: string; countedCash: string; difference: string };
 type Problem = { status?: string; businessDate?: string; reconciliation?: Reconciliation };
 type Notice = { text: string; error?: boolean };
-type Action = "open" | "movement" | "close";
+type Action = "open" | "movement" | "close" | "reopen";
 
 const manualKinds = {
   cash_in: "Nakit girişi", cash_out: "Nakit çıkışı", expense: "Gider", card_in: "Kart/POS tahsilatı",
@@ -28,6 +33,7 @@ const manualKinds = {
 const kindLabels: Record<string, string> = {
   ...manualKinds, sale_cash: "Nakit satış", sale_card: "Kartla satış", refund_cash: "Nakit iade", refund_card: "Kart iadesi",
   purchase_cash: "Peşin tedarikçi alımı", supplier_payment: "Tedarikçi ödemesi", customer_collection: "Müşteri tahsilatı",
+  fx_buy: "Mağaza müşteriden döviz aldı", fx_sell: "Mağaza müşteriye döviz sattı", fine_payment: "Has gram borcu TL ödemesi",
   gold_purchase: "Hurda altın alımı", exchange_cash_in: "Takas farkı tahsilatı", exchange_cash_out: "Takas farkı ödemesi",
   exchange_reverse_in: "Takas iadesi nakit girişi", exchange_reverse_out: "Takas iadesi nakit çıkışı",
 };
@@ -70,6 +76,8 @@ function messageFor(status: number, problem: Problem) {
       return `${problem.businessDate ? localDate(problem.businessDate) + " tarihli" : "Önceki"} kasa açık. Önce bu günü kapatın.`;
     case "day_already_exists": return "Bu iş günü için kasa zaten açılmış.";
     case "cash_closed": return "Bu kasa günü kapatılmış.";
+    case "cash_changed": return "Kasa durumu değişti. Güncel kasa kaydını kontrol edin.";
+    case "reopen_day_mismatch": return "Yalnızca bugünün kasası yeniden açılabilir.";
     case "movement_conflict": return "Bu hareket kimliği farklı bilgilerle kullanılmış. Kayıtları kontrol edin.";
     case "count_mismatch": {
       const count = problem.reconciliation;
@@ -222,7 +230,13 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
   async function close(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!day || validCount === null) return;
-    if (await write("close", `/${day.id}/close`, { countedCash: validCount }, "Kasa günü kapatıldı.")) setCount("");
+    if (await write("close", `/${day.id}/close`, { countedCash: validCount, reopenCount: day.reopenCount },
+      "Kasa günü kapatıldı.")) setCount("");
+  }
+
+  async function reopen() {
+    if (!day) return;
+    if (await write("reopen", `/${day.id}/reopen`, { reopenCount: day.reopenCount }, "Kasa yeniden açıldı.")) setCount("");
   }
 
   if (!snapshot || loadState !== "ready") {
@@ -240,6 +254,8 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
 
   const { permissions } = snapshot;
   const status = day?.closedAt ? "Kapalı" : day ? "Açık" : "Kasa açılmadı";
+  const canReopen = day?.closedAt && day.businessDate === snapshot.businessDate &&
+    Number.isInteger(day.reopenCount) && permissions.canOpen && permissions.canClose;
   return (
     <div className={panel.stack}>
       <section className={panel.surface} aria-labelledby="day-title">
@@ -267,6 +283,12 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
             <button className={panel.primaryButton} type="submit" disabled={Boolean(active)}>Kasayı aç</button>
           </form>
         ) : <p className={styles.message}>Bu iş günü için kasa kaydı yok. Açılışı yetkili kullanıcı yapabilir.</p>}
+        {canReopen && <div className={`${styles.form} ${styles.inline}`}>
+          <p>Kasa son sayımdaki <strong>{money(day.expectedCash)}</strong> ile devam eder.</p>
+          <button className={panel.primaryButton} type="button" disabled={Boolean(active)} onClick={reopen}>
+            {active === "reopen" ? "Yeniden açılıyor…" : "Kasayı yeniden aç"}
+          </button>
+        </div>}
         {notice && <p className={`${styles.message} ${notice.error ? panel.error : ""}`}
           role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       </section>
@@ -341,6 +363,28 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
               </table>
             </div>
           </section>
+          {Boolean(day.reopenings?.length) && (
+            <section className={panel.surface} aria-labelledby="reopenings-title">
+              <header className={panel.sectionBar}><h2 id="reopenings-title">Önceki kapanışlar</h2></header>
+              <div className={styles.table}>
+                <table className={panel.table} aria-labelledby="reopenings-title">
+                  <thead><tr><th scope="col">Kapanış</th><th scope="col" className={panel.numeric}>Sayılan nakit</th>
+                    <th scope="col" className={panel.numeric}>Kart/POS toplamı</th>
+                    <th scope="col">Yeniden açılış</th></tr></thead>
+                  <tbody>{day.reopenings.map((item) => (
+                    <tr key={item.sequence}>
+                      <th scope="row"><time dateTime={item.closedAt}>{businessTime.format(new Date(item.closedAt))}</time>
+                        <span className={styles.detail}>{item.closedBy}</span></th>
+                      <td className={panel.numeric}>{money(item.countedCash)}</td>
+                      <td className={panel.numeric}>{money(item.cardTotal)}</td>
+                      <td><time dateTime={item.reopenedAt}>{businessTime.format(new Date(item.reopenedAt))}</time>
+                        <span className={styles.detail}>{item.reopenedBy}</span></td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </>
       )}
     </div>

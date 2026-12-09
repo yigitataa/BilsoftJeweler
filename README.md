@@ -90,6 +90,8 @@ python3 -B scripts/local_ports.py 3000 && PRICING_API_URL=http://127.0.0.1:5080 
 
 ## TL kasa
 
+Aynı İstanbul iş gününde **Kasa → Kasayı yeniden aç** ile son sayım bakiyesinden devam edilebilir. İşlem hem kasa açma hem kapatma yetkisi ister. Önceki sayım **Önceki kapanışlar** tablosunda saklanır. Mevcut kurulumlarda `011_cash_reopening.sql` uygulanır. [Yeniden açılış ve doğrulama](docs/verification/cash-reopening.md)
+
 `/panel/kasa` şubenin Europe/Istanbul iş günü için açılış bakiyesini, hareketlerini, fiziksel nakit ve ayrı kart/POS toplamını gösterir. Açık kalan önceki iş günü ekranda tarihini korur ve önce kapatılır. Kapanış için sayılan nakit beklenen tutara eşit olmalıdır.
 
 Mevcut kurulumda envanterden sonra `004_cash_register.sql` uygulanır. API, üyelikteki `can_open_cash`, `can_write_cash_movement` ve `can_close_cash` izinlerini kullanır. [05 manuel kabul ve örnek değerler](docs/verification/panel-05.md#manuel-kabul)
@@ -113,6 +115,10 @@ Hızlı Satış’ta müşteri seçip nakit tutarını sıfır girerek tam veres
 `006_accounts.sql` sonrasında `007_gold_trade.sql` uygulanır. `GoldTrade__PurchasePriceTryPerFineGram` alış referans fiyatıdır. İşlemde kullanılan fiyat ve müşteriyle anlaşılan bedel ayrı saklanır. Sentetik manuel ortam referans olarak **800,00 TL / has g** kullanır. [08 manuel kabul ve doğrulama](docs/verification/panel-08.md#manuel-kabul)
 
 
+
+### Döviz, karma ödeme, taksit ve has gram kapama
+
+`/panel/odemeler` şubenin USD/EUR kasasını ve banka/POS kural sürümlerini gösterir. Hızlı Satış’ta **Karma ödeme / taksit** seçeneği güncel şube kurlarıyla ödeme bileşenlerini hesaplar. Cari Hesaplar’daki **Has gram borcu kapama** TL kasasından veya seçilen altın partisinden ödeme kaydeder. Mevcut kurulumda 012 sonrasında `013_commerce_payments.sql` uygulanır. [10 doğrulama ve manuel kabul](docs/verification/panel-10.md)
 
 ## TV ve vitrin
 
@@ -146,6 +152,10 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -v business_id='<işletme UUID>'
 
 `/panel`, seçili şubenin İstanbul iş günündeki tedarikçi alımlarını, satışlarını, tam iadelerini, satılabilir stoğunu ve kasa durumunu gösterir. Son işlemlerde ilgili ekstre, satış, kasa hareketi ve parça bağlantıları bulunur. Temiz sentetik kabul ortamı `--manual --store-day` ile normal Chrome’da açılır. [09B kurulum ve kabul adımları](docs/verification/panel-09b.md)
 
+**Dolu örnek panel.** Depo kökünde `python3 -B tests/e2e/panel_fixture.py --samples` çalıştırın. Ana portlar web için 3000 ve API için 5080’dir. Çalışan bir panel bu portları kullanıyorsa komut durur ve çakışmayı bildirir. Boş portlarda tek geçici veritabanıyla başlar ve `demo` şubesine beşer ürün, stok parçası, tedarikçi, müşteri, alım, satış ve iade ekler. Kasa kapanışı 2.000,00 TL, kasa hareketi sayısı 10’dur. Normal Chrome’da **Giriş yap → İşletme Yöneticisi** seçin. Ctrl+C geçici oturumu kapatır. [Ana panel](http://127.0.0.1:3000/panel)
+
+**Çok parçalı işlemler.** Cari Hesaplar’daki alış belgelerinde parçalar taslak, onay ve teslim adımlarından geçer. Hızlı Satış’ta okutulan barkodlar sepete eklenir. Satış ve tam iade her parçanın stok hareketini ve tek nakit hareketini birlikte kaydeder. [09C manuel kabulü ve doğrulama](docs/verification/panel-09c.md)
+
 ## GoldAPI.io canlı kur bağlantısı
 
 [GoldAPI.io](https://www.goldapi.io/) anahtarını proje kökündeki yerel `.env` dosyasında `GoldApi__ApiKey` alanına ekle. `GoldApi__BusinessId` ve `GoldApi__BranchId` yayınlanacak şubeyi belirler. `.env.example` içindeki değerler, aşağıdaki sentetik fixture ile oluşturulan `demo` şubesine aittir. `ConnectionStrings__Pricing` bu şubenin yer aldığı yerel PostgreSQL'e `bilsoft_app` rolüyle bağlanmalı. `.env` dosyasını kabuğa yükledikten sonra API'yi yeniden başlat. Anahtar yalnızca API sürecinde kullanılır.
@@ -171,6 +181,9 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/007_gold_trade.
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/008_market_prices.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/009_user_access.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/010_single_business_admin.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/011_cash_reopening.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/012_purchase_documents_and_sale_baskets.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/013_commerce_payments.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 
