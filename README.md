@@ -126,6 +126,10 @@ Satış detayındaki satış fişi ve Cari Hesaplar’daki tahsilat/ödeme fişl
 
 Kasa kapanışında sayım farkı varsa onay penceresi açılır. **Vazgeç** kasayı açık bırakır. **Farkı onayla ve kapat** beklenen ve sayılan tutarları ayrı kaydeder. [Kasa farkı onayı](docs/verification/cash-count-confirmation.md)
 
+### Yönetici özeti ve işlem raporları
+
+Mağaza Özeti’ndeki tutarlar, aynı şube ve İstanbul iş günü ile ilgili raporu açar. **Raporlar** menüsünden Satış ve İade, Tedarikçi Alımı, Stok ve Hareket, Kasa ve Ödeme ve Cari Ekstre için günlük, aylık, yıllık veya özel dönem seçilebilir. Mevcut 015 şemasına `016_stock_movement_reporting.sql` uygulanır. [12 doğrulama ve manuel kabul](docs/verification/panel-12.md)
+
 ## TV ve vitrin
 
 `/tv` ve `/vitrin` varsayılan olarak `demo` şubesini gösterir. Başka bir şube için `/tv/<slug>` veya `/vitrin/<slug>` kullan. Web sunucusu aynı kamu REST adresini API'ye iletir. API farklı bir adreste çalışıyorsa web sürecini başlatırken `PRICING_API_URL` değerini ayarla. Varsayılan değer `http://127.0.0.1:5080`'dir.
@@ -192,6 +196,7 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/012_purchase_do
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/013_commerce_payments.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/014_trade_documents.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/015_cash_count_confirmation.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/016_stock_movement_reporting.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 

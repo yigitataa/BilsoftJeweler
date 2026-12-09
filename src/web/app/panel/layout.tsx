@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { PanelSession } from "./panel-session";
 
 export const metadata: Metadata = {
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function PanelLayout({ children }: { children: ReactNode }) {
-  return <PanelSession>{children}</PanelSession>;
+  return <Suspense fallback={<p role="status">Oturum denetleniyor…</p>}><PanelSession>{children}</PanelSession></Suspense>;
 }

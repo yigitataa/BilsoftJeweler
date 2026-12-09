@@ -91,7 +91,7 @@ async function summaryStates() {
   assert.equal(await metrics.count(), 0);
   await cover("ozet-hata");
   await button("Tekrar dene").click();
-  await text("Bugün tedarikçi alımı, satış veya tam iade kaydı yok.").waitFor();
+  await text("Bugün işlem kaydı yok.").waitFor();
   await metric("Satılabilir stok", "0 parça");
   await metric("Kasa", "Kapalı");
   console.log("Yükleniyor ve 503 durumunda tutarlar görünmedi. Tekrarla doğrulanmış sıfır stok ve boş gün geldi.");
@@ -100,7 +100,7 @@ async function summaryStates() {
 
 async function storeDay() {
   await standardSignIn();
-  await text("Bugün tedarikçi alımı, satış veya tam iade kaydı yok.").waitFor();
+  await text("Bugün işlem kaydı yok.").waitFor();
   const selected = field("Şube");
   assert.equal(await selected.inputValue(), "1");
   assert.equal(await selected.locator("option").count(), 2);
@@ -158,7 +158,7 @@ async function storeDay() {
   await text("Satış kaydedildi · 1.250,00 TL").waitFor();
   await nav("Mağaza Özeti");
   await page.reload();
-  await metric("Satış", "1.250,00 TL");
+  await metric("Brüt satış", "1.250,00 TL");
   await metric("Satılabilir stok", "0 parça");
   await text("Beklenen nakit · 3.250,00 TL").waitFor();
   await cover("satis-sonrasi-ozet");
@@ -210,7 +210,7 @@ async function storeDay() {
   console.log("Tam iade sonrası stok 1, nakit 2.000,00 TL. Kapanış farkı 0,00 TL. Kapalı kasa uyarısı doğru kasa ekranını açtı.");
 
   await nav("Mağaza Özeti");
-  await text("Kapanış · 2.000,00 TL").waitFor();
+  await text("Kapanış sayımı · 2.000,00 TL").waitFor();
   await link(`Parça kaydı · ${barcode}`, refundRow).click();
   await text(barcode, stock).waitFor();
   await selected.selectOption("3");
@@ -226,7 +226,7 @@ async function storeDay() {
   assert.equal(await selected.inputValue(), "3");
   await selected.selectOption("1");
   await metric("Satılabilir stok", "1 parça");
-  await text("Kapanış · 2.000,00 TL").waitFor();
+  await text("Kapanış sayımı · 2.000,00 TL").waitFor();
   const release = Promise.withResolvers();
   await page.route("**/api/panel/branches/3/store-day", async (route) => {
     await release.promise;
@@ -234,7 +234,7 @@ async function storeDay() {
   }, { times: 1 });
   await selected.selectOption("3");
   await text("Mağaza özeti yükleniyor…").waitFor();
-  assert.equal(await text("Kapanış · 2.000,00 TL").count(), 0);
+  assert.equal(await text("Kapanış sayımı · 2.000,00 TL").count(), 0);
   release.resolve();
   await text("Bugün kasa açılmadı").waitFor();
   await selected.selectOption("1");
@@ -260,10 +260,12 @@ async function reopenCash() {
   await button("Kasayı yeniden aç").click();
   await text("Kasa yeniden açıldı.").waitFor();
   const archive = page.getByRole("table", { name: "Önceki kapanışlar", exact: true });
-  await text("2.000,00 TL", archive).waitFor();
+  await text("2.000,00 TL", archive.locator("tbody td").nth(0)).waitFor();
+  await text("2.000,00 TL", archive.locator("tbody td").nth(1)).waitFor();
   await text("300,00 TL", archive).waitFor();
   await page.reload();
-  await text("2.000,00 TL", archive).waitFor();
+  await text("2.000,00 TL", archive.locator("tbody td").nth(0)).waitFor();
+  await text("2.000,00 TL", archive.locator("tbody td").nth(1)).waitFor();
   await nav("Mağaza Özeti");
   await metric("Kasa", "Açık");
   await nav("Stok");
@@ -285,7 +287,8 @@ async function reopenCash() {
   await field("Sayılan nakit (TL)").fill("3250,00");
   await button("Günü kapat").click();
   await text("Kapalı").waitFor();
-  await text("2.000,00 TL", archive).waitFor();
+  await text("2.000,00 TL", archive.locator("tbody td").nth(0)).waitFor();
+  await text("2.000,00 TL", archive.locator("tbody td").nth(1)).waitFor();
   await text("300,00 TL", archive).waitFor();
   await cover("yeniden-kapanis");
   console.log("İlk kapanış 2.000,00 TL ve POS 300,00 TL arşivde. Yeniden açılış ve 1.250,00 TL satış sonrası kapanış 3.250,00 TL.");
@@ -350,7 +353,7 @@ async function purchaseFour() {
   return { codes, table };
 }
 
-async function tradeDay() {
+async function tradeDay(checkReports = false) {
   const { codes } = await purchaseFour();
   await nav("Mağaza Özeti");
   await metric("Satılabilir stok", "4 parça");
@@ -373,13 +376,20 @@ async function tradeDay() {
   await button("Satışı onayla").click();
   await text("Satış kaydedildi · 2.500,00 TL").waitFor();
   await nav("Mağaza Özeti");
-  await metric("Satış", "2.500,00 TL");
+  await metric("Brüt satış", "2.500,00 TL");
   await text("1 işlem", page.getByLabel("Mağaza göstergeleri").locator("div").filter({
-    has: text("Satış"),
+    has: text("Brüt satış"),
   })).waitFor();
   await metric("Satılabilir stok", "2 parça");
   await text("Beklenen nakit · 4.500,00 TL").waitFor();
-  await link("Satış detayı", recent).click();
+  if (checkReports) {
+    await openReport("Brüt satış", "2.500,00 TL", "satis");
+    const report = page.getByRole("table", { name: "Satış ve iade işlemleri", exact: true });
+    await report.waitFor();
+    assert.equal(await report.getByRole("row").count(), 2);
+    await text("1 işlem · 2 satır").waitFor();
+    await link("Satış detayı", report).click();
+  } else await link("Satış detayı", recent).click();
   const rows = page.getByRole("table", { name: "Satış satırları" });
   await rows.waitFor();
   assert.deepEqual(await rows.getByRole("link").allTextContents(), codes.slice(0, 2));
@@ -390,9 +400,91 @@ async function tradeDay() {
   await metric("Tam iade", "2.500,00 TL");
   await metric("Satılabilir stok", "4 parça");
   await text("Beklenen nakit · 2.000,00 TL").waitFor();
+  if (checkReports) await verifyReportLinks(codes);
   await link("Alım kaydı", recent).click();
   await text("3.200,00 TL", page.getByTestId("account-try")).waitFor();
   console.log("4 barkod ve 3.200,00 TL tedarikçi borcu. Çift barkodda 2 satır ve 2.500,00 TL. Bir satış, iki satır, 4.500,00 TL kasa. Tam iadede stok 4, kasa 2.000,00 TL.");
+}
+
+async function openReport(label, value, kind) {
+  const card = page.locator("dl > div").filter({ has: text(label) });
+  await link(value, card).click();
+  await page.waitForURL((url) => url.pathname === "/panel/raporlar" && url.searchParams.get("rapor") === kind);
+  const query = new URL(page.url()).searchParams;
+  assert.equal(query.get("sube"), "1");
+  assert.equal(query.get("donem"), "daily");
+  assert.match(query.get("baslangic"), /^\d{4}-\d{2}-\d{2}$/);
+  return query.get("baslangic");
+}
+
+async function verifyReportLinks(codes) {
+  const day = await openReport("Net satış", "0,00 TL", "satis");
+  const returns = page.getByRole("table", { name: "Satış ve iade işlemleri", exact: true });
+  await text("2.500,00 TL", returns.getByRole("row").filter({ has: text("Tam iade") })).waitFor();
+  await cover("satis-ve-iade");
+  await link("Asıl satış", returns).click();
+  await detail.waitFor();
+
+  await nav("Mağaza Özeti");
+  assert.equal(await openReport("Tedarikçi alımı", "3.200,00 TL", "alim"), day);
+  const purchases = page.getByRole("table", { name: "Tedarikçi alım işlemleri", exact: true });
+  await link("Alım kaydı", purchases).click();
+  await page.getByRole("table", { name: "Alış belgesi satırları", exact: true }).waitFor();
+
+  await nav("Mağaza Özeti");
+  assert.equal(await openReport("Satılabilir stok", "4 parça", "stok"), day);
+  const current = page.getByRole("table", { name: "Bugün satılabilir parçalar", exact: true });
+  await current.waitFor();
+  assert.deepEqual(await current.getByRole("link").allTextContents(), codes);
+  await page.getByRole("table", { name: "Seçilen dönemin stok hareketleri", exact: true }).waitFor();
+  await cover("stok-ve-hareket");
+  await link(codes[0], current).click();
+  await page.waitForURL((url) => url.searchParams.get("barkod") === codes[0]);
+  await stock.waitFor();
+
+  await nav("Mağaza Özeti");
+  assert.equal(await openReport("Kasa", "Beklenen nakit · 2.000,00 TL", "kasa"), day);
+  const register = page.getByRole("table", { name: "Kasa günleri", exact: true });
+  await link("Kasa kaydı", register).click();
+  await text("2.000,00 TL", cash.locator("div").filter({ has: text("Beklenen nakit") })).waitFor();
+
+  await nav("Mağaza Özeti");
+  assert.equal(await openReport("Ödenmemiş tedarikçi bakiyesi", "3.200,00 TL", "cari"), day);
+  assert.equal(new URL(page.url()).searchParams.get("cari"), "supplier");
+  const balances = page.getByRole("table", { name: "Cari bakiyeler", exact: true });
+  await text("3.200,00 TL", balances.getByRole("row").locator("td").last()).waitFor();
+  const movements = page.getByRole("table", { name: "Cari hareketler", exact: true });
+  await link("Ekstre kaydı", movements).click();
+  const accountEntry = page.getByRole("table", { name: "Cari hareketler", exact: true }).locator("tr[tabindex='-1']");
+  await accountEntry.waitFor();
+  await text("3.200,00 TL", page.getByTestId("account-try")).waitFor();
+  await nav("Mağaza Özeti");
+  console.log("Beş özet bağlantısı aynı şube/günle rapora açıldı. Satış ve iade, alış belgesi, barkod, kasa günü ve cari satıra ulaşıldı.");
+}
+
+async function reportStates() {
+  await standardSignIn();
+  await page.route("**/api/panel/branches/1/reports/sales?*", (route) => route.fulfill({ status: 503, json: {} }), { times: 1 });
+  await nav("Raporlar");
+  await page.getByRole("alert").filter({ hasText: "Rapor yüklenemedi." }).waitFor();
+  assert.equal(await page.getByLabel("Satış ve iade toplamları").count(), 0);
+  await button("Tekrar dene").click();
+  await text("Seçilen dönemde kayıt bulunamadı.").waitFor();
+  await field("Dönem").selectOption("custom");
+  await field("Başlangıç").fill("2026-11-01");
+  await field("Bitiş").fill("2026-11-07");
+  await button("Raporu getir").click();
+  await page.waitForURL((url) => url.searchParams.get("bitis") === "2026-11-07");
+  await text("Seçilen dönemde kayıt bulunamadı.").waitFor();
+  await page.goto(base + "/panel/raporlar?sube=3&rapor=stok&donem=daily");
+  await field("Şube").locator("option:checked").filter({ hasText: "demo-a-ek" }).waitFor({ state: "attached" });
+  await text("Satılabilir parça bulunamadı.").waitFor();
+  await page.goto(base + "/panel/raporlar?sube=2&rapor=satis&donem=daily");
+  await page.getByRole("alert").filter({ hasText: "Bu şubenin raporuna erişiminiz yok." }).waitFor();
+  const forbidden = await context.request.get(base + "/api/panel/branches/2/reports/sales?period=daily");
+  assert.equal(forbidden.status(), 404);
+  await cover("sube-reddi");
+  console.log("503 ve doğrulanmış boş dönem ayrı. Yetkili URL şube seçimini değiştirir. Yabancı şube ekranda reddedildi ve API 404 döndü.");
 }
 
 async function returnPurchasePiece() {
@@ -416,7 +508,9 @@ try {
     const result = await context.request.get(base + "/api/panel/branches/1/store-day");
     assert.equal(result.status(), 401);
     console.log("Üretim API'si sentetik belirteci reddetti. Panel oturumu açılmadı, özel özet 401.");
-  } else if (test.endsWith("[states]")) await summaryStates();
+  } else if (test === "PANEL-12[states,branch-2]") await reportStates();
+  else if (test.startsWith("PANEL-12-RECONCILE")) await tradeDay(true);
+  else if (test.endsWith("[states]")) await summaryStates();
   else if (test.endsWith("[reopen]")) await reopenCash();
   else if (test.endsWith("[return]")) await returnPurchasePiece();
   else if (test.startsWith("PANEL-09C-DAY")) await tradeDay();

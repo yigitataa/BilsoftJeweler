@@ -161,6 +161,7 @@ class Cluster:
                     self.file("db/migrations/014_trade_documents.sql", MIGRATION_ROLE)
         if cash_reopening and cash_count_confirmation:
             self.file("db/migrations/015_cash_count_confirmation.sql", MIGRATION_ROLE)
+            self.file("db/migrations/016_stock_movement_reporting.sql", MIGRATION_ROLE)
 
     # Sentetik şubeleri ve başlangıç makaslarını yükler.
     def seed_branches(self):

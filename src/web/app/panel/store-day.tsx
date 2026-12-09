@@ -5,25 +5,30 @@ import { useEffect, useState } from "react";
 import { decimalText } from "./decimal-text";
 import { PanelHeading } from "./panel-components";
 import { usePanelBranch } from "./panel-session";
-import { cashLink, newProductLink, purchaseLink, saleLink, stockLink } from "./record-links";
+import { cashLink, goldLink, newProductLink, purchaseLink, saleLink, stockLink } from "./record-links";
+import { dailyReport } from "./raporlar/report-links";
+import type { Activity, CashDay, Total } from "./raporlar/report-models";
 import panel from "./panel.module.css";
 import styles from "./store-day.module.css";
 
-type Total = { count: number; amount: string };
-type Activity = {
-  kind: "purchase" | "sale" | "refund"; id: string; recordId: string; supplierId: string | null;
-  barcode: string; label: string; amount: string; dayId: string | null; movementId: string | null; occurredAt: string;
-};
+type Recent = Omit<Activity, "kind"> & { kind: Activity["kind"] | "cash_movement" | "stock_received" | "gold_movement" };
+
 type Snapshot = {
-  businessDate: string; purchases: Total; sales: Total; refunds: Total; productCount: number; availableCount: number;
-  cash: { businessDate: string; isOpen: boolean; expectedCash: string } | null;
+  businessDate: string; purchases: Total; sales: Total; refunds: Total; netSales: string; productCount: number; availableCount: number;
+  cash: CashDay | null;
   permissions: { canOpenCash: boolean; canWriteCatalog: boolean; canPurchase: boolean; canReadSales: boolean };
-  recent: Activity[];
+  recent: Recent[];
+  outstanding: { customerTry: string; supplierTry: string; customerFine: string; supplierFine: string };
+  custody: { usd: string; eur: string; fineGrams: string };
+  pendingDocuments: { id: string; saleId: string; kind: "invoice" | "archive"; state: "draft" | "uncertain" | "failed"; updatedAt: string }[];
 };
 type Load = { state: "loading" | "error" | "denied" } | { state: "ready"; snapshot: Snapshot };
 
 const clock = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", timeStyle: "short" });
-const labels = { purchase: "Tedarikçi alımı", sale: "Satış", refund: "Tam iade" };
+const labels = { purchase: "Tedarikçi alımı", sale: "Satış", refund: "Tam iade", supplier_return: "Tedarikçiye iade",
+  cash_movement: "Kasa işlemi", stock_received: "Stok girişi", gold_movement: "Altın kasası işlemi" };
+const documentStates = { draft: "Taslak", uncertain: "Sonuç bekleniyor", failed: "Gönderim hatası" };
+const documentTime = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" });
 const dateText = (date: string) => date.split("-").reverse().join(".");
 
 export function StoreDay() {
@@ -71,20 +76,51 @@ export function StoreDay() {
 }
 
 function DaySnapshot({ snapshot, branch, refresh }: { snapshot: Snapshot; branch: string; refresh: () => void }) {
-  const { purchases, sales, refunds, productCount, availableCount, cash, permissions, recent } = snapshot;
-  const previousCash = cash?.isOpen && cash.businessDate !== snapshot.businessDate;
+  const { businessDate, purchases, sales, refunds, netSales, productCount, availableCount, cash, permissions, recent,
+    outstanding, custody, pendingDocuments } = snapshot;
+  const previousCash = cash?.isOpen && cash.businessDate !== businessDate;
   const cashLabel = previousCash ? "Bugün kapalı" : cash?.isOpen ? "Açık" : "Kapalı";
+  const cashReport = dailyReport(branch, "kasa", businessDate);
+  const salesReport = dailyReport(branch, "satis", businessDate);
+  const customerReport = dailyReport(branch, "cari", businessDate, "customer");
+  const supplierReport = dailyReport(branch, "cari", businessDate, "supplier");
   return <div className={panel.stack}>
     <dl className={styles.metrics} aria-label="Mağaza göstergeleri">
-      {([[labels.purchase, purchases], [labels.sale, sales], [labels.refund, refunds]] as const).map(([label, total]) =>
-        <div key={label}><dt>{label}</dt><dd>{decimalText(total.amount, "TL")}</dd><small>{total.count} işlem</small></div>)}
-      <div><dt>Satılabilir stok</dt><dd>{availableCount} parça</dd><Link href="/panel/stok">Stoku aç</Link></div>
-      <div><dt>Kasa</dt><dd>{cashLabel}</dd>
-        {previousCash ? <Link href="/panel/kasa">{dateText(cash.businessDate)} tarihli kasa açık</Link> :
-          cash ? <small>{cash.isOpen ? "Beklenen nakit" : "Kapanış"} · {decimalText(cash.expectedCash, "TL")}</small> :
-          <small>Bugün kasa açılmadı</small>}
+      {([["Tedarikçi alımı", purchases, dailyReport(branch, "alim", businessDate)], ["Brüt satış", sales, salesReport],
+        ["Tam iade", refunds, salesReport]] as const).map(([label, total, href]) =>
+        <div key={label}><dt>{label}</dt><dd><Link href={href}>{decimalText(total.amount, "TL")}</Link></dd>
+          <small>{total.count} işlem</small><small> · {total.lineCount} satır</small></div>)}
+      <div><dt>Net satış</dt><dd><Link href={salesReport}>{decimalText(netSales, "TL")}</Link></dd></div>
+      <div><dt>Satılabilir stok</dt><dd><Link href={dailyReport(branch, "stok", businessDate)}>{availableCount} parça</Link></dd>
+        <Link href="/panel/stok">Stoku aç</Link></div>
+      <div><dt>Kasa</dt><dd><Link href={cashReport}>{cashLabel}</Link></dd>
+        {previousCash ? <Link href={cashLink(branch, cash.id)}>{dateText(cash.businessDate)} tarihli kasa açık</Link> :
+          cash ? <>
+            <small><Link href={cashReport}>{cash.isOpen ? "Beklenen nakit" : "Kapanış sayımı"} · {decimalText(cash.countedCash ?? cash.expectedCash, "TL")}</Link></small>
+            {cash.isOpen && cash.reopenCount > 0 && <small className={styles.detail}>Yeniden açıldı</small>}
+            {cash.difference && <small className={styles.detail}>Fark · {decimalText(cash.difference, "TL")}</small>}
+          </> : <small>Bugün kasa açılmadı</small>}
       </div>
     </dl>
+    <dl className={styles.metrics} aria-label="Cari ve kasa bakiyeleri">
+      <div><dt>Ödenmemiş müşteri bakiyesi</dt><dd><Link href={customerReport}>{decimalText(outstanding.customerTry, "TL")}</Link></dd>
+        <small><Link href={customerReport}>{decimalText(outstanding.customerFine, "has g")}</Link></small></div>
+      <div><dt>Ödenmemiş tedarikçi bakiyesi</dt><dd><Link href={supplierReport}>{decimalText(outstanding.supplierTry, "TL")}</Link></dd>
+        <small><Link href={supplierReport}>{decimalText(outstanding.supplierFine, "has g")}</Link></small></div>
+      <div><dt>POS</dt><dd><Link href={cashReport}>{decimalText(cash && !previousCash ? cash.cardTotal : "0.00", "TL")}</Link></dd></div>
+      <div><dt>USD</dt><dd><Link href={cashReport}>{decimalText(custody.usd, "USD")}</Link></dd></div>
+      <div><dt>EUR</dt><dd><Link href={cashReport}>{decimalText(custody.eur, "EUR")}</Link></dd></div>
+      <div><dt>Altın kasası</dt><dd><Link href={cashReport}>{decimalText(custody.fineGrams, "has g")}</Link></dd></div>
+    </dl>
+    {pendingDocuments.length > 0 && <section className={panel.surface} aria-labelledby="pending-documents">
+      <header className={panel.sectionBar}><h2 id="pending-documents">Bekleyen ve hatalı e-belgeler</h2></header>
+      <ul className={styles.activity}>{pendingDocuments.map((item) => <li key={item.id}>
+        <div><strong>{item.kind === "invoice" ? "e-Fatura" : "e-Arşiv Fatura"}</strong>
+          <p>{documentStates[item.state]} · <time dateTime={item.updatedAt}>{documentTime.format(new Date(item.updatedAt))}</time></p>
+        </div>
+        <div className={styles.links}><Link href={saleLink(branch, item.saleId)}>İlgili satış</Link></div>
+      </li>)}</ul>
+    </section>}
     <section className={panel.surface} aria-labelledby="store-activity">
       <header className={panel.sectionBar}>
         <h2 id="store-activity">Son işlemler</h2>
@@ -93,19 +129,21 @@ function DaySnapshot({ snapshot, branch, refresh }: { snapshot: Snapshot; branch
       {recent.length ? <ul className={styles.activity}>
         {recent.map((item) => <li key={`${item.kind}-${item.id}`}>
           <div>
-            <strong>{labels[item.kind]}</strong>
-            <p>{item.label} · {decimalText(item.amount, "TL")} · <time dateTime={item.occurredAt}>
+            <strong>{item.isExchange ? (item.kind === "refund" ? "Takas iadesi" : "Takas satışı") : labels[item.kind]}</strong>
+            <p>{item.label} · {item.kind !== "stock_received" && item.kind !== "gold_movement" &&
+              <>{decimalText(item.amount, "TL")} · </>}<time dateTime={item.occurredAt}>
               {clock.format(new Date(item.occurredAt))}</time></p>
           </div>
           <div className={styles.links}>
             {item.supplierId ? <Link href={purchaseLink(branch, item.supplierId, item.recordId)}>Alım kaydı</Link> :
-              permissions.canReadSales && <Link href={saleLink(branch, item.recordId)}>Satış detayı</Link>}
+              (item.kind === "sale" || item.kind === "refund") && permissions.canReadSales && <Link href={item.isExchange ? goldLink(branch, item.recordId) : saleLink(branch, item.recordId)}>Satış detayı</Link>}
             {item.dayId && item.movementId && <Link href={cashLink(branch, item.dayId, item.movementId)}>Kasa hareketi</Link>}
-            <Link href={stockLink(branch, item.barcode)}>Parça kaydı · {item.barcode}</Link>
+            {item.barcode && <Link href={stockLink(branch, item.barcode)}>Parça kaydı · {item.barcode}</Link>}
+            {item.kind === "gold_movement" && <Link href={goldLink(branch, item.recordId)}>Altın hareketi</Link>}
           </div>
         </li>)}
       </ul> : <div className={styles.state}>
-        <p>Bugün tedarikçi alımı, satış veya tam iade kaydı yok.</p>
+        <p>Bugün işlem kaydı yok.</p>
         <div className={styles.links}>
           {!cash && permissions.canOpenCash && <Link className={panel.primaryButton} href="/panel/kasa">Kasayı aç</Link>}
           {!productCount && permissions.canWriteCatalog &&

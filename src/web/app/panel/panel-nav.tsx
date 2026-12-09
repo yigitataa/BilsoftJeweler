@@ -6,6 +6,7 @@ import styles from "./panel.module.css";
 
 const destinations = [
   { href: "/panel", label: "Mağaza Özeti" },
+  { href: "/panel/raporlar", label: "Raporlar" },
   { href: "/panel/satis", label: "Hızlı Satış" },
   { href: "/panel/stok", label: "Stok" },
   { href: "/panel/kasa", label: "Kasa" },

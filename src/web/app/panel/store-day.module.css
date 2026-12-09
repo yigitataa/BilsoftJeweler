@@ -52,3 +52,5 @@
   font-weight: 600;
   text-underline-offset: .18em;
 }
+
+.detail { display: block; margin-top: 4px; }

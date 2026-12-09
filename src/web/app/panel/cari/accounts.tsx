@@ -51,15 +51,17 @@ export function Accounts({ query }: { query: PanelQuery }) {
   const { branch } = usePanelBranch();
   const supplier = branchValue(query, branch.id, "tedarikci", recordId);
   const purchase = supplier ? branchValue(query, branch.id, "alim", recordId) : undefined;
-  return <AccountsDesk supplier={supplier} purchase={purchase} key={`${supplier ?? ""}/${purchase ?? ""}`} />;
+  const party = supplier ?? branchValue(query, branch.id, "cari", recordId);
+  const entry = party ? branchValue(query, branch.id, "hareket", recordId) : undefined;
+  return <AccountsDesk party={party} purchase={purchase} entry={entry} key={`${party ?? ""}/${purchase ?? ""}/${entry ?? ""}`} />;
 }
 
-function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: string }) {
+function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { party?: string; purchase?: string; entry?: string }) {
   const { branch, expire, refreshSession } = usePanelBranch();
   const base = `/api/panel/branches/${branch.id}`;
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [products, setProducts] = useState<Product[]>([]);
-  const [partyId, setPartyId] = useState(supplier ?? "");
+  const [partyId, setPartyId] = useState(initialParty ?? "");
   const [loadedStatement, setStatement] = useState<Statement>();
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -68,12 +70,14 @@ function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: st
   const lifetime = useRef<AbortController | null>(null);
   const retries = useRef(new Map<string, string>());
   const purchaseRow = useRef<HTMLTableRowElement>(null);
+  const entryRow = useRef<HTMLTableRowElement>(null);
 
   useEffect(() => {
-    if (loadedStatement?.party.id === supplier && loadedStatement?.purchases.some(({ id }) => id === purchase)) {
+    if (loadedStatement?.party.id === initialParty && loadedStatement?.purchases.some(({ id }) => id === purchase)) {
       purchaseRow.current?.focus();
     }
-  }, [loadedStatement, purchase, supplier]);
+    if (loadedStatement?.party.id === initialParty) entryRow.current?.focus();
+  }, [loadedStatement, purchase, initialParty]);
 
   const request = useCallback(async <T,>(path: string, signal: AbortSignal, body?: object): Promise<T> => {
     const response = await fetch(base + path, {
@@ -261,6 +265,8 @@ function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: st
           </select></div>
         {reading && <p role="status">Ekstre yükleniyor…</p>}
         {statement && <div className={styles.stack}>
+          {focusedEntry && statement.party.id === initialParty && !statement.entries.some(({ id }) => id === focusedEntry) &&
+            <p role="alert" className={styles.error}>Cari hareket bu kartta bulunamadı.</p>}
           {customer && permissions.canManageAccounts && <DocumentDisclosure key={statement.party.id} label="Müşteri belge bilgileri">
             <CustomerBilling id={statement.party.id} />
           </DocumentDisclosure>}
@@ -274,7 +280,9 @@ function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: st
               <thead><tr><th>Hareket</th><th>Tarih</th><th>Kaynak referansı</th><th>Birim</th><th>Borç</th><th>Alacak</th><th>Kalan bakiye</th></tr></thead>
               <tbody>{statement.entries.length ? statement.entries.map((entry) => {
                 const unit = entry.unit === "TRY" ? "TL" : "g";
-                return <tr key={entry.id}><th scope="row">{entry.kind === "settlement"
+                return <tr key={entry.id} ref={entry.id === focusedEntry ? entryRow : undefined}
+                  tabIndex={entry.id === focusedEntry ? -1 : undefined}
+                  className={entry.id === focusedEntry ? styles.recordTarget : undefined}><th scope="row">{entry.kind === "settlement"
                   ? customer ? "Müşteri tahsilatı" : "Tedarikçi ödemesi" : entryNames[entry.kind]}</th>
                   <td>{dateText.format(new Date(entry.occurredAt))}</td><td><code>{entry.sourceId}</code>{entry.payment && <>
                     <br />{entry.payment.cashDayId
@@ -293,7 +301,7 @@ function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: st
               }) : <tr><td colSpan={7}>Cari hareket bulunamadı.</td></tr>}</tbody>
             </table>
           </div>
-          {purchase && party?.id === supplier && !statement.purchases.some(({ id }) => id === purchase) &&
+          {purchase && party?.id === initialParty && !statement.purchases.some(({ id }) => id === purchase) &&
             <p role="alert">Alım kaydı bu tedarikçide bulunamadı.</p>}
           {statement.purchases.length > 0 && <div className={accountStyles.tableScroll}>
             <table className={styles.table} aria-label="Tedarikçi alımları">

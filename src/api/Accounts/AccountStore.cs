@@ -176,14 +176,14 @@ internal sealed class AccountStore(NpgsqlDataSource dataSource, CashStore cash, 
             }
 
             var id = Guid.NewGuid();
+            var now = clock.UtcNow();
             var stock = await InventoryStore.ReceiveInTransactionAsync(transaction, subject, branchId,
-                new(input.ProductId, id, input.PhysicalGrams, input.MetalGrams), cancel);
+                new(input.ProductId, id, input.PhysicalGrams, input.MetalGrams), now, cancel);
             if (stock.Status != "created" || stock.Value is not { } received)
             {
                 return new(stock.Status == "replayed" ? "purchase_conflict" : stock.Status);
             }
 
-            var now = clock.UtcNow();
             var status = await RecordPurchaseAsync(transaction, subject, branchId, id, input.RequestId, input.SupplierId,
                 received.Id, input.Cost, input.CashAmount, now, cancel);
             if (status != "created")

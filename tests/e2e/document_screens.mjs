@@ -64,6 +64,15 @@ try {
   await button("Taslağı oluştur ve önizle").click();
   await page.getByRole("heading", { name: "Test e-Fatura", exact: true }).waitFor();
 
+  await page.goto(base + "/panel");
+  const pending = page.getByRole("region", { name: "Bekleyen ve hatalı e-belgeler" });
+  await pending.getByText("e-Fatura", { exact: true }).waitFor();
+  assert.equal(await pending.getByRole("listitem").count(), 1);
+  await pending.getByRole("link", { name: "İlgili satış" }).click();
+  await page.waitForURL((url) => url.pathname + url.search === paths.single);
+  await page.getByRole("heading", { name: "Satış detayı", exact: true }).waitFor();
+  console.log("Özette yalnız bekleyen e-Fatura vardı ve bağlantısı doğru satışa açıldı.");
+
   await page.goto(base + paths.purchase);
   await button("Ödeme fişi önizle").click();
   await receipt.getByText("Toplam 300,00 TL").waitFor();

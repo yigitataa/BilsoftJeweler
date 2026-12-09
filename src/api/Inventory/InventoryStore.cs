@@ -1,12 +1,13 @@
 using System.Data;
 using System.Globalization;
 using System.Text.Json.Serialization;
+using Bilsoft.Kuyumculuk.Api.Cash;
 using Npgsql;
 using static Bilsoft.Kuyumculuk.Api.DatabaseCommands;
 
 namespace Bilsoft.Kuyumculuk.Api.Inventory;
 
-internal sealed class InventoryStore(NpgsqlDataSource dataSource)
+internal sealed class InventoryStore(NpgsqlDataSource dataSource, CashClock clock)
 {
     private const string ProductColumns = "id, sku, name, category, fineness, sale_price_try";
     private const string PieceColumns = """
@@ -124,7 +125,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
             return new(permissions is null ? "not_found" : "forbidden");
         }
 
-        var result = await ReceiveInTransactionAsync(transaction, subject, branchId, input, cancellationToken);
+        var result = await ReceiveInTransactionAsync(transaction, subject, branchId, input, clock.UtcNow(), cancellationToken);
         if (result.Status == "created")
         {
             await transaction.CommitAsync(cancellationToken);
@@ -133,7 +134,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
     }
 
     internal static async Task<InventoryResult<ReceivedStock>> ReceiveInTransactionAsync(NpgsqlTransaction transaction,
-        string subject, long branchId, ReceiptInput input, CancellationToken cancellationToken)
+        string subject, long branchId, ReceiptInput input, DateTimeOffset occurredAt, CancellationToken cancellationToken)
     {
         StockPiece? piece = null;
         long pieceId = 0;
@@ -170,9 +171,9 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource)
         }
 
         await ExecuteAsync(transaction, cancellationToken, """
-            INSERT INTO inventory.stock_movement (branch_id, piece_id, kind, actor_subject)
-            VALUES ($1, $2, 'received', $3)
-            """, branchId, pieceId, subject);
+            INSERT INTO inventory.stock_movement (branch_id, piece_id, kind, actor_subject, occurred_at)
+            VALUES ($1, $2, 'received', $3, $4)
+            """, branchId, pieceId, subject, occurredAt);
         return new("created", new(pieceId, piece));
     }
 

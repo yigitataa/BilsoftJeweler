@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
 } from "react";
@@ -33,6 +33,10 @@ const branchStorage = "bilsoft-panel-branch";
 export function PanelSession({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const query = useSearchParams();
+  const reportQuery = pathname === "/panel/raporlar" ? query.toString() : "";
+  const requestedBranch = pathname === "/panel/raporlar" ? query.get("sube") : null;
+  const [leavingQuery, setLeavingQuery] = useState<string>();
   const [session, setSession] = useState<Session>({ kind: "loading" });
   const [selected, select] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
@@ -148,6 +152,19 @@ export function PanelSession({ children }: { children: ReactNode }) {
     }
   }
 
+  const reportBranch = leavingQuery !== reportQuery && session.kind === "active"
+    ? session.branches.find(({ id }) => id === requestedBranch) : undefined;
+  const reportBranchId = reportBranch?.id;
+  useEffect(() => {
+    if (reportBranchId) {
+      sessionStorage.setItem(branchStorage, reportBranchId);
+      select(reportBranchId);
+    }
+  }, [reportBranchId]);
+  useEffect(() => {
+    if (leavingQuery !== undefined && leavingQuery !== reportQuery) setLeavingQuery(undefined);
+  }, [leavingQuery, reportQuery]);
+
   if (session.kind !== "active") {
     const loginError = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("oturum");
     return (
@@ -167,7 +184,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
                     {session.kind === "expired" ? "Oturumunuz sona erdi. Devam etmek için yeniden giriş yapın." :
                       (loginError && Object.hasOwn(loginErrors, loginError) ? loginErrors[loginError] : "Devam etmek için giriş yapın.")}
                   </p>
-                  <a className={styles.primaryButton} href={`/api/panel/login?returnTo=${encodeURIComponent(pathname)}`}>
+                  <a className={styles.primaryButton} href={`/api/panel/login?returnTo=${encodeURIComponent(reportQuery ? `${pathname}?${reportQuery}` : pathname)}`}>
                     {session.kind === "expired" ? "Yeniden giriş yap" : "Giriş yap"}
                   </a>
                 </>
@@ -179,7 +196,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
     );
   }
 
-  const branch = session.branches.find(({ id }) => id === selected) ?? session.branches[0];
+  const branch = reportBranch ?? session.branches.find(({ id }) => id === selected) ?? session.branches[0];
 
   return (
     <div className={styles.shell}>
@@ -198,6 +215,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
                 if (!session.branches.some((allowed) => allowed.id === id)) return;
                 sessionStorage.setItem(branchStorage, id);
                 select(id);
+                if (reportQuery) setLeavingQuery(reportQuery);
                 if (window.location.search || window.location.hash) router.replace(pathname, { scroll: false });
               }}>
                 {session.branches.map(({ id, slug }) => <option key={id} value={id}>{slug}</option>)}

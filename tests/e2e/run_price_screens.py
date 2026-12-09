@@ -79,6 +79,8 @@ CASES.update({
     "PANEL-10[cash]": "Has gram borcunun TL karşılığıyla kapatılması ve ekstre bağlantısı.",
     "PANEL-10[gold]": "Has gram borcunun fiziksel altınla kapatılması ve kaynak parti.",
 })
+CASES["PANEL-12-RECONCILE[1366x768]"] = "Dört parça, iki satırlı satış ve tam iade sonrası beş raporun kaynak bağlantıları."
+CASES["PANEL-12[states,branch-2]"] = "Raporun boş ve 503 durumları, tarih aralığı, yetkili ve yabancı şube."
 CASES["PANEL-11[1366x768]"] = "Tek yönetici, satış fişi ve Chrome yazdırma çıktısı, test e-belgesi, tedarikçi fişi ve gelen belge bağlantısı."
 CASES["PANEL-09C-PURCHASE[return]"] = "Teslim edilmiş stok parçası aynı alış satırından tedarikçiye iade edilir."
 CASES["PANEL-09B-LOGIN[legacy-certificate]"] = "Normal Chrome'da eski sağlayıcının kendinden imzalı sertifikası reddedilir."
@@ -184,7 +186,7 @@ def run_case(case, evidence):
 def run_panel_case(case, evidence):
     production = case in ("P03-PRODUCTION", "PANEL-09B-LOGIN[production]")
     documents = case.startswith("PANEL-11")
-    store_day = case.startswith(("PANEL-09B", "PANEL-09C", "PANEL-10", "PANEL-11")) and not case.endswith("[legacy-certificate]")
+    store_day = case.startswith(("PANEL-09B", "PANEL-09C", "PANEL-10", "PANEL-11", "PANEL-12")) and not case.endswith("[legacy-certificate]")
     with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
         with panel_fixture(directory, web_server, production_api=production, market=case.startswith("PANEL-MARKET"),
                            roles=case.startswith("PANEL-ROLES") or case.endswith("[legacy-certificate]"),
@@ -221,7 +223,7 @@ def run_panel_case(case, evidence):
                 script = "document_screens"
             elif case.startswith("PANEL-10"):
                 script = "payment_screens"
-            elif case.startswith(("PANEL-09B", "PANEL-09C")):
+            elif case.startswith(("PANEL-09B", "PANEL-09C", "PANEL-12")):
                 script = "store_day_screens"
             elif case.startswith("PANEL-ROLES"):
                 script = "role_screens"

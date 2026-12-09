@@ -14,6 +14,17 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
         id, business_date, opening_amount, opened_by, opened_at, closed_at, closed_by, counted_amount,
         closing_expected_amount, closing_card_amount, reopen_count
         """;
+    internal const string SignedCash = """
+        CASE WHEN m.kind IN ('cash_in', 'sale_cash', 'customer_collection', 'exchange_cash_in', 'exchange_reverse_in', 'fx_sell')
+             THEN m.amount
+             WHEN m.kind IN ('cash_out', 'expense', 'refund_cash', 'purchase_cash', 'supplier_payment', 'gold_purchase',
+                           'exchange_cash_out', 'exchange_reverse_out', 'fx_buy', 'fine_payment')
+             THEN -m.amount ELSE 0 END
+        """;
+    internal const string SignedCard = """
+        CASE WHEN m.kind IN ('card_in', 'sale_card') THEN m.amount WHEN m.kind = 'refund_card' THEN -m.amount ELSE 0 END
+        """;
+
     private const string MovementColumns = "id, day_id, kind, amount, reason, operation_reference, actor_subject, occurred_at";
 
     public async Task<CashSnapshot?> ReadAsync(string subject, long branchId, CancellationToken cancel, Guid? dayId = null)
@@ -48,8 +59,45 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
         }
 
         var totals = await GetTotalsAsync(transaction, branchId, day, cancel);
-        return new(day.BusinessDate, day.ClosedAt is null, CashAmounts.Format(totals.Expected));
+        return ToSummary(day, totals);
     }
+
+    internal static async Task<List<CashDaySummary>> ReadRangeAsync(NpgsqlTransaction transaction, long branchId,
+        DateOnly from, DateOnly to, CancellationToken cancel)
+    {
+        var days = new List<CashDaySummary>();
+        await using var command = Command(transaction, $"""
+            SELECT {DayColumns}, opening_amount + totals.cash_delta, totals.card
+            FROM cash.register_day d
+            CROSS JOIN LATERAL (
+                SELECT COALESCE(sum({SignedCash}), 0) AS cash_delta, COALESCE(sum({SignedCard}), 0) AS card
+                FROM cash.movement m WHERE m.branch_id = d.branch_id AND m.day_id = d.id
+            ) totals
+            WHERE d.branch_id = $1 AND d.business_date BETWEEN $2 AND $3
+            ORDER BY d.business_date DESC
+            """, branchId, from, to);
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        while (await reader.ReadAsync(cancel))
+        {
+            var day = ReadDay(reader);
+            var totals = day.ClosedAt is null ? new CashTotals(reader.GetDecimal(11), reader.GetDecimal(12))
+                : new CashTotals(day.ClosingExpected!.Value, day.ClosingCard!.Value);
+            days.Add(ToSummary(day, totals));
+        }
+        return days;
+    }
+
+    private static CashDaySummary ToSummary(DayRow day, CashTotals totals) =>
+        new(day.Id, day.BusinessDate, day.ClosedAt is null, CashAmounts.Format(totals.Expected),
+            CashAmounts.Format(totals.Card), CashAmounts.Format(day.Opening),
+            day.Counted is { } counted ? CashAmounts.Format(counted) : null,
+            day.Counted is { } actual ? CashAmounts.Format(actual - totals.Expected) : null, day.ReopenCount);
+
+    internal static CashReopening ReadReopening(NpgsqlDataReader reader) =>
+        new(reader.GetInt32(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetString(2),
+            CashAmounts.Format(reader.GetDecimal(3)), CashAmounts.Format(reader.GetDecimal(4)),
+            CashAmounts.Format(reader.GetDecimal(5)), reader.GetFieldValue<DateTimeOffset>(6), reader.GetString(7),
+            CashAmounts.Format(reader.GetDecimal(3) - reader.GetDecimal(4)));
 
     private static Task<CashTotals> GetTotalsAsync(NpgsqlTransaction transaction, long branchId, DayRow day,
         CancellationToken cancel) =>
@@ -367,15 +415,9 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
     private static async Task<CashTotals> ReadTotalsAsync(NpgsqlTransaction transaction, long branchId, DayRow day,
         CancellationToken cancel)
     {
-        await using var command = Command(transaction, """
-            SELECT COALESCE(sum(CASE
-                WHEN kind IN ('cash_in', 'sale_cash', 'customer_collection', 'exchange_cash_in', 'exchange_reverse_in', 'fx_sell') THEN amount
-                WHEN kind IN ('cash_out', 'expense', 'refund_cash', 'purchase_cash', 'supplier_payment', 'gold_purchase',
-                              'exchange_cash_out', 'exchange_reverse_out', 'fx_buy', 'fine_payment') THEN -amount ELSE 0 END), 0),
-                   COALESCE(sum(CASE
-                WHEN kind IN ('card_in', 'sale_card') THEN amount
-                WHEN kind = 'refund_card' THEN -amount ELSE 0 END), 0), count(*)
-            FROM cash.movement WHERE branch_id = $1 AND day_id = $2
+        await using var command = Command(transaction, $"""
+            SELECT COALESCE(sum({SignedCash}), 0), COALESCE(sum({SignedCard}), 0), count(*)
+            FROM cash.movement m WHERE m.branch_id = $1 AND m.day_id = $2
             """, branchId, day.Id);
         await using var reader = await command.ExecuteReaderAsync(cancel);
         await reader.ReadAsync(cancel);
@@ -412,9 +454,7 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
             await using var reader = await command.ExecuteReaderAsync(cancel);
             while (await reader.ReadAsync(cancel))
             {
-                reopenings.Add(new(reader.GetInt32(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetString(2),
-                    CashAmounts.Format(reader.GetDecimal(3)), CashAmounts.Format(reader.GetDecimal(4)),
-                    CashAmounts.Format(reader.GetDecimal(5)), reader.GetFieldValue<DateTimeOffset>(6), reader.GetString(7)));
+                reopenings.Add(ReadReopening(reader));
             }
         }
         return ToDay(day, totals, movements, reopenings);

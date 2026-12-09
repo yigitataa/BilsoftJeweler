@@ -10,7 +10,7 @@ internal sealed partial class PaymentStore
     private const string CurrencyColumns = """
         id, day_id, kind, unit, quantity, amount_try, rate, observed_at, rate_source, sale_id, refund_id, occurred_at, actor_subject
         """;
-    private const string SignedCurrency = "CASE WHEN kind IN ('buy', 'sale') THEN quantity ELSE -quantity END";
+    internal const string SignedCurrency = "CASE WHEN kind IN ('buy', 'sale') THEN quantity ELSE -quantity END";
 
     internal Task<PaymentResult<CurrencySnapshot>> CurrencyAsync(string subject, long branchId, CancellationToken cancel) =>
         InBranchAsync<CurrencySnapshot>(subject, branchId, null, async (transaction, access) =>

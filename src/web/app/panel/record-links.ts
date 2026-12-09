@@ -14,8 +14,12 @@ function recordLink(path: string, branch: string, values: Record<string, string>
 
 export const stockLink = (branch: string, barcode: string) => recordLink("stok", branch, { barkod: barcode });
 export const saleLink = (branch: string, sale: string) => recordLink("satis", branch, { satis: sale });
-export const cashLink = (branch: string, day: string, movement: string) =>
-  recordLink("kasa", branch, { gun: day, hareket: movement });
+export const cashLink = (branch: string, day: string, movement?: string) =>
+  recordLink("kasa", branch, movement ? { gun: day, hareket: movement } : { gun: day });
+export const accountLink = (branch: string, party: string, entry?: string) =>
+  recordLink("cari", branch, entry ? { cari: party, hareket: entry } : { cari: party });
+export const goldLink = (branch: string, movement: string) => recordLink("altin", branch, { hareket: movement });
+export const currencyLink = (branch: string, movement: string) => recordLink("odemeler", branch, { hareket: movement });
 export const purchaseLink = (branch: string, supplier: string, purchase: string) =>
   recordLink("cari", branch, { tedarikci: supplier, alim: purchase });
 export const newProductLink = (branch: string) => recordLink("stok", branch, { islem: "kart" });

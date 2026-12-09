@@ -128,11 +128,12 @@ internal sealed class PurchaseDocumentStore(AccountStore accounts, CashClock clo
     private async Task<string> ReceiveAsync(NpgsqlTransaction transaction, long branchId, string subject,
         PurchaseDocument document, CancellationToken cancel)
     {
+        var now = clock.UtcNow();
         long firstPiece = 0;
         foreach (var line in document.Lines)
         {
             var stock = await InventoryStore.ReceiveInTransactionAsync(transaction, subject, branchId,
-                new(line.ProductId, line.Id, DecimalValue(line.PhysicalGrams), DecimalValue(line.MetalGrams)), cancel);
+                new(line.ProductId, line.Id, DecimalValue(line.PhysicalGrams), DecimalValue(line.MetalGrams)), now, cancel);
             if (stock.Status != "created" || stock.Value is not { } received)
             {
                 return stock.Status == "replayed" ? "receipt_conflict" : stock.Status;
@@ -147,7 +148,7 @@ internal sealed class PurchaseDocumentStore(AccountStore accounts, CashClock clo
                 """, branchId, document.Id, line.Id, received.Id);
         }
         return await accounts.RecordPurchaseAsync(transaction, subject, branchId, document.Id, document.Id,
-            document.SupplierId, firstPiece, DecimalValue(document.Total), DecimalValue(document.CashAmount), clock.UtcNow(), cancel);
+            document.SupplierId, firstPiece, DecimalValue(document.Total), DecimalValue(document.CashAmount), now, cancel);
     }
 
     public Task<AccountResult<PurchaseDocument>> ReturnAsync(string subject, long branchId, Guid id, Guid lineId, CancellationToken cancel) =>
