@@ -12,7 +12,7 @@ internal sealed record CashMovement(Guid Id, long BranchId, Guid DayId, DateOnly
     string Kind, string Amount, string Reason, string Reference, string ActorSubject, DateTimeOffset OccurredAt);
 internal sealed record CashReconciliation(string ExpectedCash, string CountedCash, string Difference);
 internal sealed record CashResult<T>(string Status, T? Value = default, DateOnly? BusinessDate = null,
-    CashReconciliation? Reconciliation = null) where T : class;
+    CashReconciliation? Reconciliation = null, string? Confirmation = null) where T : class;
 
 internal sealed record CashMovementInput(Guid Id, string Kind, decimal Amount, string Reason, string Reference);
 

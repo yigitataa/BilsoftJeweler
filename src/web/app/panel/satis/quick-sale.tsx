@@ -10,6 +10,8 @@ import { branchValue, cashLink, recordId, saleLink, stockLink, type PanelQuery }
 import { stockBarcode } from "../stok/code128";
 import { decimalInput, paymentErrors, type PaymentLine, type PaymentSettings } from "../odemeler/payment-api";
 import { newTender, PaymentBreakdown, SplitEditor, type SplitQuote, type Tender } from "./split-payment";
+import { DocumentDisclosure, SaleDocument } from "../belgeler/e-documents";
+import { ReceiptButton } from "../belgeler/receipt-preview";
 import saleStyles from "./sale.module.css";
 
 type Permissions = { canSell: boolean; canReturn: boolean };
@@ -466,6 +468,10 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
             {details.balance && !details.refund && <div><dt>Kapanacak cari borç</dt>
               <dd>{decimalText(details.balance.due, "TL")}</dd></div>}
           </dl>
+          <ReceiptButton sale id={details.sale.id} label="Satış fişi önizle" />
+          <DocumentDisclosure key={details.sale.id} label="e-Fatura / e-Arşiv">
+            <SaleDocument id={details.sale.id} refunded={Boolean(details.refund)} />
+          </DocumentDisclosure>
           {details.sale.payments && <PaymentBreakdown payments={details.sale.payments} branchId={branch.id} cashDayId={details.sale.cashDayId} />}
           {details.sale.lines.length === 1 &&
             <Link className={styles.recordLink} href={stockLink(branch.id, details.sale.barcode)}>Parça kaydı</Link>}

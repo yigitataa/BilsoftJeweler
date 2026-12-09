@@ -6,6 +6,9 @@ import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
 import styles from "../panel.module.css";
 import { branchValue, cashLink, purchaseLink, recordId, stockLink, type PanelQuery } from "../record-links";
+import { CustomerBilling } from "../belgeler/document-settings";
+import { DocumentDisclosure } from "../belgeler/e-documents";
+import { ReceiptButton } from "../belgeler/receipt-preview";
 import accountStyles from "./accounts.module.css";
 import { FineSettlementForm, type FineSource } from "./fine-settlement";
 import { PurchaseDocuments } from "./purchase-documents";
@@ -258,6 +261,9 @@ function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: st
           </select></div>
         {reading && <p role="status">Ekstre yükleniyor…</p>}
         {statement && <div className={styles.stack}>
+          {customer && permissions.canManageAccounts && <DocumentDisclosure key={statement.party.id} label="Müşteri belge bilgileri">
+            <CustomerBilling id={statement.party.id} />
+          </DocumentDisclosure>}
           <dl className={styles.ledger}>
             <div><dt>TL bakiye</dt><dd data-testid="account-try">{decimalText(statement.balanceTry, "TL")}</dd></div>
             <div><dt>Has gram bakiye</dt><dd data-testid="account-grams">{decimalText(statement.balanceFineGrams, "g")}</dd></div>
@@ -280,7 +286,10 @@ function AccountsDesk({ supplier, purchase }: { supplier?: string; purchase?: st
                     {entry.payment && <><br />{entry.payment.amountTry && entry.payment.rate
                       ? `TL ödeme ${decimalText(entry.payment.amountTry, "TL")} · kur ${decimalText(entry.payment.rate, "TL / has g")}`
                       : "Fiziksel altın ödemesi"}</>}</td>
-                  <td>{decimalText(entry.debit, unit)}</td><td>{decimalText(entry.credit, unit)}</td><td>{decimalText(entry.balance, unit)}</td></tr>;
+                  <td>{decimalText(entry.debit, unit)}</td><td>{decimalText(entry.credit, unit)}</td><td>{decimalText(entry.balance, unit)}
+                    {(entry.kind === "settlement" || entry.kind === "fine_settlement") && <><br />
+                      <ReceiptButton id={entry.id} label={customer ? "Tahsilat fişi önizle" : "Ödeme fişi önizle"} /></>}
+                  </td></tr>;
               }) : <tr><td colSpan={7}>Cari hareket bulunamadı.</td></tr>}</tbody>
             </table>
           </div>

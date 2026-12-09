@@ -51,6 +51,13 @@ internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, Cas
         return new("found", new(sale.Receipt, refund, balance));
     }
 
+    internal static async Task<SaleReceipt?> ReadReceiptAsync(NpgsqlTransaction transaction, long branchId, Guid saleId,
+        CancellationToken cancel)
+    {
+        var sale = await FindSaleAsync(transaction, branchId, saleId, byRequest: false, cancel);
+        return sale is { IsExchange: false } ? sale.Receipt : null;
+    }
+
     public async Task<SaleResult<SalePaymentQuote>> QuotePaymentsAsync(string subject, long branchId, decimal total,
         Guid? customerId, SalePaymentInput input, CancellationToken cancel)
     {

@@ -79,6 +79,7 @@ CASES.update({
     "PANEL-10[cash]": "Has gram borcunun TL karşılığıyla kapatılması ve ekstre bağlantısı.",
     "PANEL-10[gold]": "Has gram borcunun fiziksel altınla kapatılması ve kaynak parti.",
 })
+CASES["PANEL-11[1366x768]"] = "Tek yönetici, satış fişi ve Chrome yazdırma çıktısı, test e-belgesi, tedarikçi fişi ve gelen belge bağlantısı."
 CASES["PANEL-09C-PURCHASE[return]"] = "Teslim edilmiş stok parçası aynı alış satırından tedarikçiye iade edilir."
 CASES["PANEL-09B-LOGIN[legacy-certificate]"] = "Normal Chrome'da eski sağlayıcının kendinden imzalı sertifikası reddedilir."
 CASES["PANEL-09B-LOGIN[production]"] = "Loopback OIDC akışı sentetik belirteç üretir ve üretim API'si panel oturumunu reddeder."
@@ -182,11 +183,12 @@ def run_case(case, evidence):
 
 def run_panel_case(case, evidence):
     production = case in ("P03-PRODUCTION", "PANEL-09B-LOGIN[production]")
-    store_day = case.startswith(("PANEL-09B", "PANEL-09C", "PANEL-10")) and not case.endswith("[legacy-certificate]")
+    documents = case.startswith("PANEL-11")
+    store_day = case.startswith(("PANEL-09B", "PANEL-09C", "PANEL-10", "PANEL-11")) and not case.endswith("[legacy-certificate]")
     with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
         with panel_fixture(directory, web_server, production_api=production, market=case.startswith("PANEL-MARKET"),
                            roles=case.startswith("PANEL-ROLES") or case.endswith("[legacy-certificate]"),
-                           store_day=store_day) as (db, provider, api, web):
+                           store_day=store_day, documents=documents) as (db, provider, api, web):
             http(api, "/health/ready", 200, {"status": "ready"})
             if case in ("P03-BRANCHES", "P03-PUBLISH", "P03-CONFLICT", "P03-RATE[connection]", "P03-READ") or case.startswith("PANEL-ROLES"):
                 db.seed_rate()
@@ -211,7 +213,13 @@ def run_panel_case(case, evidence):
             }
             print(f"Next.js: production; Kestrel: {'Production' if production else 'Testing/JWT'}; "
                   f"PostgreSQL ve {'loopback HTTP' if store_day else 'HTTPS'} OIDC sentetik.", flush=True)
-            if case.startswith("PANEL-10"):
+            if documents:
+                from document_samples import seed_document_samples
+                from panel_fixture import BUSINESS_ADMIN
+                refresh_commerce_rates(db)
+                env["PANEL_DOCUMENT_PATHS"] = json.dumps(seed_document_samples(api, provider.jwt(BUSINESS_ADMIN)))
+                script = "document_screens"
+            elif case.startswith("PANEL-10"):
                 script = "payment_screens"
             elif case.startswith(("PANEL-09B", "PANEL-09C")):
                 script = "store_day_screens"

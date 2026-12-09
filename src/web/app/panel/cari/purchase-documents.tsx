@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { DocumentDisclosure, IncomingDocument } from "../belgeler/e-documents";
 import { decimalText } from "../decimal-text";
 import panel from "../panel.module.css";
 import { stockLink } from "../record-links";
@@ -225,6 +226,9 @@ export function PurchaseDocuments({ branch, suppliers, products, canWrite, initi
           </tr>)}</tbody>
         </table>
       </div>}
+      {canWrite && document?.status === "received" && <DocumentDisclosure key={document.id} label="Gelen e-belge">
+        <IncomingDocument id={document.id} />
+      </DocumentDisclosure>}
       {document && <p>Belge toplamı <strong>{decimalText(document.total, "TL")}</strong></p>}
       {canWrite && document && revision !== undefined && <div className={styles.formRow}>
         {document.status === "draft" && <button type="button" className={panel.primaryButton}

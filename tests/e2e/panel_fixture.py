@@ -26,6 +26,7 @@ from postgres_pricing import API, ROOT, TESTS, BUSINESS_A, BUSINESS_B, Blocked, 
 sys.path.insert(0, str(ROOT / "scripts"))
 from local_ports import API_PORT, WEB_PORT, PortConflict, ensure_bind, prepare_ports
 from store_day_samples import seed_store_day_samples
+from document_samples import seed_document_samples
 
 
 AUDIENCE = "bilsoft-panel-fixture"
@@ -190,7 +191,7 @@ class ProviderHandler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def panel_fixture(directory, web_server, *, production_api=False, ports=None, market=False, roles=False, store_day=False):
+def panel_fixture(directory, web_server, *, production_api=False, ports=None, market=False, roles=False, store_day=False, documents=False):
     if not API.is_file() or (not production_api and not TESTS.is_file()) or not (ROOT / "src/web/.next/BUILD_ID").is_file():
         raise Blocked("Release API, test hostu ve Next.js üretim derlemeleri gerekli.")
     db = Cluster(directory)
@@ -248,6 +249,8 @@ def panel_fixture(directory, web_server, *, production_api=False, ports=None, ma
                 PanelFixture__SigningKey=base64.b64encode(provider.key).decode(),
                 PanelFixture__ApiUrl=f"http://127.0.0.1:{api_port}",
             )
+            if documents:
+                db.env.update(Documents__SyntheticEnabled="true", Documents__SyntheticScenario="timeout-after-send")
             if market:
                 db.env.update(PanelFixture__MarketDirectory=str(directory),
                               JewelleryPrices__XAU_QUARTER__Approved="true",
@@ -300,8 +303,9 @@ if __name__ == "__main__":
     parser.add_argument("--roles", action="store_true", help="Tek İşletme Yöneticisi")
     parser.add_argument("--store-day", action="store_true", help="09B mağaza günü ve normal Chrome girişi")
     parser.add_argument("--payments", action="store_true", help="10 sentetik ödeme kurları ve normal Chrome girişi")
+    parser.add_argument("--documents", action="store_true", help="11 sentetik e-belge ve normal Chrome girişi")
     args = parser.parse_args()
-    store_day = args.store_day or args.samples or args.payments
+    store_day = args.store_day or args.samples or args.payments or args.documents
     from run_price_screens import web_server
 
     try:
@@ -313,16 +317,20 @@ if __name__ == "__main__":
             prepare_ports(ports)
         with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
             with panel_fixture(directory, web_server, ports=ports, market=args.market, roles=args.roles,
-                               store_day=store_day) as (db, provider, api, web):
+                               store_day=store_day, documents=args.documents) as (db, provider, api, web):
                 if args.samples:
                     seed_store_day_samples(api, provider.jwt(BUSINESS_ADMIN))
-                refresh_manual_rates(db, args.market, args.payments)
-                panel = "/odemeler" if args.payments else "" if store_day else "/kullanicilar" if args.roles else "/fiyatlar" if args.market else "/altin"
+                refresh_manual_rates(db, args.market, args.payments or args.documents)
+                if args.documents:
+                    paths = seed_document_samples(api, provider.jwt(BUSINESS_ADMIN))
+                    print(f"Karma satış {web}{paths['sale']}\nİkinci satış {web}{paths['single']}\n"
+                          f"Tedarikçi alımı ve ödeme {web}{paths['purchase']}", flush=True)
+                panel = "/belgeler" if args.documents else "/odemeler" if args.payments else "" if store_day else "/kullanicilar" if args.roles else "/fiyatlar" if args.market else "/altin"
                 print(f"Panel {web}/panel{panel}\nTV {web}/tv\nVitrin {web}/vitrin\nAPI {api}\nSentetik sağlayıcı {provider.issuer}\n"
                       "Durdurmak için Ctrl+C.", flush=True)
                 while True:
                     time.sleep(35)
-                    refresh_manual_rates(db, args.market, args.payments)
+                    refresh_manual_rates(db, args.market, args.payments or args.documents)
     except PortConflict as error:
         print(error, file=sys.stderr)
         sys.exit(1)

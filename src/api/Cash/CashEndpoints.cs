@@ -61,11 +61,12 @@ internal static class CashEndpoints
     private static Task<IResult> CloseAsync(long branchId, Guid dayId, CloseRequest request, HttpContext context) =>
         UseStoreAsync(context, async (store, subject, cancel) =>
         {
-            if (request.ReopenCount is < 0 || !CashAmounts.TryReadCount(request.CountedCash, out var counted))
+            if (request.ReopenCount is < 0 || !CashAmounts.TryReadCount(request.CountedCash, out var counted) ||
+                request.Confirmation is { } confirmation && (confirmation.Length != 64 || !confirmation.All(Uri.IsHexDigit)))
             {
                 return Results.BadRequest(new { status = "invalid_count" });
             }
-            return Result(await store.CloseAsync(subject, branchId, dayId, counted, request.ReopenCount ?? 0, cancel));
+            return Result(await store.CloseAsync(subject, branchId, dayId, counted, request.ReopenCount ?? 0, request.Confirmation, cancel));
         });
 
     private static async Task<IResult> UseStoreAsync(HttpContext context,
@@ -100,7 +101,8 @@ internal static class CashEndpoints
         "replayed" or "closed" or "reopened" => Results.Ok(result.Value),
         "forbidden" => Results.StatusCode(StatusCodes.Status403Forbidden),
         "not_found" => Results.NotFound(),
-        "day_already_exists" or "previous_day_open" or "cash_closed" or "movement_conflict" or "count_mismatch" or
+        "count_mismatch" => Results.Conflict(new { result.Status, result.BusinessDate, result.Reconciliation, result.Confirmation }),
+        "day_already_exists" or "previous_day_open" or "cash_closed" or "movement_conflict" or
             "cash_changed" or "reopen_day_mismatch" =>
             Results.Conflict(new { result.Status, result.BusinessDate, result.Reconciliation }),
         _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
@@ -109,5 +111,5 @@ internal static class CashEndpoints
     private sealed record OpenRequest(string? OpeningAmount);
     private sealed record MovementRequest(Guid RequestId, string? Kind, string? Amount, string? Reason, string? Reference);
     private sealed record ReopenRequest(int? ReopenCount);
-    private sealed record CloseRequest(string? CountedCash, int? ReopenCount);
+    private sealed record CloseRequest(string? CountedCash, int? ReopenCount, string? Confirmation);
 }

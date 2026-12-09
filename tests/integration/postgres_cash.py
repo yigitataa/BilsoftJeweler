@@ -12,6 +12,7 @@ from postgres_pricing import APP_ROLE, MIGRATION_ROLE, ROOT, TESTS, Blocked, Clu
 
 NEW_MIGRATION = "db/migrations/004_cash_register.sql"
 REOPEN_MIGRATION = "db/migrations/011_cash_reopening.sql"
+CONFIRMATION_MIGRATION = "db/migrations/015_cash_count_confirmation.sql"
 
 
 def call(api, path="", status=200, *, branch=1, subject="fixture-a", data=None):
@@ -32,9 +33,11 @@ def move(api, day, data, status=201, **kwargs):
     return call(api, f"/{day['id']}/movements", status, data=data, **kwargs)
 
 
-def close(api, day, count, status=200, **kwargs):
-    return call(api, f"/{day['id']}/close", status,
-                data={"countedCash": count, "reopenCount": day.get("reopenCount", 0)}, **kwargs)
+def close(api, day, count, status=200, *, confirmation=None, **kwargs):
+    payload = {"countedCash": count, "reopenCount": day.get("reopenCount", 0)}
+    if confirmation is not None:
+        payload["confirmation"] = confirmation
+    return call(api, f"/{day['id']}/close", status, data=payload, **kwargs)
 
 
 def reopen(api, day, status=200, **kwargs):
@@ -359,6 +362,62 @@ def reopening_permissions(db, api, clockfile):
     equal("Eski gün korunur, yeni iş gününde olağan açılış çalışır", "2|1|1|0", counts(db))
 
 
+def confirmed_shortage(db, api):
+    day = start(api)
+    mismatch = close(api, day, "1990", 409)
+    equal("İlk kapanış farkı", {"expectedCash": "2000.00", "countedCash": "1990.00", "difference": "-10.00"},
+          mismatch["reconciliation"])
+    equal("İlk istekte kapanış ve hareket yok", "1|1|0|0", counts(db))
+    close(api, day, "1990", 400, confirmation="invalid")
+    close(api, day, "1990", 403, confirmation=mismatch["confirmation"], subject="fixture-cashier")
+    close(api, day, "1990", 404, confirmation=mismatch["confirmation"], subject="fixture-b")
+    close(api, day, "1989", 409, confirmation=mismatch["confirmation"])
+    move(api, day, movement("cash_in", "5.00"))
+    changed = close(api, day, "1990", 409, confirmation=mismatch["confirmation"])
+    equal("Eski onayla kapanmaz, güncel fark gelir", "count_mismatch", changed["status"])
+    equal("Güncel beklenen ve fark", ["2005.00", "-15.00"],
+          [changed["reconciliation"]["expectedCash"], changed["reconciliation"]["difference"]])
+    move(api, day, movement("cash_in", "1.00"))
+    move(api, day, movement("cash_out", "1.00"))
+    current = close(api, day, "1990", 409, confirmation=changed["confirmation"])
+    equal("Toplamı değiştirmeyen hareketlerde de yeniden onay", "count_mismatch", current["status"])
+    with ThreadPoolExecutor(max_workers=2) as threads:
+        replies = list(threads.map(
+            lambda _: close(api, day, "1990.00", None, confirmation=current["confirmation"]), range(2)))
+    equal("Eşzamanlı onaylardan biri kapanır", [200, 409], sorted(status for status, _ in replies))
+    saved = next(body for status, body in replies if status == 200)
+    equal("Beklenen, sayılan ve kapatan ayrı kaydedildi", ["2005.00", "1990.00", "fixture-a"],
+          [saved["expectedCash"], saved["countedCash"], saved["closedBy"]])
+    equal("Onay ticari hareket eklemez", "1|0|1|3", counts(db))
+    reopened = reopen(api, saved)
+    history = reopened["reopenings"][0]
+    equal("Yeniden açınca fark geçmişte kalır", ["2005.00", "1990.00", "fixture-a"],
+          [history["expectedCash"], history["countedCash"], history["closedBy"]])
+    stale = close(api, reopened, "1990", 409, confirmation=current["confirmation"])
+    equal("Yeniden açılan gün yeni onay ister", "count_mismatch", stale["status"])
+
+
+def confirmation_upgrade(db):
+    db.migrate(cash_count_confirmation=False)
+    fixtures(db)
+    with db.api(fixture=True) as (api, _):
+        day = start(api)
+        closed = close(api, day, "2000")
+        reopened = reopen(api, closed)
+        legacy = reopened["reopenings"]
+        close(api, reopened, "2000")
+        db.file(CONFIRMATION_MIGRATION, MIGRATION_ROLE)
+        saved = call(api)["day"]
+        equal("014 kapanışı ve geçmiş tutarı korundu", [day["id"], "2000.00", "2000.00", legacy],
+              [saved["id"], saved["countedCash"], saved["expectedCash"], saved["reopenings"]])
+        reopened = reopen(api, saved)
+        mismatch = close(api, reopened, "2010", 409)
+        equal("Fazla sayım ilk istekte kapanmaz", "10.00", mismatch["reconciliation"]["difference"])
+        accepted = close(api, reopened, "2010", confirmation=mismatch["confirmation"])
+        equal("Fazla sayım onayla kapanır", ["2000.00", "2010.00"],
+              [accepted["expectedCash"], accepted["countedCash"]])
+
+
 BAD_INPUT = {"C05-INPUT[-1]": "-1", "C05-INPUT[0.001]": "0.001", "C05-INPUT[1000000000000]": "1000000000000"}
 CASES = {
     "C05-MIGRATION[empty]": "001–004 boş PostgreSQL kümesine uygulanır.",
@@ -375,6 +434,8 @@ CASES = {
     "C11-REOPEN[upgrade]": "Eski kapanış yükseltme sonrası aynı kayıtla yeniden açılır. Nakit, POS ve önceki sayım korunur.",
     "C11-REOPEN[parallel]": "Tek eşzamanlı açılış, eski istek reddi, hareket sonrası yeni sayım ve iki geçmiş kayıt.",
     "C11-REOPEN[permission-midnight]": "Oturum, izin, şube ve İstanbul iş günü sınırı korunur.",
+    "C15-CONFIRM[shortage,1990TRY]": "İlk istek 409, değişen kasa yeniden onay ister, ikinci onayla kapanır ve geçmişte fark korunur.",
+    "C15-MIGRATION[existing,surplus]": "014 kapanışı ve geçmişi korunur. 015 sonrası 10 TL fazla sayım ikinci onayla kapanır.",
     **{case: f"{value} açılış tutarı reddedilir." for case, value in BAD_INPUT.items()},
 }
 
@@ -388,6 +449,9 @@ def run_case(case):
             db.create_database()
             if case == "C05-MIGRATION[existing]":
                 existing(db)
+                return
+            if case == "C15-MIGRATION[existing,surplus]":
+                confirmation_upgrade(db)
                 return
             if case == "C11-REOPEN[upgrade]":
                 reopening_upgrade(db)
@@ -413,6 +477,8 @@ def run_case(case):
                     ordered_race(db, api, case.endswith("[movement-first]"))
                 elif case == "C11-REOPEN[permission-midnight]":
                     reopening_permissions(db, api, clockfile)
+                elif case == "C15-CONFIRM[shortage,1990TRY]":
+                    confirmed_shortage(db, api)
                 elif case == "C11-REOPEN[parallel]":
                     reopening_lifecycle(db, api)
                 else:

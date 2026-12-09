@@ -120,6 +120,12 @@ Hızlı Satış’ta müşteri seçip nakit tutarını sıfır girerek tam veres
 
 `/panel/odemeler` şubenin USD/EUR kasasını ve banka/POS kural sürümlerini gösterir. Hızlı Satış’ta **Karma ödeme / taksit** seçeneği güncel şube kurlarıyla ödeme bileşenlerini hesaplar. Cari Hesaplar’daki **Has gram borcu kapama** TL kasasından veya seçilen altın partisinden ödeme kaydeder. Mevcut kurulumda 012 sonrasında `013_commerce_payments.sql` uygulanır. [10 doğrulama ve manuel kabul](docs/verification/panel-10.md)
 
+### Yazdırılabilir fişler ve e-belge testi
+
+Satış detayındaki satış fişi ve Cari Hesaplar’daki tahsilat/ödeme fişleri, kaydedilmiş işlem tutarlarıyla hazırlanır. **Belge Ayarları** şubeye göre fiş görünümünü ve belge düzenleyen tarafı kaydeder. **Satış detayı → e-Fatura / e-Arşiv** akışı yerel sentetik sağlayıcıyla çalışır. **Cari Hesaplar → Alış belgeleri → Gelen e-belge** teslim alınmış alışa test belgesi bağlar. Mevcut 013 şemasına `014_trade_documents.sql` uygulanır. [11 doğrulama ve manuel kabul](docs/verification/panel-11.md)
+
+Kasa kapanışında sayım farkı varsa onay penceresi açılır. **Vazgeç** kasayı açık bırakır. **Farkı onayla ve kapat** beklenen ve sayılan tutarları ayrı kaydeder. [Kasa farkı onayı](docs/verification/cash-count-confirmation.md)
+
 ## TV ve vitrin
 
 `/tv` ve `/vitrin` varsayılan olarak `demo` şubesini gösterir. Başka bir şube için `/tv/<slug>` veya `/vitrin/<slug>` kullan. Web sunucusu aynı kamu REST adresini API'ye iletir. API farklı bir adreste çalışıyorsa web sürecini başlatırken `PRICING_API_URL` değerini ayarla. Varsayılan değer `http://127.0.0.1:5080`'dir.
@@ -184,6 +190,8 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/010_single_busi
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/011_cash_reopening.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/012_purchase_documents_and_sale_baskets.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/013_commerce_payments.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/014_trade_documents.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/015_cash_count_confirmation.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 

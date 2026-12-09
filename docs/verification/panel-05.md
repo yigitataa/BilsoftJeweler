@@ -1,5 +1,7 @@
 # 05 · TL kasa, hareketler ve gün sonu
 
+Güncel kasa kapanışında fark için ikinci onay verilebilir. Aşağıdaki 05 kayıtları ilk kapanış kuralının kanıtıdır. [Kasa farkı onayı ve 015 doğrulaması](cash-count-confirmation.md)
+
 Güncel sürüm aynı iş günü içinde kapanışı arşivleyerek kasayı yeniden açabilir. [Kasa yeniden açılışı](cash-reopening.md)
 
 ## İşlev sözleşmeleri

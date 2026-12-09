@@ -26,6 +26,7 @@ from postgres_sales import CASES as SALES_CASES
 from postgres_accounts import CASES as ACCOUNT_CASES
 from postgres_trade_documents import CASES as TRADE_DOCUMENT_CASES
 from postgres_commerce_payments import CASES as COMMERCE_PAYMENT_CASES
+from postgres_e_documents import CASES as E_DOCUMENT_CASES
 from postgres_gold import CASES as GOLD_TRADE_CASES
 from postgres_market import CASES as MARKET_CASES
 from postgres_access import CASES as ACCESS_CASES
@@ -169,6 +170,7 @@ def verify(run, browser_dependencies):
                           (SALES_CASES, "postgres_sales.py"), (ACCOUNT_CASES, "postgres_accounts.py"),
                           (TRADE_DOCUMENT_CASES, "postgres_trade_documents.py"),
                           (COMMERCE_PAYMENT_CASES, "postgres_commerce_payments.py"),
+                          (E_DOCUMENT_CASES, "postgres_e_documents.py"),
                           (GOLD_TRADE_CASES, "postgres_gold.py"), (MARKET_CASES, "postgres_market.py"),
                           (ACCESS_CASES, "postgres_access.py")):
         for test_id in cases:

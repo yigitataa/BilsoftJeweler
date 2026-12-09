@@ -19,11 +19,12 @@ type RegisterDay = {
 };
 type Reopening = {
   sequence: number; closedAt: string; closedBy: string; countedCash: string;
-  cardTotal: string; reopenedAt: string; reopenedBy: string;
+  expectedCash: string; cardTotal: string; reopenedAt: string; reopenedBy: string;
 };
 type Snapshot = { businessDate: string; permissions: Permissions; day: RegisterDay | null };
 type Reconciliation = { expectedCash: string; countedCash: string; difference: string };
-type Problem = { status?: string; businessDate?: string; reconciliation?: Reconciliation };
+type Problem = { status?: string; businessDate?: string; reconciliation?: Reconciliation; confirmation?: string };
+type PendingClosure = { dayId: string; reopenCount: number; totals: Reconciliation; confirmation: string };
 type Notice = { text: string; error?: boolean };
 type Action = "open" | "movement" | "close" | "reopen";
 
@@ -110,8 +111,17 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
   const [active, setActive] = useState<Action>();
   const [notice, setNotice] = useState<Notice>();
   const [count, setCount] = useState("");
+  const [pendingClosure, setPendingClosure] = useState<PendingClosure>();
+  const confirmationDialog = useRef<HTMLDialogElement>(null);
+  const showConfirmation = Boolean(pendingClosure) && loadState === "ready";
   const selectedRow = useRef<HTMLTableRowElement>(null);
   const selectedMovement = snapshot?.day?.movements.find(({ id }) => id === movementId);
+
+  useEffect(() => {
+    const dialog = confirmationDialog.current;
+    if (showConfirmation && dialog && !dialog.open) dialog.showModal();
+    return () => { if (dialog?.open) dialog.close(); };
+  }, [showConfirmation]);
 
   useEffect(() => {
     if (selectedMovement?.id) selectedRow.current?.focus();
@@ -162,7 +172,8 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
   const difference = day && counted !== null ? toCents(counted) - toCents(day.expectedCash) : null;
   const invalidCount = count.trim() !== "" && validCount === null;
 
-  async function write(action: Action, path: string, body: object, success: string) {
+  async function write(action: Action, path: string, body: object, success: string,
+    onProblem?: (problem: Problem) => void) {
     const signal = lifetime.current?.signal;
     if (!signal || active) return false;
     setActive(action);
@@ -180,6 +191,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
       if (!response.ok) {
         const problem: Problem = await response.json().catch(() => ({}));
         if (signal.aborted) return false;
+        onProblem?.(problem);
         setNotice({ text: messageFor(response.status, problem), error: true });
         if (response.status === 409) await load(signal);
         return false;
@@ -188,7 +200,10 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
       await load(signal);
       return !signal.aborted;
     } catch {
-      if (!signal.aborted) setNotice({ text: messageFor(503, {}), error: true });
+      if (!signal.aborted) {
+        onProblem?.({});
+        setNotice({ text: messageFor(503, {}), error: true });
+      }
       return false;
     } finally {
       if (!signal.aborted) setActive(undefined);
@@ -230,8 +245,19 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
   async function close(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!day || validCount === null) return;
-    if (await write("close", `/${day.id}/close`, { countedCash: validCount, reopenCount: day.reopenCount },
-      "Kasa günü kapatıldı.")) setCount("");
+    await finishClose(day.id, day.reopenCount, validCount);
+  }
+
+  async function finishClose(id: string, reopenCount: number, countedCash: string, confirmation?: string) {
+    const saved = await write("close", `/${id}/close`, { countedCash, reopenCount, confirmation },
+      "Kasa günü kapatıldı.", (problem) => {
+        setPendingClosure(problem.status === "count_mismatch" && problem.reconciliation && problem.confirmation
+          ? { dayId: id, reopenCount, totals: problem.reconciliation, confirmation: problem.confirmation } : undefined);
+      });
+    if (saved) {
+      setPendingClosure(undefined);
+      setCount("");
+    }
   }
 
   async function reopen() {
@@ -258,6 +284,28 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
     Number.isInteger(day.reopenCount) && permissions.canOpen && permissions.canClose;
   return (
     <div className={panel.stack}>
+      <dialog ref={confirmationDialog} className={styles.confirmation} aria-labelledby="cash-confirm-title"
+        aria-describedby="cash-confirm-message" onCancel={(event) => {
+          event.preventDefault();
+          if (!active) setPendingClosure(undefined);
+        }}>
+        {pendingClosure && <>
+          <h2 id="cash-confirm-title">Kasa sayım farkı</h2>
+          <p id="cash-confirm-message">Farkı onaylarsanız kasa günü sayılan ve beklenen tutarlar kaydedilerek kapatılır.</p>
+          <dl aria-live="polite">
+            <div><dt>Beklenen nakit</dt><dd>{money(pendingClosure.totals.expectedCash)}</dd></div>
+            <div><dt>Sayılan nakit</dt><dd>{money(pendingClosure.totals.countedCash)}</dd></div>
+            <div><dt>Fark</dt><dd>{formatCents(toCents(pendingClosure.totals.difference), true)}</dd></div>
+          </dl>
+          <div className={styles.confirmActions}>
+            <button className={panel.secondaryButton} type="button" autoFocus disabled={Boolean(active)}
+              onClick={() => setPendingClosure(undefined)}>Vazgeç</button>
+            <button className={panel.primaryButton} type="button" disabled={Boolean(active)}
+              onClick={() => void finishClose(pendingClosure.dayId, pendingClosure.reopenCount,
+                pendingClosure.totals.countedCash, pendingClosure.confirmation)}>Farkı onayla ve kapat</button>
+          </div>
+        </>}
+      </dialog>
       <section className={panel.surface} aria-labelledby="day-title">
         <header className={panel.sectionBar}>
           <div className={panel.sectionTitle}>
@@ -284,7 +332,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
           </form>
         ) : <p className={styles.message}>Bu iş günü için kasa kaydı yok. Açılışı yetkili kullanıcı yapabilir.</p>}
         {canReopen && <div className={`${styles.form} ${styles.inline}`}>
-          <p>Kasa son sayımdaki <strong>{money(day.expectedCash)}</strong> ile devam eder.</p>
+          <p>Kasa, kayıtlı hareketlerden hesaplanan <strong>{money(day.expectedCash)}</strong> beklenen nakitle devam eder.</p>
           <button className={panel.primaryButton} type="button" disabled={Boolean(active)} onClick={reopen}>
             {active === "reopen" ? "Yeniden açılıyor…" : "Kasayı yeniden aç"}
           </button>
@@ -368,14 +416,17 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
               <header className={panel.sectionBar}><h2 id="reopenings-title">Önceki kapanışlar</h2></header>
               <div className={styles.table}>
                 <table className={panel.table} aria-labelledby="reopenings-title">
-                  <thead><tr><th scope="col">Kapanış</th><th scope="col" className={panel.numeric}>Sayılan nakit</th>
+                  <thead><tr><th scope="col">Kapanış</th><th scope="col" className={panel.numeric}>Beklenen nakit</th>
+                    <th scope="col" className={panel.numeric}>Sayılan nakit</th><th scope="col" className={panel.numeric}>Fark</th>
                     <th scope="col" className={panel.numeric}>Kart/POS toplamı</th>
                     <th scope="col">Yeniden açılış</th></tr></thead>
                   <tbody>{day.reopenings.map((item) => (
                     <tr key={item.sequence}>
                       <th scope="row"><time dateTime={item.closedAt}>{businessTime.format(new Date(item.closedAt))}</time>
                         <span className={styles.detail}>{item.closedBy}</span></th>
+                      <td className={panel.numeric}>{money(item.expectedCash)}</td>
                       <td className={panel.numeric}>{money(item.countedCash)}</td>
+                      <td className={panel.numeric}>{formatCents(toCents(item.countedCash) - toCents(item.expectedCash), true)}</td>
                       <td className={panel.numeric}>{money(item.cardTotal)}</td>
                       <td><time dateTime={item.reopenedAt}>{businessTime.format(new Date(item.reopenedAt))}</time>
                         <span className={styles.detail}>{item.reopenedBy}</span></td>

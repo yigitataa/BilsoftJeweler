@@ -20,3 +20,18 @@
 @media (max-width: 600px) {
   .movementForm { grid-template-columns: minmax(0, 1fr); }
 }
+
+.confirmation {
+  width: min(calc(100% - 2rem), 28rem);
+  padding: 1.25rem;
+  border: 1px solid var(--line, #d4cbbd);
+  border-radius: .75rem;
+  background: var(--field, #fdfdfa);
+  color: inherit;
+}
+.confirmation::backdrop { background: rgb(30 26 22 / 55%); }
+.confirmation h2 { margin: 0; font-size: 1.2rem; }
+.confirmation dl { display: grid; gap: .45rem; margin: 1rem 0; }
+.confirmation dl div { display: flex; justify-content: space-between; gap: .75rem; }
+.confirmation dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.confirmActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }

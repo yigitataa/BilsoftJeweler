@@ -1,4 +1,6 @@
 using System.Data;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Npgsql;
 using static Bilsoft.Kuyumculuk.Api.DatabaseCommands;
 
@@ -6,6 +8,8 @@ namespace Bilsoft.Kuyumculuk.Api.Cash;
 
 internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
 {
+    private readonly byte[] confirmationKey = RandomNumberGenerator.GetBytes(32);
+
     private const string DayColumns = """
         id, business_date, opening_amount, opened_by, opened_at, closed_at, closed_by, counted_amount,
         closing_expected_amount, closing_card_amount, reopen_count
@@ -109,7 +113,7 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
             (transaction, now) => AddMovementAsync(transaction, subject, branchId, dayId, now, input, cancel), cancel);
 
     public Task<CashResult<CashDay>> CloseAsync(string subject, long branchId, Guid dayId, decimal counted,
-        int reopenCount, CancellationToken cancel) =>
+        int reopenCount, string? confirmation, CancellationToken cancel) =>
         WriteAsync<CashDay>(subject, branchId, access => access.Permissions.CanClose, async (transaction, now) =>
         {
             var day = await FindDayAsync(transaction, branchId, dayId, cancel);
@@ -127,17 +131,29 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
             }
 
             var totals = await ReadTotalsAsync(transaction, branchId, day, cancel);
-            if (counted != totals.Expected)
+            if (counted != totals.Expected || confirmation is not null)
             {
-                return new("count_mismatch", BusinessDate: day.BusinessDate, Reconciliation:
-                    new(CashAmounts.Format(totals.Expected), CashAmounts.Format(counted), CashAmounts.Format(counted - totals.Expected)));
+                // Bind the second click to this operator, count, and locked view of the cash day.
+                var challenge = HMACSHA256.HashData(confirmationKey, JsonSerializer.SerializeToUtf8Bytes(new
+                {
+                    subject, branchId, dayId, reopenCount, totals.MovementCount,
+                    Counted = CashAmounts.Format(counted), Expected = CashAmounts.Format(totals.Expected),
+                    Card = CashAmounts.Format(totals.Card)
+                }));
+                if (confirmation is null || !CryptographicOperations.FixedTimeEquals(challenge, Convert.FromHexString(confirmation)))
+                {
+                    return counted == totals.Expected ? new("cash_changed", BusinessDate: day.BusinessDate) :
+                        new("count_mismatch", BusinessDate: day.BusinessDate, Reconciliation:
+                            new(CashAmounts.Format(totals.Expected), CashAmounts.Format(counted), CashAmounts.Format(counted - totals.Expected)),
+                            Confirmation: Convert.ToHexString(challenge));
+                }
             }
 
             await using var close = Command(transaction, """
                 UPDATE cash.register_day SET closed_by = $3, closed_at = $4, counted_amount = $5,
-                    closing_expected_amount = $5, closing_card_amount = $6
+                    closing_expected_amount = $6, closing_card_amount = $7
                 WHERE branch_id = $1 AND id = $2 RETURNING id
-                """, branchId, dayId, subject, now, counted, totals.Card);
+                """, branchId, dayId, subject, now, counted, totals.Expected, totals.Card);
             if (await close.ExecuteScalarAsync(cancel) is not Guid)
             {
                 return new("forbidden");
@@ -358,12 +374,12 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
                               'exchange_cash_out', 'exchange_reverse_out', 'fx_buy', 'fine_payment') THEN -amount ELSE 0 END), 0),
                    COALESCE(sum(CASE
                 WHEN kind IN ('card_in', 'sale_card') THEN amount
-                WHEN kind = 'refund_card' THEN -amount ELSE 0 END), 0)
+                WHEN kind = 'refund_card' THEN -amount ELSE 0 END), 0), count(*)
             FROM cash.movement WHERE branch_id = $1 AND day_id = $2
             """, branchId, day.Id);
         await using var reader = await command.ExecuteReaderAsync(cancel);
         await reader.ReadAsync(cancel);
-        return new(day.Opening + reader.GetDecimal(0), reader.GetDecimal(1));
+        return new(day.Opening + reader.GetDecimal(0), reader.GetDecimal(1), reader.GetInt64(2));
     }
 
     private static async Task<List<CashMovement>> ReadMovementsAsync(NpgsqlTransaction transaction, long branchId, DayRow day,
@@ -423,7 +439,7 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
             reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetFieldValue<DateTimeOffset>(7));
 
     private sealed record CashAccess(CashPermissions Permissions, bool CanSell, bool CanRefund);
-    private sealed record CashTotals(decimal Expected, decimal Card);
+    private sealed record CashTotals(decimal Expected, decimal Card, long MovementCount = 0);
     private sealed record DayRow(Guid Id, DateOnly BusinessDate, decimal Opening, string OpenedBy, DateTimeOffset OpenedAt,
         DateTimeOffset? ClosedAt, string? ClosedBy, decimal? Counted, decimal? ClosingExpected, decimal? ClosingCard, int ReopenCount);
 }

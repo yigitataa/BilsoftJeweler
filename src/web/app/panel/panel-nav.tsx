@@ -26,6 +26,7 @@ export function PanelNav({ canManageUsers }: { canManageUsers: boolean }) {
           {label}
         </Link>
       ))}
+      {canManageUsers && <Link href="/panel/belgeler" aria-current={current === "/panel/belgeler" ? "page" : undefined}>Belge Ayarları</Link>}
       {canManageUsers && (
         <Link href="/panel/kullanicilar" aria-current={current === "/panel/kullanicilar" ? "page" : undefined}>
           Kullanıcılar

@@ -3,6 +3,7 @@ using Bilsoft.Kuyumculuk.Api.Access;
 using Bilsoft.Kuyumculuk.Api.Accounts;
 using Bilsoft.Kuyumculuk.Api.Cash;
 using Bilsoft.Kuyumculuk.Api.Gold;
+using Bilsoft.Kuyumculuk.Api.Documents;
 using Bilsoft.Kuyumculuk.Api.Inventory;
 using Bilsoft.Kuyumculuk.Api.Management;
 using Bilsoft.Kuyumculuk.Api.Pricing;
@@ -64,6 +65,11 @@ public static class ApiApplication
             builder.Services.AddSingleton<PaymentStore>();
             builder.Services.AddSingleton<AccountStore>();
             builder.Services.AddSingleton<PurchaseDocumentStore>();
+            var synthetic = builder.Environment.IsEnvironment("Testing") &&
+                builder.Configuration.GetValue<bool>("Documents:SyntheticEnabled");
+            builder.Services.AddSingleton(new DocumentProviderOptions(synthetic
+                ? new SyntheticDocumentProvider(builder.Configuration["Documents:SyntheticScenario"]) : null));
+            builder.Services.AddSingleton<DocumentStore>();
             builder.Services.AddSingleton(GoldPurchasePrice.Read(builder.Configuration["GoldTrade:PurchasePriceTryPerFineGram"]));
             builder.Services.AddSingleton<GoldStore>();
         }
@@ -119,6 +125,7 @@ public static class ApiApplication
         app.MapPaymentEndpoints();
         app.MapAccountEndpoints();
         app.MapPurchaseDocumentEndpoints();
+        app.MapDocumentEndpoints();
         app.MapGoldEndpoints();
 
         if (useTestStore)

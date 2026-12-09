@@ -119,22 +119,32 @@ try {
     await values(["2.350,00 TL", "300,00 TL", "2.340,00 TL", "−10,00 TL"]);
     const mismatch = await close("2340,00", 409);
     assert.equal(mismatch.closedAt, null);
-    await page.getByRole("alert").getByText(/Beklenen 2\.350,00 TL, sayılan 2\.340,00 TL, fark −10,00 TL/).waitFor();
+    const dialog = page.getByRole("dialog", { name: "Kasa sayım farkı" });
+    await dialog.waitFor();
+    assert.deepEqual(await dialog.locator("dd").allTextContents(), ["2.350,00 TL", "2.340,00 TL", "−10,00 TL"]);
     await page.screenshot({ path: join(evidence, "count-mismatch.png") });
-    const closed = await close("2350,00", 200);
+    await dialog.getByRole("button", { name: "Vazgeç" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal((await readDay()).closedAt, null);
+    await close("2340,00", 409);
+    const accepted = page.waitForResponse((response) => response.url().endsWith("/close") && response.request().method() === "POST");
+    await dialog.getByRole("button", { name: "Farkı onayla ve kapat" }).click();
+    assert.equal((await accepted).status(), 200);
+    await dialog.waitFor({ state: "hidden" });
+    const closed = await readDay();
     assert.equal(closed.closedBy, "fixture-cash-manager");
     await page.getByText("Kapalı", { exact: true }).waitFor();
-    await values(["2.350,00 TL", "300,00 TL", "2.350,00 TL", "0,00 TL"]);
+    await values(["2.350,00 TL", "300,00 TL", "2.340,00 TL", "−10,00 TL"]);
     assert.equal(await moveForm.count(), 0);
     assert.equal((await post(`${cash}/${day.id}/movements`, {
       requestId: randomUUID(), kind: "cash_in", amount: "5.00", reason: "Kapalı kasa denemesi",
     })).status(), 409);
     await page.screenshot({ path: join(evidence, "cash-closed.png") });
-    console.log("Kasa 2000 + 500 − 150 = 2350, ayrı POS 300. 2340 kapanış reddi, 2350 kabul, sonraki hareket 409.");
+    console.log("Kasa 2000 + 500 − 150 = 2350, ayrı POS 300. 2340 ilk istekte açık, vazgeçince açık, ikinci onayla kapalı. Fark −10 TL, sonraki hareket 409.");
 
     await page.getByRole("button", { name: "Çıkış yap" }).click();
     await signIn(page, base, "A · Salt okuma", path);
-    await values(["2.350,00 TL", "300,00 TL", "2.350,00 TL", "0,00 TL"]);
+    await values(["2.350,00 TL", "300,00 TL", "2.340,00 TL", "−10,00 TL"]);
     await cashTable.getByText("DEMO-POS", { exact: true }).waitFor();
     assert.equal(await openForm.count(), 0);
     assert.equal(await closeForm.count(), 0);
@@ -151,7 +161,7 @@ try {
     await signIn(page, base, "A · Şube yöneticisi", path);
     await page.getByText("Kapalı", { exact: true }).waitFor();
     assert.equal(await openForm.count(), 0);
-    await values(["2.350,00 TL", "300,00 TL", "2.350,00 TL", "0,00 TL"]);
+    await values(["2.350,00 TL", "300,00 TL", "2.340,00 TL", "−10,00 TL"]);
     console.log("Salt okuma gün ve hareketleri gördü. B şubesinde kayıt yoktu. A’ya dönünce aynı günün kapanışı korundu.");
   }
   assert.deepEqual(error, []);
