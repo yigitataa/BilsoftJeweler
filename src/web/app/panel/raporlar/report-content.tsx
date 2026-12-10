@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { decimalText } from "../decimal-text";
 import panel from "../panel.module.css";
-import { accountLink, cashLink, currencyLink, goldLink, purchaseLink, saleLink, stockLink } from "../record-links";
+import { accountLink, cashLink, countLink, currencyLink, goldLink, purchaseLink, saleLink, stockLink, transferLink } from "../record-links";
 import metrics from "../store-day.module.css";
 import type { Accounts, Activity, Cash, Purchases, Report, Sales, Stock, Total } from "./report-models";
 import styles from "./reports.module.css";
@@ -20,6 +20,7 @@ export const activityLabels = {
   purchase: "Tedarikçi alımı", sale: "Satış", refund: "Tam iade", supplier_return: "Tedarikçiye iade",
 };
 const stockLabels: Record<string, string> = {
+  count_out: "Sayım farkı çıkışı", count_in: "Sayım farkı girişi", transfer_out: "Transfer çıkışı", transfer_in: "Transfer girişi",
   received: "Stok girişi", sold: "Satış çıkışı", returned: "Satış iadesi girişi", supplier_returned: "Tedarikçiye iade çıkışı",
 };
 const cashLabels: Record<string, string> = {
@@ -128,6 +129,9 @@ function StockContent({ data, branch, today }: { data: Stock; branch: string; to
         cells: [stockLabels[row.kind], <Stamp value={row.occurredAt} />, row.label, decimalText(row.physicalGrams, "g"),
           decimalText(row.fineGrams, "has g"), <div className={styles.links}>
             <Source href={stockLink(branch, row.barcode)}>{row.barcode}</Source>
+            {row.countId && <Source href={countLink(branch, row.countId)}>Sayım kaydı</Source>}
+            {row.transferId && row.transferSourceId && <Source href={transferLink(branch, row.transferSourceId, row.transferId)}>Transfer kaydı</Source>}
+            {row.reason && <span>{row.reason}</span>}
             {row.saleId && <Source href={sourceSale(branch, row.saleId, row.isExchange)}>Satış kaydı</Source>}
             {row.purchaseId && row.supplierId &&
               <Source href={purchaseLink(branch, row.supplierId, row.purchaseId)}>Alım kaydı</Source>}

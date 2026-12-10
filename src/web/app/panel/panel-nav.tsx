@@ -9,6 +9,7 @@ const destinations = [
   { href: "/panel/raporlar", label: "Raporlar" },
   { href: "/panel/satis", label: "Hızlı Satış" },
   { href: "/panel/stok", label: "Stok" },
+  { href: "/panel/stok-islemleri", label: "Stok İşlemleri" },
   { href: "/panel/kasa", label: "Kasa" },
   { href: "/panel/odemeler", label: "Döviz ve POS" },
   { href: "/panel/cari", label: "Cari Hesaplar" },

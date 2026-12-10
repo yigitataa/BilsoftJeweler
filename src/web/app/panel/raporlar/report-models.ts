@@ -20,7 +20,8 @@ export type Piece = { barcode: string; label: string; physicalGrams: string; fin
 export type Stock = {
   current: { count: number; physicalGrams: string; fineGrams: string }; available: Piece[];
   movements: (Piece & { kind: string; saleId: string | null; isExchange: boolean; purchaseId: string | null;
-    supplierId: string | null; occurredAt: string })[];
+    supplierId: string | null; occurredAt: string; countId: string | null; transferId: string | null;
+    transferSourceId: string | null; reason: string | null })[];
 };
 export type Cash = {
   cashChange: string; posChange: string;

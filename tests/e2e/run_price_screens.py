@@ -79,6 +79,9 @@ CASES.update({
     "PANEL-10[cash]": "Has gram borcunun TL karşılığıyla kapatılması ve ekstre bağlantısı.",
     "PANEL-10[gold]": "Has gram borcunun fiziksel altınla kapatılması ve kaynak parti.",
 })
+CASES["PANEL-14[1366x768,count]"] = "Normal Chrome yönetici ile barkod sayımı, tekrar uyarısı, bitirme ve ayrı stok onayı."
+CASES["PANEL-14[1366x768,transfer]"] = "Normal Chrome yönetici ile kaynakta gönderim, yolda stok boşluğu ve hedefte aynı barkod."
+CASES["PANEL-14[1366x768,import]"] = "Normal Chrome yönetici ile dört CSV, yazımsız önizleme, açılış ve mükerrer paket."
 CASES["PANEL-13[1366x768]"] = "Tek yöneticiyle emanet kabul ve teslim fişleri, müşteri detayında sipariş ve kasa bağlantısı."
 CASES["PANEL-12-RECONCILE[1366x768]"] = "Dört parça, iki satırlı satış ve tam iade sonrası beş raporun kaynak bağlantıları."
 CASES["PANEL-12[states,branch-2]"] = "Raporun boş ve 503 durumları, tarih aralığı, yetkili ve yabancı şube."
@@ -187,7 +190,7 @@ def run_case(case, evidence):
 def run_panel_case(case, evidence):
     production = case in ("P03-PRODUCTION", "PANEL-09B-LOGIN[production]")
     documents = case.startswith("PANEL-11")
-    store_day = case.startswith(("PANEL-09B", "PANEL-09C", "PANEL-10", "PANEL-11", "PANEL-12", "PANEL-13")) and not case.endswith("[legacy-certificate]")
+    store_day = case.startswith(("PANEL-09B", "PANEL-09C", "PANEL-10", "PANEL-11", "PANEL-12", "PANEL-13", "PANEL-14")) and not case.endswith("[legacy-certificate]")
     with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
         with panel_fixture(directory, web_server, production_api=production, market=case.startswith("PANEL-MARKET"),
                            roles=case.startswith("PANEL-ROLES") or case.endswith("[legacy-certificate]"),
@@ -222,6 +225,8 @@ def run_panel_case(case, evidence):
                 refresh_commerce_rates(db)
                 env["PANEL_DOCUMENT_PATHS"] = json.dumps(seed_document_samples(api, provider.jwt(BUSINESS_ADMIN)))
                 script = "document_screens"
+            elif case.startswith("PANEL-14"):
+                script = "stock_operations_screens"
             elif case.startswith("PANEL-13"):
                 script = "workshop_screens"
             elif case.startswith("PANEL-10"):

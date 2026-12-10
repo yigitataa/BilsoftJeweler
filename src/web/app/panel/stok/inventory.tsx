@@ -10,7 +10,7 @@ import { StockLabel } from "./stock-label";
 import styles from "./stock.module.css";
 
 type Product = { id: string; sku: string; name: string; category: string; fineness: number; salePriceTry: string };
-type Piece = { productId: string; barcode: string; fineness: number; physicalGrams: string; metalGrams: string; fineGrams: string; available: boolean; supplierReturned?: boolean };
+type Piece = { productId: string; barcode: string; fineness: number; physicalGrams: string; metalGrams: string; fineGrams: string; available: boolean; supplierReturned?: boolean; custody?: "missing" | "in_transit" | "transferred" };
 type Snapshot = { permissions: { canWriteCatalog: boolean; canReceiveStock: boolean }; products: Product[]; pieces: Piece[] };
 type Notice = { text: string; error?: boolean };
 type Action = "product" | "receipt" | "search" | "label";
@@ -297,7 +297,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
               {visiblePieces.map((piece) => (
                 <tr key={piece.barcode}>
                   <th scope="row" className={styles.product}>{productMap.get(piece.productId)?.name ?? "Parça"}<code>{piece.barcode}</code>
-                    {!piece.available && <span>{piece.supplierReturned ? "Tedarikçiye iade edildi" : "Satıldı"}</span>}</th>
+                    {!piece.available && <span>{piece.custody ? { missing: "Sayımda eksik", in_transit: "Transferde", transferred: "Transfer edildi" }[piece.custody] : piece.supplierReturned ? "Tedarikçiye iade edildi" : "Satıldı"}</span>}</th>
                   <td className={panel.numeric}>{decimalText(piece.physicalGrams, "g")}</td>
                   <td className={panel.numeric}>{decimalText(piece.metalGrams, "g")}</td>
                   <td className={panel.numeric}>{decimalText(piece.fineGrams, "g")}</td>

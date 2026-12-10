@@ -332,7 +332,8 @@ internal sealed class SaleStore(NpgsqlDataSource dataSource, CashStore cash, Cas
                 """, branchId, saleId, match.PieceId, match.ProductName, match.SalePrice);
             await using var reserve = Command(transaction, """
                 UPDATE inventory.piece SET active_sale_id = $3
-                WHERE branch_id = $1 AND id = $2 AND active_sale_id IS NULL AND NOT supplier_returned RETURNING id
+                WHERE branch_id = $1 AND id = $2 AND active_sale_id IS NULL AND NOT supplier_returned
+                    AND COALESCE(to_jsonb(piece)->>'custody', 'stock') = 'stock' RETURNING id
                 """, branchId, match.PieceId, saleId);
             if (await reserve.ExecuteScalarAsync(cancel) is not long)
             {

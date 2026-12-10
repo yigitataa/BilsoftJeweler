@@ -19,6 +19,9 @@ export const cashLink = (branch: string, day: string, movement?: string) =>
 export const accountLink = (branch: string, party: string, entry?: string) =>
   recordLink("cari", branch, entry ? { cari: party, hareket: entry } : { cari: party });
 export const goldLink = (branch: string, movement: string) => recordLink("altin", branch, { hareket: movement });
+export const countLink = (branch: string, id: string) => recordLink("stok-islemleri", branch, { gorunum: "sayim", kayit: id });
+export const transferLink = (branch: string, source: string, id: string) =>
+  recordLink("stok-islemleri", branch, { gorunum: "transfer", kaynak: source, kayit: id });
 export const workshopLink = (branch: string, id: string) => recordLink("atolye", branch, { kayit: id });
 export const currencyLink = (branch: string, movement: string) => recordLink("odemeler", branch, { hareket: movement });
 export const purchaseLink = (branch: string, supplier: string, purchase: string) =>

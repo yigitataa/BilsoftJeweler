@@ -106,24 +106,28 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
             : Task.FromResult(new CashTotals(day.ClosingExpected!.Value, day.ClosingCard!.Value));
 
     public Task<CashResult<CashDay>> OpenAsync(string subject, long branchId, decimal opening, CancellationToken cancel) =>
-        WriteAsync<CashDay>(subject, branchId, access => access.Permissions.CanOpen, async (transaction, now) =>
-        {
-            var today = CashClock.BusinessDate(now);
-            var current = await FindVisibleDayAsync(transaction, branchId, today, cancel);
-            if (current is not null)
-            {
-                return new(current.BusinessDate != today ? "previous_day_open" : "day_already_exists",
-                    BusinessDate: current.BusinessDate);
-            }
+        WriteAsync<CashDay>(subject, branchId, access => access.Permissions.CanOpen,
+            (transaction, now) => OpenInTransactionAsync(transaction, subject, branchId, opening, now, cancel), cancel);
 
-            await using var command = Command(transaction, $"""
-                INSERT INTO cash.register_day (branch_id, id, business_date, opening_amount, opened_by, opened_at)
-                VALUES ($1, $2, $3, $4, $5, $6) RETURNING {DayColumns}
-                """, branchId, Guid.NewGuid(), today, opening, subject, now);
-            await using var reader = await command.ExecuteReaderAsync(cancel);
-            await reader.ReadAsync(cancel);
-            return new("created", ToDay(ReadDay(reader), new(opening, 0), [], []));
-        }, cancel);
+    internal static async Task<CashResult<CashDay>> OpenInTransactionAsync(NpgsqlTransaction transaction,
+        string subject, long branchId, decimal opening, DateTimeOffset now, CancellationToken cancel)
+    {
+        var today = CashClock.BusinessDate(now);
+        var current = await FindVisibleDayAsync(transaction, branchId, today, cancel);
+        if (current is not null)
+        {
+            return new(current.BusinessDate != today ? "previous_day_open" : "day_already_exists",
+                BusinessDate: current.BusinessDate);
+        }
+
+        await using var command = Command(transaction, $"""
+            INSERT INTO cash.register_day (branch_id, id, business_date, opening_amount, opened_by, opened_at)
+            VALUES ($1, $2, $3, $4, $5, $6) RETURNING {DayColumns}
+            """, branchId, Guid.NewGuid(), today, opening, subject, now);
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        await reader.ReadAsync(cancel);
+        return new("created", ToDay(ReadDay(reader), new(opening, 0), [], []));
+    }
 
     public Task<CashResult<CashDay>> ReopenAsync(string subject, long branchId, Guid dayId, int reopenCount,
         CancellationToken cancel) =>

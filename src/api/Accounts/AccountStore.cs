@@ -100,11 +100,7 @@ internal sealed class AccountStore(NpgsqlDataSource dataSource, CashStore cash, 
     public Task<AccountResult<AccountParty>> CreatePartyAsync(string subject, long branchId, AccountParty party, CancellationToken cancel) =>
         InBranchAsync<AccountParty>(subject, branchId, p => p.CanManageAccounts, async (transaction, _) =>
         {
-            await using var insert = Command(transaction, """
-                INSERT INTO accounts.party (branch_id, id, kind, name, actor_subject) VALUES ($1, $2, $3, $4, $5)
-                ON CONFLICT (branch_id, id) DO NOTHING RETURNING id
-                """, branchId, party.Id, party.Kind, party.Name, subject);
-            if (await insert.ExecuteScalarAsync(cancel) is Guid)
+            if (await InsertPartyAsync(transaction, branchId, subject, party, cancel))
             {
                 return new("created", party);
             }
@@ -292,6 +288,16 @@ internal sealed class AccountStore(NpgsqlDataSource dataSource, CashStore cash, 
                 new(id, partyId, "settlement", "TRY", amount, false, purchaseId, saleId, SettlementId: id), cancel);
             return new("created", new(id, partyId, sourceId, CashAmounts.Format(amount), now));
         }, cancel);
+
+    internal static async Task<bool> InsertPartyAsync(NpgsqlTransaction transaction, long branchId, string subject,
+        AccountParty party, CancellationToken cancel)
+    {
+        await using var command = Command(transaction, """
+            INSERT INTO accounts.party (branch_id, id, kind, name, actor_subject) VALUES ($1, $2, $3, $4, $5)
+            ON CONFLICT (branch_id, id) DO NOTHING RETURNING id
+            """, branchId, party.Id, party.Kind, party.Name, subject);
+        return await command.ExecuteScalarAsync(cancel) is Guid;
+    }
 
     internal static async Task<AccountParty?> FindPartyAsync(NpgsqlTransaction transaction, long branchId, Guid id, CancellationToken cancel)
     {

@@ -85,10 +85,4 @@ open -a "Google Chrome" http://127.0.0.1:3000/panel/atolye
 2. Sipariş kaydındaki **İşlem → Siparişi iptal et** seçeneğini açın. **500,00 TL** kapora iadesini kontrol edin, açıklamaya **Müşteri talebiyle iptal** yazıp onaylayın.
 3. Sipariş **İptal edildi**, kalan ve net tahsilat **0,00 TL**, kasa **2.000,00 TL**. İade satırı ilk **500,00 TL** kaporanın referansını gösterir. Satılabilir stok **0**, altın kasası **0,000000 has g**.
 
-| Kimlik | Durum | Beklenen | Gözlenen | Koşu kaydı |
-| --- | --- | --- | --- | --- |
-| `M13-01[1 kolye]` | Çalıştırılmadı | İki fiş, ikinci teslim reddi, stok ve kasalar sabit. | Kullanıcı kabulü bekleniyor. | Komut, çıkış kodu ve süre uygulanamaz. |
-| `M13-02[350TRY]` | Çalıştırılmadı | Atölye ve teslim geçmişi, tek 350 TL tahsilat. | Kullanıcı kabulü bekleniyor. | Komut, çıkış kodu ve süre uygulanamaz. |
-| `M13-03[1.500000g,0.075000g]` | Çalıştırılmadı | İki barkodlu parça ve has gram mutabakatı. | Kullanıcı kabulü bekleniyor. | Komut, çıkış kodu ve süre uygulanamaz. |
-| `M13-04[2500TRY,500TRY]` | Çalıştırılmadı | 500 TL kapora, 2.000 TL tek kalan tahsilat. | Kullanıcı kabulü bekleniyor. | Komut, çıkış kodu ve süre uygulanamaz. |
-| `M13-05[500TRY]` | Çalıştırılmadı | 500 TL kaynak kaporaya bağlı iade. | Kullanıcı kabulü bekleniyor. | Komut, çıkış kodu ve süre uygulanamaz. |
+**`M13-KABUL[kullanıcı]` · Geçti.** Beklenen sonuç, 13’ün kullanıcı tarafından normal Chrome’da manuel kabul edilmesiydi. Kullanıcı 14’ü başlatırken 13 manuel kabulünün geçtiğini bildirdi. Bu sonuç kullanıcı bildirimine dayanır. Komut, çıkış kodu ve süre uygulanamaz.

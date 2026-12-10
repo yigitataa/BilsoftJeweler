@@ -4,7 +4,7 @@ namespace Bilsoft.Kuyumculuk.Api.Management;
 
 internal sealed partial class StoreDayStore
 {
-    private const string AvailablePieces = "i.branch_id = $1 AND i.active_sale_id IS NULL AND NOT i.supplier_returned";
+    private const string AvailablePieces = "i.branch_id = $1 AND i.sellable";
     private const string SignedEntry = "CASE WHEN e.is_debit THEN e.amount ELSE -e.amount END";
 
     private static async Task<StockTotals> ReadStockTotalsAsync(NpgsqlTransaction transaction, long branchId, CancellationToken cancel)
@@ -23,7 +23,7 @@ internal sealed partial class StoreDayStore
         var movements = await ReadRowsAsync(transaction, cancel, Bounds + """
 
             SELECT m.kind, i.barcode, p.name, i.physical_grams, i.fine_grams, m.sale_id, COALESCE(s.is_exchange, false),
-                   COALESCE(r.purchase_id, l.document_id), a.supplier_id, m.occurred_at
+                   COALESCE(r.purchase_id, l.document_id), a.supplier_id, m.occurred_at, m.count_id, m.transfer_id, m.transfer_source_id::text, m.reason
             FROM inventory.stock_movement m
             JOIN bounds b ON m.branch_id = b.branch_id
             JOIN inventory.piece i ON (i.branch_id, i.id) = (m.branch_id, m.piece_id)
@@ -37,7 +37,7 @@ internal sealed partial class StoreDayStore
             ORDER BY m.occurred_at DESC, m.piece_id, m.kind, m.sale_id
             """, reader => new StockMovement(reader.GetString(0), reader.GetString(1), reader.GetString(2),
                 Grams(reader, 3, "F3"), Grams(reader, 4, "F6"), Id(reader, 5), reader.GetBoolean(6), Id(reader, 7),
-                Id(reader, 8), Timestamp(reader, 9)), values);
+                Id(reader, 8), Timestamp(reader, 9), Id(reader, 10), Id(reader, 11), OptionalText(reader, 12), OptionalText(reader, 13)), values);
         var available = await ReadRowsAsync(transaction, cancel, $"""
             SELECT i.barcode, p.name, i.physical_grams, i.fine_grams
             FROM inventory.piece i JOIN inventory.product p ON (p.branch_id, p.id) = (i.branch_id, i.product_id)

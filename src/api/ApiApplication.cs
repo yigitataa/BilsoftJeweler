@@ -4,6 +4,7 @@ using Bilsoft.Kuyumculuk.Api.Accounts;
 using Bilsoft.Kuyumculuk.Api.Cash;
 using Bilsoft.Kuyumculuk.Api.Gold;
 using Bilsoft.Kuyumculuk.Api.Workshop;
+using Bilsoft.Kuyumculuk.Api.StockOperations;
 using Bilsoft.Kuyumculuk.Api.Documents;
 using Bilsoft.Kuyumculuk.Api.Inventory;
 using Bilsoft.Kuyumculuk.Api.Management;
@@ -74,6 +75,7 @@ public static class ApiApplication
             builder.Services.AddSingleton(GoldPurchasePrice.Read(builder.Configuration["GoldTrade:PurchasePriceTryPerFineGram"]));
             builder.Services.AddSingleton<GoldStore>();
             builder.Services.AddSingleton<WorkshopStore>();
+            builder.Services.AddSingleton<StockOperationsStore>();
         }
 
         var demo = builder.Configuration.GetSection("DemoPrices");
@@ -130,6 +132,7 @@ public static class ApiApplication
         app.MapDocumentEndpoints();
         app.MapGoldEndpoints();
         app.MapWorkshopEndpoints();
+        app.MapStockOperationsEndpoints();
 
         if (useTestStore)
         {

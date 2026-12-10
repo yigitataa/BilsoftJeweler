@@ -10,7 +10,8 @@ internal sealed record StockTotals(long Count, string PhysicalGrams, string Fine
 internal sealed record StockReport(StockTotals Current, List<StockMovement> Movements, List<StockPieceRow> Available);
 internal sealed record StockPieceRow(string Barcode, string Label, string PhysicalGrams, string FineGrams);
 internal sealed record StockMovement(string Kind, string Barcode, string Label, string PhysicalGrams, string FineGrams,
-    Guid? SaleId, bool IsExchange, Guid? PurchaseId, Guid? SupplierId, DateTimeOffset OccurredAt);
+    Guid? SaleId, bool IsExchange, Guid? PurchaseId, Guid? SupplierId, DateTimeOffset OccurredAt,
+    Guid? CountId, Guid? TransferId, string? TransferSourceId, string? Reason);
 internal sealed record CashReport(List<CashReportDay> Days, List<PaymentMovement> Movements, List<UnitBalance> Balances,
     string CashChange, string PosChange);
 internal sealed record CashReportDay(CashDaySummary Day, List<CashReopening> Reopenings);

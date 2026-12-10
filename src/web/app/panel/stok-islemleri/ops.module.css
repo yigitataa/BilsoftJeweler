@@ -1,0 +1,16 @@
+.body { display: grid; gap: 1rem; padding: 1rem 1.25rem; min-width: 0; }
+.body :is(p, h3, h4) { margin: 0; }
+.form { display: flex; align-items: end; gap: .65rem 1rem; flex-wrap: wrap; }
+.form label, .fields label { display: grid; gap: .35rem; min-width: 0; }
+.form label { min-width: min(100%, 13rem); }
+.form :is(input, select), .fields :is(input, select) { width: 100%; min-width: 0; }
+.fields, .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .85rem 1rem; }
+.metrics { margin: 0; }
+.metrics dt { font-size: .85rem; color: var(--muted); }
+.metrics dd { margin: .2rem 0 0; font-weight: 650; }
+.scroll { overflow-x: auto; }
+.record { border-top: 1px solid var(--line); padding-top: .65rem; }
+.record summary { cursor: pointer; font-weight: 650; margin-bottom: .35rem; }
+.menu { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+.warning { color: var(--gold-ink); font-weight: 650; margin: 0; }
+.queue { overflow-wrap: anywhere; }

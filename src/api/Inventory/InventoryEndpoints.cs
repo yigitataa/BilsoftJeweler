@@ -45,10 +45,10 @@ internal static partial class InventoryEndpoints
     private static Task<IResult> CreateAsync(long branchId, ProductRequest request, HttpContext context) =>
         UseStoreAsync(context, async (store, subject, cancel) =>
         {
-            var sku = request.Sku?.Trim().ToUpperInvariant();
+            var sku = NormalizeSku(request.Sku);
             var name = request.Name?.Trim();
             var category = request.Category?.Trim();
-            if (sku is null || !SkuFormat().IsMatch(sku) || name is not { Length: > 0 and <= 120 } ||
+            if (sku is null || name is not { Length: > 0 and <= 120 } ||
                 category is not { Length: > 0 and <= 60 } || request.Fineness is not (> 0 and <= 1000) ||
                 !TryPositiveDecimal(request.SalePriceTry, 10, 2, out var price) ||
                 name.Any(char.IsControl) || category.Any(char.IsControl))
@@ -123,6 +123,12 @@ internal static partial class InventoryEndpoints
         var dot = input.IndexOf('.');
         return (dot < 0 ? input.Length <= wholeDigits : dot <= wholeDigits && input.Length - dot - 1 <= fractionDigits) &&
             decimal.TryParse(input, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value) && value > 0;
+    }
+
+    internal static string? NormalizeSku(string? input)
+    {
+        var sku = input?.Trim().ToUpperInvariant();
+        return sku is not null && SkuFormat().IsMatch(sku) ? sku : null;
     }
 
     [GeneratedRegex(@"\A[A-Z0-9][A-Z0-9._-]{0,39}\z")]

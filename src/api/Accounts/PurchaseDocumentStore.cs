@@ -187,6 +187,7 @@ internal sealed class PurchaseDocumentStore(AccountStore accounts, CashClock clo
             await using var remove = Command(transaction, """
                 UPDATE inventory.piece SET supplier_returned = true
                 WHERE branch_id = $1 AND id = $2 AND active_sale_id IS NULL AND NOT supplier_returned
+                    AND COALESCE(to_jsonb(piece)->>'custody', 'stock') = 'stock'
                 """, branchId, pieceId);
             if (await remove.ExecuteNonQueryAsync(cancel) != 1)
             {
@@ -229,6 +230,7 @@ internal sealed class PurchaseDocumentStore(AccountStore accounts, CashClock clo
         await using var lines = Command(transaction, """
             SELECT l.id, l.product_id, p.name, l.fineness, l.physical_grams, l.metal_grams, l.cost, i.barcode,
                    COALESCE(i.supplier_returned, false), i.id IS NOT NULL AND i.active_sale_id IS NULL AND NOT i.supplier_returned
+                       AND COALESCE(to_jsonb(i)->>'custody', 'stock') = 'stock'
             FROM accounts.purchase_document_line l
             JOIN inventory.product p ON (p.branch_id, p.id) = (l.branch_id, l.product_id)
             LEFT JOIN inventory.piece i ON (i.branch_id, i.id) = (l.branch_id, l.piece_id)

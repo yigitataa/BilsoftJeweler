@@ -12,7 +12,9 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource, CashClock cloc
     private const string ProductColumns = "id, sku, name, category, fineness, sale_price_try";
     private const string PieceColumns = """
         piece.product_id, piece.barcode, piece.fineness, piece.physical_grams, piece.metal_grams,
-        piece.fine_grams, piece.active_sale_id IS NULL AND NOT piece.supplier_returned, piece.supplier_returned
+        piece.fine_grams, piece.active_sale_id IS NULL AND NOT piece.supplier_returned
+            AND COALESCE(to_jsonb(piece)->>'custody', 'stock') = 'stock',
+        piece.supplier_returned, COALESCE(to_jsonb(piece)->>'custody', 'stock')
         """;
 
     public async Task<InventorySnapshot?> ReadAsync(string subject, long branchId, CancellationToken cancellationToken)
@@ -38,7 +40,12 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource, CashClock cloc
 
         var pieces = new List<StockPiece>();
         await using (var command = Command(transaction,
-            $"SELECT {PieceColumns} FROM inventory.piece WHERE branch_id = $1 ORDER BY id DESC", branchId))
+            $"""
+            SELECT {PieceColumns} FROM inventory.piece WHERE branch_id = $1
+                AND NOT EXISTS (SELECT FROM inventory.piece newer WHERE newer.branch_id = piece.branch_id
+                                AND newer.barcode = piece.barcode AND newer.id > piece.id)
+            ORDER BY id DESC
+            """, branchId))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
@@ -75,11 +82,11 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource, CashClock cloc
         await using var command = Command(transaction, $"""
             SELECT {PieceColumns}, piece.id, product.name, product.sale_price_try
             FROM inventory.piece JOIN inventory.product ON (product.branch_id, product.id) = (piece.branch_id, piece.product_id)
-            WHERE piece.branch_id = $1 AND piece.barcode = $2
+            WHERE piece.branch_id = $1 AND piece.barcode = $2 ORDER BY piece.id DESC LIMIT 1
             """, branchId, barcode);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ?
-            new(reader.GetInt64(8), ReadPiece(reader), reader.GetString(9), reader.GetDecimal(10)) : null;
+            new(reader.GetInt64(9), ReadPiece(reader), reader.GetString(10), reader.GetDecimal(11)) : null;
     }
 
     public async Task<InventoryResult<Product>> CreateProductAsync(string subject, long branchId,
@@ -93,25 +100,24 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource, CashClock cloc
             return new(permissions is null ? "not_found" : "forbidden");
         }
 
-        Product product;
-        await using (var command = Command(transaction, $"""
+        await CashStore.LockBranchAsync(transaction, branchId, cancellationToken);
+        var product = await CreateProductInTransactionAsync(transaction, branchId, input, cancellationToken);
+        if (product is null) return new("duplicate_sku");
+        await transaction.CommitAsync(cancellationToken);
+        return new("created", product);
+    }
+
+    internal static async Task<Product?> CreateProductInTransactionAsync(NpgsqlTransaction transaction, long branchId,
+        ProductInput input, CancellationToken cancel)
+    {
+        await using var command = Command(transaction, $"""
             INSERT INTO inventory.product (branch_id, id, sku, name, category, fineness, sale_price_try)
             VALUES ($1, $2, $3, $4, $5, $6, $7)
             ON CONFLICT (branch_id, sku) DO NOTHING
             RETURNING {ProductColumns}
-            """, branchId, Guid.NewGuid(), input.Sku, input.Name, input.Category, input.Fineness, input.SalePrice))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-        {
-            if (!await reader.ReadAsync(cancellationToken))
-            {
-                return new("duplicate_sku");
-            }
-
-            product = ReadProduct(reader);
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-        return new("created", product);
+            """, branchId, Guid.NewGuid(), input.Sku, input.Name, input.Category, input.Fineness, input.SalePrice);
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        return await reader.ReadAsync(cancel) ? ReadProduct(reader) : null;
     }
 
     public async Task<InventoryResult<StockPiece>> ReceiveAsync(string subject, long branchId,
@@ -125,6 +131,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource, CashClock cloc
             return new(permissions is null ? "not_found" : "forbidden");
         }
 
+        await CashStore.LockBranchAsync(transaction, branchId, cancellationToken);
         var result = await ReceiveInTransactionAsync(transaction, subject, branchId, input, clock.UtcNow(), cancellationToken);
         if (result.Status == "created")
         {
@@ -150,7 +157,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource, CashClock cloc
             if (await reader.ReadAsync(cancellationToken))
             {
                 piece = ReadPiece(reader);
-                pieceId = reader.GetInt64(8);
+                pieceId = reader.GetInt64(9);
             }
         }
 
@@ -167,7 +174,7 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource, CashClock cloc
                 return new("not_found");
             }
 
-            return reader.GetBoolean(9) ? new("replayed", new(reader.GetInt64(8), ReadPiece(reader))) : new("receipt_conflict");
+            return reader.GetBoolean(10) ? new("replayed", new(reader.GetInt64(9), ReadPiece(reader))) : new("receipt_conflict");
         }
 
         await ExecuteAsync(transaction, cancellationToken, """
@@ -195,7 +202,8 @@ internal sealed class InventoryStore(NpgsqlDataSource dataSource, CashClock cloc
 
     private static StockPiece ReadPiece(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetString(1),
         reader.GetInt16(2), Format(reader, 3, "F3"), Format(reader, 4, "F3"), Format(reader, 5, "0.0000##"),
-        reader.GetBoolean(6), SupplierReturned: reader.GetBoolean(7));
+        reader.GetBoolean(6), SupplierReturned: reader.GetBoolean(7),
+        Custody: reader.GetString(8) is "stock" ? null : reader.GetString(8));
 
     private static string Format(NpgsqlDataReader reader, int index, string format) =>
         reader.GetDecimal(index).ToString(format, CultureInfo.InvariantCulture);
@@ -208,7 +216,8 @@ internal sealed record StockPiece(Guid ProductId, string Barcode, short Fineness
     string FineGrams, bool Available,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProductName = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SalePriceTry = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SupplierReturned = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SupplierReturned = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Custody = null);
 internal sealed record ReceivedStock(long Id, StockPiece Piece);
 internal sealed record InventoryMatch(long PieceId, StockPiece Piece, string ProductName, decimal SalePrice);
 internal sealed record ProductInput(string Sku, string Name, string Category, short Fineness, decimal SalePrice);

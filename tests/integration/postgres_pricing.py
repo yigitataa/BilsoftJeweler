@@ -134,7 +134,7 @@ class Cluster:
 
     # Fiyat şemasını ve ardından şube yetkilendirme katmanını migration rolüyle uygular.
     def migrate(self, *, sales=True, accounts=True, gold=True, market=True, access=True, single_admin=True,
-                cash_reopening=True, purchase_documents=True, commerce_payments=True, trade_documents=True, cash_count_confirmation=True, workshop=True):
+                cash_reopening=True, purchase_documents=True, commerce_payments=True, trade_documents=True, cash_count_confirmation=True, workshop=True, stock_operations=True):
         self.file("db/migrations/001_pricing.sql", MIGRATION_ROLE)
         self.file("db/migrations/002_branch_authorization.sql", MIGRATION_ROLE)
         self.file("db/migrations/003_inventory.sql", MIGRATION_ROLE)
@@ -164,6 +164,8 @@ class Cluster:
             self.file("db/migrations/016_stock_movement_reporting.sql", MIGRATION_ROLE)
             if all((sales, accounts, gold, market, access, single_admin, purchase_documents, commerce_payments, trade_documents, workshop)):
                 self.file("db/migrations/017_workshop.sql", MIGRATION_ROLE)
+                if stock_operations:
+                    self.file("db/migrations/018_stock_operations.sql", MIGRATION_ROLE)
 
     # Sentetik şubeleri ve başlangıç makaslarını yükler.
     def seed_branches(self):
