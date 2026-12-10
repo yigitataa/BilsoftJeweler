@@ -117,14 +117,23 @@ export async function proxyPanelResponse(response: Response, preserveRuleDecimal
   });
 }
 
-async function provider(signal: AbortSignal) {
-  const clientId = process.env.PANEL_OIDC_CLIENT_ID?.trim();
+function loopbackFixture() {
   const origin = panelOrigin();
-  const fixture = process.env.PANEL_FIXTURE_LOOPBACK === "1" && clientId === "bilsoft-panel-fixture" &&
+  return process.env.PANEL_FIXTURE_LOOPBACK === "1" &&
+    process.env.PANEL_OIDC_CLIENT_ID?.trim() === "bilsoft-panel-fixture" &&
     origin?.protocol === "http:" && origin.hostname === "127.0.0.1" &&
     Boolean(loopbackProviderUrl(process.env.PRICING_API_URL)) && !process.env.PANEL_OIDC_CLIENT_SECRET;
+}
+
+function demoCredentialsEnabled() {
+  return process.env.PANEL_FIXTURE_CREDENTIAL_LOGIN === "1" && loopbackFixture() &&
+    Boolean(loopbackProviderUrl(panelOrigin()?.href) && loopbackProviderUrl(process.env.PANEL_OIDC_ISSUER));
+}
+
+async function provider(signal: AbortSignal) {
+  const clientId = process.env.PANEL_OIDC_CLIENT_ID?.trim();
   const issuer = httpsUrl(process.env.PANEL_OIDC_ISSUER) ??
-    (fixture ? loopbackProviderUrl(process.env.PANEL_OIDC_ISSUER) : undefined);
+    (loopbackFixture() ? loopbackProviderUrl(process.env.PANEL_OIDC_ISSUER) : undefined);
   if (!issuer || issuer.search || !clientId) return;
   const metadata = await settledFetch(new URL(issuer.href.replace(/\/$/, "") + "/.well-known/openid-configuration"), signal);
   if (!metadata.ok) throw new Error("Discovery unavailable");
@@ -146,32 +155,82 @@ function failedLogin(origin: URL, path: string, reason: string) {
   return redirect(url);
 }
 
+async function authorizationRequest(request: NextRequest, origin: URL, path: string) {
+  const login = await provider(request.signal);
+  if (!login) return;
+  const state = randomBytes(32).toString("base64url");
+  const verifier = randomBytes(32).toString("base64url");
+  const params = login.authorization.searchParams;
+  params.set("response_type", "code");
+  params.set("client_id", login.clientId);
+  params.set("redirect_uri", new URL(callbackPath, origin).href);
+  params.set("scope", process.env.PANEL_OIDC_SCOPE?.trim() || "openid");
+  params.set("prompt", "login");
+  params.set("state", state);
+  params.set("code_challenge", createHash("sha256").update(verifier).digest("base64url"));
+  params.set("code_challenge_method", "S256");
+  const resource = process.env.PANEL_OIDC_RESOURCE;
+  if (resource) params.set("resource", resource);
+
+  const flow = { state, verifier, path, expiresAt: Date.now() + loginLifetime * 1_000 };
+  return { authorization: login.authorization, flow };
+}
+
+function loginRedirect(origin: URL, location: URL, flow: { state: string; verifier: string; path: string; expiresAt: number }) {
+  const response = redirect(location);
+  setCookie(response, origin, "login", Buffer.from(JSON.stringify(flow)).toString("base64url"), loginLifetime);
+  return response;
+}
+
 export async function startLogin(request: NextRequest) {
   const origin = panelOrigin();
   if (!origin) return panelJson(503, { status: "login_unavailable" });
   const path = returnPath(request.nextUrl.searchParams.get("returnTo"));
+  if (demoCredentialsEnabled()) return redirect(new URL(path, origin));
+  try {
+    const login = await authorizationRequest(request, origin, path);
+    if (!login) return failedLogin(origin, path, "yapilandirma");
+    return loginRedirect(origin, login.authorization, login.flow);
+  } catch {
+    return failedLogin(origin, path, "baglanti");
+  }
+}
+
+export async function startDemoLogin(request: NextRequest) {
+  const origin = panelOrigin();
+  if (!origin || !demoCredentialsEnabled()) return panelJson(404, { status: "not_found" });
+  if (!sameOrigin(request)) return panelJson(403, { status: "invalid_origin" });
+  const path = returnPath(request.nextUrl.searchParams.get("returnTo"));
+  const length = Number(request.headers.get("content-length"));
+  if (!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") ||
+    !Number.isSafeInteger(length) || length < 1 || length > 4096) {
+    return failedLogin(origin, path, "parola");
+  }
 
   try {
-    const login = await provider(request.signal);
-    if (!login) return failedLogin(origin, path, "yapilandirma");
-    const state = randomBytes(32).toString("base64url");
-    const verifier = randomBytes(32).toString("base64url");
-    const params = login.authorization.searchParams;
-    params.set("response_type", "code");
-    params.set("client_id", login.clientId);
-    params.set("redirect_uri", new URL(callbackPath, origin).href);
-    params.set("scope", process.env.PANEL_OIDC_SCOPE?.trim() || "openid");
-    params.set("prompt", "login");
-    params.set("state", state);
-    params.set("code_challenge", createHash("sha256").update(verifier).digest("base64url"));
-    params.set("code_challenge_method", "S256");
-    const resource = process.env.PANEL_OIDC_RESOURCE;
-    if (resource) params.set("resource", resource);
+    const fields = await request.formData();
+    const email = fields.get("email");
+    const password = fields.get("password");
+    if (typeof email !== "string" || !email || email.length > 254 ||
+      typeof password !== "string" || !password || password.length > 256) {
+      return failedLogin(origin, path, "parola");
+    }
 
-    const response = redirect(login.authorization);
-    const flow = { state, verifier, path, expiresAt: Date.now() + loginLifetime * 1_000 };
-    setCookie(response, origin, "login", Buffer.from(JSON.stringify(flow)).toString("base64url"), loginLifetime);
-    return response;
+    const login = await authorizationRequest(request, origin, path);
+    if (!login) return failedLogin(origin, path, "yapilandirma");
+    const result = await settledFetch(login.authorization, request.signal, {
+      method: "POST", body: new URLSearchParams({ email, password }),
+    });
+    if (result.status === 401) return failedLogin(origin, path, "parola");
+    if (!result.ok) return failedLogin(origin, path, "baglanti");
+    const { code } = await result.json();
+    if (typeof code !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(code)) {
+      return failedLogin(origin, path, "baglanti");
+    }
+    const callback = new URL(callbackPath, origin);
+    callback.searchParams.set("code", code);
+    callback.searchParams.set("state", login.flow.state);
+    return loginRedirect(origin, callback, login.flow);
   } catch {
     return failedLogin(origin, path, "baglanti");
   }
@@ -255,17 +314,18 @@ export async function finishLogin(request: NextRequest) {
 }
 
 export async function readSession(request: NextRequest) {
+  const loginMode = demoCredentialsEnabled() ? { demoCredentials: true } : {};
   const session = panelToken(request);
-  if (!session) return panelJson(401, { status: "signed_out" });
+  if (!session) return panelJson(401, { status: "signed_out", ...loginMode });
   try {
     const [response, scopes] = await Promise.all([
       panelApiRequest(branchesPath, session.token, request.signal),
       panelApiRequest("/api/v1/admin/access/scopes", session.token, request.signal).catch(() => undefined),
     ]);
-    if (!response.ok) return panelJson(response.status === 401 ? 401 : 503, { status: "session_unavailable" });
+    if (!response.ok) return panelJson(response.status === 401 ? 401 : 503, { status: "session_unavailable", ...loginMode });
     const branches: unknown = await response.json();
     const manageableBusinesses: unknown = scopes?.ok ? await scopes.json() : [];
-    return panelJson(200, { expiresInMs: session.expiresAt - Date.now(), branches, manageableBusinesses });
+    return panelJson(200, { expiresInMs: session.expiresAt - Date.now(), branches, manageableBusinesses, ...loginMode });
   } catch {
     return panelJson(503, { status: "session_unavailable" });
   }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { PanelSession } from "./panel-session";
+import { PanelSignIn } from "./panel-sign-in";
 
 export const metadata: Metadata = {
   title: "Tezgâh paneli | Bilsoft Kuyumculuk",
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function PanelLayout({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<p role="status">Oturum denetleniyor…</p>}><PanelSession>{children}</PanelSession></Suspense>;
+  return <Suspense fallback={<PanelSignIn state="loading" />}><PanelSession>{children}</PanelSession></Suspense>;
 }

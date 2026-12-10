@@ -89,6 +89,10 @@ CASES["PANEL-11[1366x768]"] = "Tek yönetici, satış fişi ve Chrome yazdırma 
 CASES["PANEL-09C-PURCHASE[return]"] = "Teslim edilmiş stok parçası aynı alış satırından tedarikçiye iade edilir."
 CASES["PANEL-09B-LOGIN[legacy-certificate]"] = "Normal Chrome'da eski sağlayıcının kendinden imzalı sertifikası reddedilir."
 CASES["PANEL-09B-LOGIN[production]"] = "Loopback OIDC akışı sentetik belirteç üretir ve üretim API'si panel oturumunu reddeder."
+for dimensions in ("1440x900", "390x844"):
+    CASES[f"PANEL-LOGIN[{dimensions}]"] = (
+        "Tek ekran, düğmesiz hareket ve sistem tercihi, yanlış parola uyarısı ve PostgreSQL demo yönetici oturumu."
+    )
 
 
 # Boş bir yerel port seçer, derlenmiş Next.js'i başlatır ve senaryo bitince süreci kapatır.
@@ -189,12 +193,13 @@ def run_case(case, evidence):
 
 def run_panel_case(case, evidence):
     production = case in ("P03-PRODUCTION", "PANEL-09B-LOGIN[production]")
+    demo_login = case.startswith("PANEL-LOGIN[")
     documents = case.startswith("PANEL-11")
     store_day = case.startswith(("PANEL-09B", "PANEL-09C", "PANEL-10", "PANEL-11", "PANEL-12", "PANEL-13", "PANEL-14")) and not case.endswith("[legacy-certificate]")
     with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
         with panel_fixture(directory, web_server, production_api=production, market=case.startswith("PANEL-MARKET"),
                            roles=case.startswith("PANEL-ROLES") or case.endswith("[legacy-certificate]"),
-                           store_day=store_day, documents=documents) as (db, provider, api, web):
+                           store_day=store_day, documents=documents, demo_login=demo_login) as (db, provider, api, web):
             http(api, "/health/ready", 200, {"status": "ready"})
             if case in ("P03-BRANCHES", "P03-PUBLISH", "P03-CONFLICT", "P03-RATE[connection]", "P03-READ") or case.startswith("PANEL-ROLES"):
                 db.seed_rate()
@@ -218,8 +223,16 @@ def run_panel_case(case, evidence):
                 "PANEL_FIXTURE_WRONG_AUD": provider.jwt("fixture-a", audience="other-api"),
             }
             print(f"Next.js: production; Kestrel: {'Production' if production else 'Testing/JWT'}; "
-                  f"PostgreSQL ve {'loopback HTTP' if store_day else 'HTTPS'} OIDC sentetik.", flush=True)
-            if documents:
+                  f"PostgreSQL ve {'loopback HTTP' if store_day or demo_login else 'HTTPS'} OIDC sentetik.", flush=True)
+            if demo_login:
+                from panel_fixture import BUSINESS_ADMIN, DEMO_EMAIL
+                equal("PostgreSQL hesabı", f"{DEMO_EMAIL}|active|t", db.sql(f"""
+                    SELECT email, status, business_admin FROM access_admin.account
+                    WHERE business_id = '{BUSINESS_A}' AND subject = '{BUSINESS_ADMIN}'
+                    """, role="bilsoft_migration"))
+                env.update(PANEL_DEMO_EMAIL=DEMO_EMAIL, PANEL_DEMO_PASSWORD=provider.demo_password)
+                script = "panel_login_screens"
+            elif documents:
                 from document_samples import seed_document_samples
                 from panel_fixture import BUSINESS_ADMIN
                 refresh_commerce_rates(db)

@@ -505,18 +505,6 @@
 
 .sessionActions .secondaryButton { width: 100%; }
 
-.signIn {
-  grid-column: 1 / -1;
-  width: min(100% - 2rem, 30rem);
-  margin: clamp(3rem, 12vh, 8rem) auto;
-  padding: clamp(1.5rem, 5vw, 2.25rem);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: .5rem;
-}
-
-.signIn p { margin: 1rem 0 1.25rem; color: var(--muted); }
-
 .primaryButton, .secondaryButton {
   display: inline-flex;
   align-items: center;

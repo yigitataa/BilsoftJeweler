@@ -6,6 +6,7 @@ import {
   createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
 } from "react";
 import { PanelNav } from "./panel-nav";
+import { PanelSignIn } from "./panel-sign-in";
 import styles from "./panel.module.css";
 
 type Branch = { id: string; slug: string; canManagePriceRule: boolean };
@@ -23,11 +24,6 @@ export function usePanelBranch() {
   return context;
 }
 
-const loginErrors: Record<string, string> = {
-  yapilandirma: "Kimlik sağlayıcısı henüz yapılandırılmamış.",
-  baglanti: "Giriş hizmetine ulaşılamadı. Tekrar deneyin.",
-  gecersiz: "Giriş doğrulanamadı. Kimlik sağlayıcısından tekrar giriş yapın.",
-};
 const branchStorage = "bilsoft-panel-branch";
 
 export function PanelSession({ children }: { children: ReactNode }) {
@@ -38,6 +34,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
   const requestedBranch = pathname === "/panel/raporlar" ? query.get("sube") : null;
   const [leavingQuery, setLeavingQuery] = useState<string>();
   const [session, setSession] = useState<Session>({ kind: "loading" });
+  const [demoCredentials, setDemoCredentials] = useState(false);
   const [selected, select] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
@@ -62,18 +59,18 @@ export function PanelSession({ children }: { children: ReactNode }) {
       const response = await fetch("/api/panel/session", {
         cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
       });
+      if (!response.ok && response.status !== 401) throw new Error("Session unavailable");
+      const { demoCredentials, branches, manageableBusinesses, expiresInMs } = await response.json() as {
+        demoCredentials?: boolean; branches: Branch[]; manageableBusinesses: ManageableBusiness[]; expiresInMs: number;
+      };
       if (controller.signal.aborted) return;
+      setDemoCredentials(demoCredentials === true);
       if (response.status === 401) {
         sessionStorage.removeItem(branchStorage);
         select("");
         setSession((current) => ({ kind: current.kind === "active" || current.kind === "expired" ? "expired" : "signedOut" }));
         return;
       }
-      if (!response.ok) throw new Error("Session unavailable");
-      const { branches, manageableBusinesses, expiresInMs } = await response.json() as {
-        branches: Branch[]; manageableBusinesses: ManageableBusiness[]; expiresInMs: number;
-      };
-      if (controller.signal.aborted) return;
       const deadline = started + expiresInMs;
       if (deadline <= performance.now()) {
         expire();
@@ -165,34 +162,19 @@ export function PanelSession({ children }: { children: ReactNode }) {
     if (leavingQuery !== undefined && leavingQuery !== reportQuery) setLeavingQuery(undefined);
   }, [leavingQuery, reportQuery]);
 
+  if (session.kind === "loading") return <PanelSignIn state="loading" />;
+  if (session.kind === "error") return <PanelSignIn state="error" onRetry={refreshSession} />;
   if (session.kind !== "active") {
-    const loginError = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("oturum");
+    const returnQuery = new URLSearchParams(reportQuery);
+    returnQuery.delete("oturum");
+    const returnTo = returnQuery.size ? `${pathname}?${returnQuery}` : pathname;
     return (
-      <div className={styles.shell}>
-        <main className={styles.signIn}>
-          <h1 className={styles.title}>Tezgâh paneli</h1>
-          {session.kind === "loading" ? <p role="status">Oturum denetleniyor…</p> : (
-            <>
-              {session.kind === "error" ? (
-                <>
-                  <p role="alert">Oturum hizmetine ulaşılamadı.</p>
-                  <button className={styles.primaryButton} type="button" onClick={refreshSession}>Tekrar dene</button>
-                </>
-              ) : (
-                <>
-                  <p role={session.kind === "expired" || loginError ? "alert" : undefined}>
-                    {session.kind === "expired" ? "Oturumunuz sona erdi. Devam etmek için yeniden giriş yapın." :
-                      (loginError && Object.hasOwn(loginErrors, loginError) ? loginErrors[loginError] : "Devam etmek için giriş yapın.")}
-                  </p>
-                  <a className={styles.primaryButton} href={`/api/panel/login?returnTo=${encodeURIComponent(reportQuery ? `${pathname}?${reportQuery}` : pathname)}`}>
-                    {session.kind === "expired" ? "Yeniden giriş yap" : "Giriş yap"}
-                  </a>
-                </>
-              )}
-            </>
-          )}
-        </main>
-      </div>
+      <PanelSignIn
+        state={session.kind}
+        demoCredentials={demoCredentials}
+        href={`/api/panel/login?returnTo=${encodeURIComponent(returnTo)}`}
+        loginError={query.get("oturum")}
+      />
     );
   }
 

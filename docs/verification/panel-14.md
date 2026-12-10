@@ -88,9 +88,4 @@ Temiz ortamda kasa açmadan ve kart eklemeden **Stok İşlemleri → Açılış 
 3. Aynı dosyaları tekrar önizleyin. Uygulama kayıtlı paket referansını gösterir. Stok **2**, kasa **2.000,00 TL**, müşteri **500,00 TL**, tedarikçi **800,00 TL**.
 4. Ayrı temiz ortamda **Hatalı stok örneği** ile üç diğer dosyayı yükleyin. **Tekil stok, satır 3** hatalı görünür ve onay kapanır. Stok **0**, kasa günü ve cari açılış **0**.
 
-| Kimlik | Durum | Beklenen | Gözlenen | Koşu |
-| --- | --- | --- | --- | --- |
-| `M14-01[3,2,1]` | Çalıştırılmadı | Tekrar barkod adedi değiştirmez. Onaydan önce 3, sonra 2 stok. | Kullanıcının manuel kabulü bekleniyor. | Komut, çıkış ve süre uygulanamaz. |
-| `M14-01B[satış,1250TRY]` | Çalıştırılmadı | Satış ikinci bir stok çıkışına dönüşmez. | Kullanıcının manuel kabulü bekleniyor. | Komut, çıkış ve süre uygulanamaz. |
-| `M14-02[demo,demo-a-ek]` | Çalıştırılmadı | Yolda 0/0, teslimde 0/1 ve aynı barkod. | Kullanıcının manuel kabulü bekleniyor. | Komut, çıkış ve süre uygulanamaz. |
-| `M14-03[2,2000TRY,500TRY,800TRY]` | Çalıştırılmadı | Kayıt ve tekrar aynı toplamları gösterir. Hatalı paket sıfır yazım. | Kullanıcının manuel kabulü bekleniyor. | Komut, çıkış ve süre uygulanamaz. |
+**`M14-KABUL[kullanıcı]` · Geçti.** Beklenen sonuç, 14’ün kullanıcı tarafından normal Chrome’da manuel kabul edilmesiydi. Kullanıcı 15’i başlatırken 14’ün kabul testini, commit ve push işlemlerini tamamladığını bildirdi. Git tabanı ve yereldeki `origin/main` kaydı `f061698834116719908fb4b80024789d97ee0c1c`. Komut, çıkış kodu ve süre kullanıcı kabul kaydı için uygulanamaz.

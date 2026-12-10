@@ -138,6 +138,12 @@ Mağaza Özeti’ndeki tutarlar, aynı şube ve İstanbul iş günü ile ilgili 
 
 **Stok İşlemleri** panelinde barkodla sayım ve fark onayı, aynı işletmenin şubeleri arasında transfer ve CSV açılış aktarımı bulunur. Mevcut 017 şemasına `018_stock_operations.sql` uygulanır. [14 doğrulama ve manuel kabul](docs/verification/panel-14.md)
 
+### Pilot prova
+
+`python3 -B tests/pilot/rehearse.py --output artifacts/panel-15/rehearsal` izole PostgreSQL, Kestrel, Next.js ve Chrome ile çoklu terminal, yedek/geri yükleme ve migration geri dönüş provası yapar. `python3 -B tests/e2e/panel_fixture.py --manual --pilot` temiz sentetik kabul ortamını standart portlarda açar. [15 işletim ve kabul kılavuzu](docs/verification/panel-15.md)
+
+Tasarım ve rapor kabulü için `python3 -B tests/e2e/panel_fixture.py --retail-demo` standart portlarda iki şubeli, 119 günlük dolu test mağazasını açar. [Kuyumcu demo verisi ve manuel senaryolar](docs/verification/retail-demo.md)
+
 ## TV ve vitrin
 
 `/tv` ve `/vitrin` varsayılan olarak `demo` şubesini gösterir. Başka bir şube için `/tv/<slug>` veya `/vitrin/<slug>` kullan. Web sunucusu aynı kamu REST adresini API'ye iletir. API farklı bir adreste çalışıyorsa web sürecini başlatırken `PRICING_API_URL` değerini ayarla. Varsayılan değer `http://127.0.0.1:5080`'dir.
@@ -153,6 +159,8 @@ Gerçek giriş için sağlayıcıda `<PANEL_ORIGIN>/api/panel/callback` adresini
 API sürecindeki `Authentication__Authority` ve `Authentication__Audience` sağlayıcının JWT erişim belirtecini doğrular. `GET /api/v1/admin/branches` doğrulanmış `sub` değerinden `id`, `slug` ve `canManagePriceRule` listesi döndürür. Üyeliği olmayan hesabın listesi boştur. Her özel kural okuması ve yazımı üyeliği PostgreSQL'den yeniden denetler. Panel çıkışı tarayıcının oturum çerezini siler. Süresi dolan oturum, görülen panel yoluna geri dönen yeni bir sağlayıcı girişi ister.
 
 Sentetik hesaplarla [03 manuel kabul adımları](docs/verification/panel-03.md#manuel-kabul) ve [01 ticari izin referansı](docs/verification/panel-03.md#01-ticari-rol-matrisi) kayıtlıdır.
+
+Release API, test hostu ve Next.js üretim derlemeleri hazırken `python3 -B tests/e2e/panel_fixture.py --demo-login` yerel kabul ortamını web için `127.0.0.1:3000`, API için `127.0.0.1:5080` üzerinde açar. Portlardan biri doluysa komut çakışmayı bildirir. Yalnızca yerel demoda geçerli olan `yonetici@bilsoft.example` ve `demo123` bilgilerini panelin ilk ekranına girip **Giriş yap** seçeneğini kullan. Sunucu demo bilgilerini loopback sağlayıcısında OIDC akışıyla doğrular. Yönetici rolü geçici PostgreSQL veritabanındaki atamadan okunur. Ctrl+C ortamı kapatır.
 
 ## İşletme Yöneticisi
 

@@ -8,8 +8,13 @@ namespace Bilsoft.Kuyumculuk.PriceTests;
 
 internal sealed class CashFixtureClock(string path) : TimeProvider
 {
-    public override DateTimeOffset GetUtcNow() =>
-        DateTimeOffset.Parse(File.ReadAllText(path), CultureInfo.InvariantCulture).ToUniversalTime();
+    public override DateTimeOffset GetUtcNow()
+    {
+        var value = File.ReadAllText(path);
+        return value == "system"
+            ? TimeProvider.System.GetUtcNow()
+            : DateTimeOffset.Parse(value, CultureInfo.InvariantCulture).ToUniversalTime();
+    }
 }
 
 internal static class CashCommerceFixture

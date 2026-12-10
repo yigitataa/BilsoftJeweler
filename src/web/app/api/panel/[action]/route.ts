@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { endSession, finishLogin, panelJson, readSession, startLogin } from "../../../../lib/panel-auth";
+import { endSession, finishLogin, panelJson, readSession, startDemoLogin, startLogin } from "../../../../lib/panel-auth";
 
 type Context = { params: Promise<{ action: string }> };
 
@@ -13,6 +13,9 @@ export async function GET(request: NextRequest, { params }: Context) {
 }
 
 export async function POST(request: NextRequest, { params }: Context) {
-  if ((await params).action === "logout") return endSession(request);
-  return panelJson(404, { status: "not_found" });
+  switch ((await params).action) {
+    case "login": return startDemoLogin(request);
+    case "logout": return endSession(request);
+    default: return panelJson(404, { status: "not_found" });
+  }
 }

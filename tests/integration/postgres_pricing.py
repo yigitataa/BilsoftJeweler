@@ -219,13 +219,13 @@ class Cluster:
 
     # Seçime göre üretim Kestrel veya sentetik oturumlu test hostu başlatır. Adresi süreç kaydından bulur.
     @contextmanager
-    def api(self, fixture=False, gold_fixture=None, panel_fixture=False):
-        args = ("dotnet", str(TESTS), "auth-host") if fixture else (
+    def api(self, fixture=False, gold_fixture=None, panel_fixture=False, *, test_binary=TESTS):
+        args = ("dotnet", str(test_binary), "auth-host") if fixture else (
             "dotnet", str(API), "--urls", "http://127.0.0.1:0")
         if gold_fixture:
             args = ("dotnet", str(TESTS), "gold-api-host", gold_fixture, str(self.directory))
         if panel_fixture:
-            args = ("dotnet", str(TESTS), "panel-auth-host")
+            args = ("dotnet", str(test_binary), "panel-auth-host")
         env = self.env | ({"ASPNETCORE_ENVIRONMENT": "Testing", "DOTNET_ENVIRONMENT": "Testing"} if fixture else {})
         with (self.directory / "api.log").open("w+") as log:
             process = subprocess.Popen(args, cwd=ROOT, env=env, stdout=log, stderr=log)

@@ -34,7 +34,6 @@
 /* Ürün başlığı için ekran genişliğine uyarlanan yazı boyutu. */
 .quote h1 {
   margin: 0;
-  font-family: Georgia, serif;
   font-size: clamp(2rem, 4.3vmin, 4rem);
   font-weight: 400;
   text-align: left;
@@ -145,7 +144,6 @@
 
 .listTitle {
   margin: 0;
-  font-family: Georgia, serif;
   font-weight: 400;
 }
 

@@ -68,8 +68,12 @@ const cases = {
       await page.goto(web + path);
       await page.getByRole("link", { name: "Giriş yap" }).waitFor();
       assert.equal(await page.getByRole("navigation", { name: "Panel gezinmesi" }).count(), 0);
+      assert.equal(await page.locator('input[type="password"]').count(), 0);
       assert.equal(await page.getByTestId("current-spread").count(), 0);
     }
+    await code(await context.request.post(web + "/api/panel/login", {
+      headers: { Origin: web }, form: { email: "test@example.invalid", password: "sentetik" },
+    }), 404, "Demo modu kapalıyken doğrudan giriş POST");
     await code(await context.request.get(web + sessionPath), 401, "Oturumsuz panel oturumu");
     await code(await context.request.get(web + webRule(1)), 401, "Oturumsuz panel GET");
     await code(await context.request.get(web + "/api/panel/branches/1/accounts"), 401, "Oturumsuz cari geçidi");

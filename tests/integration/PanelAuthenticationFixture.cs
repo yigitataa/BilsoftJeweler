@@ -17,6 +17,10 @@ internal static class PanelAuthenticationFixture
             throw new InvalidOperationException("Panel fixture key missing."));
         var issuer = builder.Configuration["PanelFixture:Issuer"] ??
             throw new InvalidOperationException("Panel fixture issuer missing.");
+        if (builder.Configuration["PanelFixture:RetailClockFile"] is { } clockFile)
+        {
+            builder.Services.AddSingleton<TimeProvider>(new CashFixtureClock(clockFile));
+        }
 
         // The test executable supplies a transient key while keeping the API's JWT handler and endpoints.
         builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>

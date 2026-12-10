@@ -1,6 +1,7 @@
 """Isolated OIDC sign-in fixture and temporary PostgreSQL data for panel acceptance."""
 
 import argparse
+from select import select
 import base64
 import hashlib
 import hmac
@@ -27,10 +28,13 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from local_ports import API_PORT, WEB_PORT, PortConflict, ensure_bind, prepare_ports
 from store_day_samples import seed_store_day_samples
 from document_samples import seed_document_samples
+from retail_samples import seed_retail_samples
 
 
 AUDIENCE = "bilsoft-panel-fixture"
 BUSINESS_ADMIN = "fixture-business-admin"
+DEMO_EMAIL = "yonetici@bilsoft.example"
+DEMO_PASSWORD = "demo123"  # Local fixture only.
 ACCOUNTS = {
     "fixture-a": "A · Makas yöneticisi",
     "fixture-a-viewer": "A · Salt okuma",
@@ -54,12 +58,13 @@ def base64url(value):
 
 
 class PanelProvider:
-    def __init__(self, directory, web_url, short_lifetime, *, roles=False, store_day=False):
+    def __init__(self, directory, web_url, short_lifetime, *, roles=False, store_day=False, demo_login=False):
         self.web_url = web_url
         self.callback = web_url + "/api/panel/callback"
         self.short_lifetime = short_lifetime
         self.roles = roles
         self.store_day = store_day
+        self.demo_password = DEMO_PASSWORD if demo_login else None
         self.key = secrets.token_bytes(32)
         self.requests = {}
         self.codes = {}
@@ -125,6 +130,18 @@ class ProviderHandler(BaseHTTPRequestHandler):
     def fixture(self):
         return self.server.fixture
 
+    def authorization_fields(self, url):
+        fields = {key: values[0] for key, values in parse_qs(url.query).items()}
+        if (fields.get("client_id") == AUDIENCE and fields.get("redirect_uri") == self.fixture.callback and
+                fields.get("response_type") == "code" and fields.get("code_challenge_method") == "S256" and
+                fields.get("prompt") == "login" and fields.get("state") and fields.get("code_challenge")):
+            return fields
+
+    def issue_code(self, subject, challenge):
+        code = secrets.token_urlsafe(32)
+        self.fixture.codes[code] = (subject, challenge, time.monotonic())
+        return code
+
     def do_GET(self):
         url = urlsplit(self.path)
         fixture = self.fixture
@@ -135,10 +152,11 @@ class ProviderHandler(BaseHTTPRequestHandler):
                 "token_endpoint": fixture.issuer + "/token",
             }).encode())
         elif url.path == "/authorize":
-            fields = {key: values[0] for key, values in parse_qs(url.query).items()}
-            if (fields.get("client_id") != AUDIENCE or fields.get("redirect_uri") != fixture.callback or
-                    fields.get("response_type") != "code" or fields.get("code_challenge_method") != "S256" or
-                    fields.get("prompt") != "login" or not fields.get("state") or not fields.get("code_challenge")):
+            if fixture.demo_password is not None:
+                self.reply(405)
+                return
+            fields = self.authorization_fields(url)
+            if not fields:
                 self.reply(400)
                 return
             transaction = secrets.token_urlsafe(24)
@@ -157,18 +175,33 @@ class ProviderHandler(BaseHTTPRequestHandler):
             self.reply(404)
 
     def do_POST(self):
+        url = urlsplit(self.path)
         fields = {key: values[0] for key, values in parse_qs(
             self.rfile.read(int(self.headers["Content-Length"])).decode()).items()}
         fixture = self.fixture
-        if self.path == "/accounts":
+        if url.path == "/authorize" and fixture.demo_password is not None:
+            authorization = self.authorization_fields(url)
+            if not authorization:
+                self.reply(400)
+                return
+            email_matches = hmac.compare_digest(fields.get("email", "").encode(), DEMO_EMAIL.encode())
+            password_matches = hmac.compare_digest(fields.get("password", "").encode(), fixture.demo_password.encode())
+            if not (email_matches and password_matches):
+                self.reply(401)
+                return
+            code = self.issue_code(BUSINESS_ADMIN, authorization["code_challenge"])
+            self.reply(200, json.dumps({"code": code}).encode())
+        elif self.path == "/accounts":
+            if fixture.demo_password is not None:
+                self.reply(405)
+                return
             transaction = fixture.requests.pop(fields.get("transaction"), None)
             subject = fields.get("subject")
             accounts = (BUSINESS_ADMIN,) if fixture.roles else ACCOUNTS
             if not transaction or subject not in accounts:
                 self.reply(400)
                 return
-            code = secrets.token_urlsafe(32)
-            fixture.codes[code] = (subject, transaction["code_challenge"], time.monotonic())
+            code = self.issue_code(subject, transaction["code_challenge"])
             self.reply(303, location=fixture.callback + "?" + urlencode({
                 "code": code, "state": transaction["state"], "iss": fixture.issuer,
             }))
@@ -191,7 +224,11 @@ class ProviderHandler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def panel_fixture(directory, web_server, *, production_api=False, ports=None, market=False, roles=False, store_day=False, documents=False):
+def panel_fixture(directory, web_server, *, production_api=False, ports=None, market=False, roles=False,
+                  store_day=False, documents=False, retail_clock=None, demo_login=False):
+    if demo_login and production_api:
+        raise ValueError("E-posta ve parolalı demo girişi test hostu gerektirir.")
+    store_day = store_day or demo_login
     if not API.is_file() or (not production_api and not TESTS.is_file()) or not (ROOT / "src/web/.next/BUILD_ID").is_file():
         raise Blocked("Release API, test hostu ve Next.js üretim derlemeleri gerekli.")
     db = Cluster(directory)
@@ -241,8 +278,13 @@ def panel_fixture(directory, web_server, *, production_api=False, ports=None, ma
                 SELECT access_admin.import_legacy_memberships();
                 SELECT access_admin.bootstrap_business_admin('{BUSINESS_A}', '{BUSINESS_ADMIN}');
                 """, role="bilsoft_migration")
+        if demo_login:
+            db.sql(f"""
+                UPDATE access_admin.account SET email = '{DEMO_EMAIL}'
+                WHERE business_id = '{BUSINESS_A}' AND subject = '{BUSINESS_ADMIN}';
+                """, role="bilsoft_migration")
         with PanelProvider(directory, web_origin, short_lifetime=20 if ports else 8,
-                           roles=roles or store_day, store_day=store_day).serve() as provider:
+                           roles=roles or store_day, store_day=store_day, demo_login=demo_login).serve() as provider:
             db.env.update(
                 GoldTrade__PurchasePriceTryPerFineGram="800.00",
                 PanelFixture__Issuer=provider.issuer,
@@ -251,6 +293,8 @@ def panel_fixture(directory, web_server, *, production_api=False, ports=None, ma
             )
             if documents:
                 db.env.update(Documents__SyntheticEnabled="true", Documents__SyntheticScenario="timeout-after-send")
+            if retail_clock is not None:
+                db.env["PanelFixture__RetailClockFile"] = str(retail_clock)
             if market:
                 db.env.update(PanelFixture__MarketDirectory=str(directory),
                               JewelleryPrices__XAU_QUARTER__Approved="true",
@@ -261,6 +305,7 @@ def panel_fixture(directory, web_server, *, production_api=False, ports=None, ma
                 "PANEL_OIDC_CLIENT_ID": AUDIENCE, "PANEL_OIDC_CLIENT_SECRET": "",
                 "PANEL_OIDC_SCOPE": "openid", "PANEL_OIDC_RESOURCE": "",
                 "PANEL_FIXTURE_LOOPBACK": "1" if store_day else "0",
+                "PANEL_FIXTURE_CREDENTIAL_LOGIN": "1" if demo_login else "0",
             }
             if not store_day:
                 web_env["NODE_EXTRA_CA_CERTS"] = str(provider.cert)
@@ -294,33 +339,80 @@ def refresh_manual_rates(db, market=False, payments=False):
         print(f"Sentetik kur yenilendi · şube {branch} · yayın v{response['publicationVersion']}", flush=True)
 
 
+def pilot_rates(db):
+    """Drive the existing local operator with an optional console source switch."""
+    print("Pilot kur komutları: guncelle (5100 ham), duraklat, baslat. Ctrl+C oturumu kapatır.", flush=True)
+    active, amount = True, 5000
+    interactive = sys.stdin.isatty()
+    while True:
+        if not interactive:
+            time.sleep(35)
+        elif select([sys.stdin], [], [], 35)[0]:
+            line = sys.stdin.readline()
+            if not line:
+                interactive = False
+                continue
+            command = line.strip()
+            if command == "duraklat":
+                active = False
+                print("Sentetik kur kaynağı duraklatıldı.", flush=True)
+                continue
+            if command == "guncelle":
+                amount = 5100
+                active = True
+            elif command == "baslat":
+                active = True
+            else:
+                continue
+        if active:
+            refresh_commerce_rates(db)
+            db.run(*db.operator("rate", BUSINESS_A, 1, amount, utc_now(-1)))
+            print(f"Pilot sentetik XAU kaynağı yenilendi · {amount} ham TL", flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--manual", action="store_true")
     mode.add_argument("--samples", action="store_true", help="Boş 3000/5080 portlarında beşer sentetik alım, satış ve iade")
+    mode.add_argument("--retail-demo", action="store_true", help="İki şubeli, dört aylık dolu kuyumcu demosu")
+    mode.add_argument("--check-retail-demo", action="store_true", help="Dolu demoyu ayrı ortamda doldurur ve raporları doğrular")
+    mode.add_argument("--demo-login", action="store_true", help="3000 ve 5080 portlarında e-posta ve parolalı yönetici girişi")
     parser.add_argument("--market", action="store_true", help="09 sentetik çok kalemli kur senaryosu")
     parser.add_argument("--roles", action="store_true", help="Tek İşletme Yöneticisi")
     parser.add_argument("--store-day", action="store_true", help="09B mağaza günü ve normal Chrome girişi")
     parser.add_argument("--payments", action="store_true", help="10 sentetik ödeme kurları ve normal Chrome girişi")
     parser.add_argument("--documents", action="store_true", help="11 sentetik e-belge ve normal Chrome girişi")
+    parser.add_argument("--pilot", action="store_true", help="Temiz tek yönetici, sentetik e-belge ve duraklatılabilir sentetik kur")
     args = parser.parse_args()
-    store_day = args.store_day or args.samples or args.payments or args.documents
+    if args.pilot and not args.manual:
+        parser.error("--pilot için --manual gerekli")
+    retail = args.retail_demo or args.check_retail_demo
+    store_day = args.store_day or args.samples or args.payments or args.documents or args.pilot or retail or args.demo_login
     from run_price_screens import web_server
 
     try:
-        ports = (WEB_PORT, API_PORT)
-        if args.samples:
-            for port in ports:
-                ensure_bind(port)
-        else:
-            prepare_ports(ports)
+        ports = None if args.check_retail_demo else (WEB_PORT, API_PORT)
+        if ports is not None:
+            if args.samples or args.demo_login:
+                for port in ports:
+                    ensure_bind(port)
+            else:
+                prepare_ports(ports)
         with tempfile.TemporaryDirectory(prefix="bkp-panel-", dir="/tmp") as directory:
+            retail_clock = Path(directory) / "retail-clock" if retail else None
+            if retail:
+                retail_clock.write_text("system", encoding="utf-8")
             with panel_fixture(directory, web_server, ports=ports, market=args.market, roles=args.roles,
-                               store_day=store_day, documents=args.documents) as (db, provider, api, web):
+                               store_day=store_day, documents=args.documents or args.pilot or retail,
+                               retail_clock=retail_clock, demo_login=args.demo_login) as (db, provider, api, web):
+                if retail:
+                    seed_retail_samples(api, provider.jwt(BUSINESS_ADMIN, lifetime=3600), retail_clock, db)
+                    if args.check_retail_demo:
+                        sys.exit(0)
                 if args.samples:
                     seed_store_day_samples(api, provider.jwt(BUSINESS_ADMIN))
-                refresh_manual_rates(db, args.market, args.payments or args.documents)
+                refresh_manual_rates(db, args.market, args.payments or args.documents or args.pilot or retail)
                 if args.documents:
                     paths = seed_document_samples(api, provider.jwt(BUSINESS_ADMIN))
                     print(f"Karma satış {web}{paths['sale']}\nİkinci satış {web}{paths['single']}\n"
@@ -328,9 +420,13 @@ if __name__ == "__main__":
                 panel = "/belgeler" if args.documents else "/odemeler" if args.payments else "" if store_day else "/kullanicilar" if args.roles else "/fiyatlar" if args.market else "/altin"
                 print(f"Panel {web}/panel{panel}\nTV {web}/tv\nVitrin {web}/vitrin\nAPI {api}\nSentetik sağlayıcı {provider.issuer}\n"
                       "Durdurmak için Ctrl+C.", flush=True)
+                if args.demo_login:
+                    print(f"Demo e-postası: {DEMO_EMAIL}\nDemo parolası: {provider.demo_password}", flush=True)
+                if args.pilot:
+                    pilot_rates(db)
                 while True:
                     time.sleep(35)
-                    refresh_manual_rates(db, args.market, args.payments or args.documents)
+                    refresh_manual_rates(db, args.market, args.payments or args.documents or args.pilot or retail)
     except PortConflict as error:
         print(error, file=sys.stderr)
         sys.exit(1)
