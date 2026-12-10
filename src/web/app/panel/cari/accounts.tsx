@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { CustomerOrders } from "../atolye/customer-orders";
 import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
 import styles from "../panel.module.css";
@@ -274,6 +275,7 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
             <div><dt>TL bakiye</dt><dd data-testid="account-try">{decimalText(statement.balanceTry, "TL")}</dd></div>
             <div><dt>Has gram bakiye</dt><dd data-testid="account-grams">{decimalText(statement.balanceFineGrams, "g")}</dd></div>
           </dl>
+          {customer && <CustomerOrders key={statement.party.id} id={statement.party.id} branch={branch.id} />}
           <p className={styles.hint}>{customer ? "Pozitif bakiye müşterinin borcunu gösterir." : "Pozitif bakiye tedarikçiye olan borcu gösterir."} Negatif bakiye alacağı gösterir.</p>
           <div className={accountStyles.tableScroll}>
             <table className={styles.table} aria-label="Cari hareketler">

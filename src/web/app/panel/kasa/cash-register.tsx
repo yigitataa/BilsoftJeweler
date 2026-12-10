@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePanelBranch } from "../panel-session";
-import { branchValue, recordId, type PanelQuery } from "../record-links";
+import { workshopLink, branchValue, recordId, type PanelQuery } from "../record-links";
 import panel from "../panel.module.css";
 import styles from "./cash.module.css";
 
@@ -33,6 +33,8 @@ const manualKinds = {
 };
 const kindLabels: Record<string, string> = {
   ...manualKinds, sale_cash: "Nakit satış", sale_card: "Kartla satış", refund_cash: "Nakit iade", refund_card: "Kart iadesi",
+  repair_fee: "Tamir tahsilatı", order_deposit: "Özel sipariş kaporası",
+  order_balance: "Özel sipariş kalan tahsilatı", order_deposit_refund: "Kapora iadesi",
   purchase_cash: "Peşin tedarikçi alımı", supplier_payment: "Tedarikçi ödemesi", customer_collection: "Müşteri tahsilatı",
   fx_buy: "Mağaza müşteriden döviz aldı", fx_sell: "Mağaza müşteriye döviz sattı", fine_payment: "Has gram borcu TL ödemesi",
   gold_purchase: "Hurda altın alımı", exchange_cash_in: "Takas farkı tahsilatı", exchange_cash_out: "Takas farkı ödemesi",
@@ -403,7 +405,10 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
                       <td>{item.actorSubject}<time className={styles.detail} dateTime={item.occurredAt}>
                         {businessTime.format(new Date(item.occurredAt))}
                       </time></td>
-                      <td><code>{item.reference}</code></td>
+                      <td><code>{item.reference}</code>
+                        {["repair_fee", "order_deposit", "order_balance", "order_deposit_refund"].includes(item.kind) &&
+                          <><br /><Link href={workshopLink(branch.id, item.reference)}>İşlem kaydı</Link></>}
+                      </td>
                     </tr>
                   ))}
                   {day.movements.length === 0 && <tr><td colSpan={4} className={panel.empty}>Henüz hareket yok.</td></tr>}

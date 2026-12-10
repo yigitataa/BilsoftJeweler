@@ -21,7 +21,7 @@ internal sealed record CashMovementInput(Guid Id, string Kind, decimal Amount, s
 internal enum CommerceCashKind
 {
     SaleCash, SaleCard, RefundCash, RefundCard, PurchaseCash, SupplierPayment, CustomerCollection,
-    GoldPurchase, ExchangeIn, ExchangeOut, ExchangeReverseIn, ExchangeReverseOut, FxBuy, FxSell, FinePayment
+    GoldPurchase, ExchangeIn, ExchangeOut, ExchangeReverseIn, ExchangeReverseOut, FxBuy, FxSell, FinePayment, RepairFee, OrderDeposit, OrderBalance, OrderDepositRefund
 }
 internal sealed record CommerceCashInput(Guid Id, CommerceCashKind Kind, decimal Amount, string Reference);
 internal sealed record CommerceCashDay(Guid Id, DateOnly BusinessDate);

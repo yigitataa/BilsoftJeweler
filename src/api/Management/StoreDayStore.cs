@@ -72,7 +72,8 @@ internal sealed partial class StoreDayStore(NpgsqlDataSource dataSource, CashClo
                1::bigint AS line_count, false AS is_exchange
         FROM cash.movement m JOIN bounds b ON m.branch_id = b.branch_id
         WHERE m.kind IN ('cash_in', 'cash_out', 'expense', 'card_in', 'customer_collection',
-                         'supplier_payment', 'fx_buy', 'fx_sell', 'fine_payment')
+                         'supplier_payment', 'fx_buy', 'fx_sell', 'fine_payment',
+                         'repair_fee', 'order_deposit', 'order_balance', 'order_deposit_refund')
           AND m.occurred_at >= b.starts_at AND m.occurred_at < b.ends_at
         UNION ALL
         SELECT 'stock_received', i.request_id, i.request_id, NULL, i.barcode, p.name, 0, NULL, NULL, m.occurred_at,
@@ -86,7 +87,7 @@ internal sealed partial class StoreDayStore(NpgsqlDataSource dataSource, CashClo
         SELECT 'gold_movement', m.id, m.id, NULL, '', m.reason, 0, NULL, NULL, m.occurred_at, 1, false
         FROM gold.movement m JOIN bounds b ON m.branch_id = b.branch_id
         JOIN gold.receipt r ON (r.branch_id, r.id) = (m.branch_id, m.receipt_id)
-        WHERE (m.kind IN ('withdrawn', 'supplier_payment') OR (m.kind = 'received' AND r.sale_id IS NULL))
+        WHERE (m.kind IN ('withdrawn', 'supplier_payment', 'conversion_out') OR (m.kind = 'received' AND r.sale_id IS NULL))
           AND m.occurred_at >= b.starts_at AND m.occurred_at < b.ends_at
         """;
 

@@ -13,6 +13,7 @@ export type Settings = { receipt: ReceiptStyle; issuer: BillingParty | null };
 export type Receipt = {
   kind: string; id: string; sourceId: string; occurredAt: string; partyName: string | null;
   total: string; unit: string; sourceTotal?: string; sourceBalance?: string; refundId?: string;
+  custody?: { holder: string; note: string; actor: string; physicalGrams?: string; metalGrams?: string; fineness?: number };
   items: { description: string; reference: string; quantity: string; unit: string; amount: string }[];
   payments: { method: string; unit: string; quantity: string; amountTry: string; rate?: string; rateSource?: string;
     installments?: number; rule?: { bank: string } }[];

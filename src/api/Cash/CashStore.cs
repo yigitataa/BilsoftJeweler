@@ -15,10 +15,11 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
         closing_expected_amount, closing_card_amount, reopen_count
         """;
     internal const string SignedCash = """
-        CASE WHEN m.kind IN ('cash_in', 'sale_cash', 'customer_collection', 'exchange_cash_in', 'exchange_reverse_in', 'fx_sell')
+        CASE WHEN m.kind IN ('cash_in', 'sale_cash', 'customer_collection', 'exchange_cash_in', 'exchange_reverse_in', 'fx_sell',
+                              'repair_fee', 'order_deposit', 'order_balance')
              THEN m.amount
              WHEN m.kind IN ('cash_out', 'expense', 'refund_cash', 'purchase_cash', 'supplier_payment', 'gold_purchase',
-                           'exchange_cash_out', 'exchange_reverse_out', 'fx_buy', 'fine_payment')
+                           'exchange_cash_out', 'exchange_reverse_out', 'fx_buy', 'fine_payment', 'order_deposit_refund')
              THEN -m.amount ELSE 0 END
         """;
     internal const string SignedCard = """
@@ -257,6 +258,14 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
             CommerceCashKind.FxSell => ("fx_sell", access.Permissions.CanWriteMovement, "Mağaza müşteriye döviz sattı"),
             CommerceCashKind.FinePayment => ("fine_payment",
                 await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Has gram borcu TL ödemesi"),
+            CommerceCashKind.RepairFee => ("repair_fee",
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Tamir bedeli tahsilatı"),
+            CommerceCashKind.OrderDeposit => ("order_deposit",
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Özel sipariş kaporası"),
+            CommerceCashKind.OrderBalance => ("order_balance",
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Özel sipariş kalan tahsilatı"),
+            CommerceCashKind.OrderDepositRefund => ("order_deposit_refund",
+                await HasCommercePermissionAsync(transaction, subject, branchId, entry.Kind, cancel), "Özel sipariş kapora iadesi"),
             _ => throw new ArgumentOutOfRangeException(nameof(entry)),
         };
         if (!permitted)
@@ -296,6 +305,9 @@ internal sealed class CashStore(NpgsqlDataSource dataSource, CashClock clock)
             CommerceCashKind.GoldPurchase => "can_buy_gold",
             CommerceCashKind.ExchangeIn or CommerceCashKind.ExchangeOut => "can_exchange_gold AND can_create_sale",
             CommerceCashKind.ExchangeReverseIn or CommerceCashKind.ExchangeReverseOut => "can_manage_gold AND can_return_sale",
+            CommerceCashKind.RepairFee or CommerceCashKind.OrderDeposit or CommerceCashKind.OrderBalance =>
+                "can_manage_accounts AND can_collect_receivables",
+            CommerceCashKind.OrderDepositRefund => "can_manage_accounts AND can_return_sale",
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
         await using var command = Command(transaction, $"""

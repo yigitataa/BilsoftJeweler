@@ -10,6 +10,7 @@ import { dateTime, documentError, useDocumentRequest, type Receipt, type Receipt
 const names: Record<string, string> = {
   sale: "Satış fişi", collection: "Müşteri tahsilat fişi", supplier_payment: "Tedarikçi ödeme fişi",
   fine_settlement: "Tedarikçi ödeme fişi",
+  custody_acceptance: "Emanet kabul fişi", custody_delivery: "Emanet teslim fişi",
 };
 const methods: Record<string, string> = {
   cash: "Nakit", fx: "Döviz", card: "Kart", credit: "Cari borç", gold: "Fiziksel altın",
@@ -22,10 +23,10 @@ const value = (amount: string, unit: string) => amount.includes(".")
 export function ReceiptAmounts({ receipt }: { receipt: Receipt }) {
   return <>
     {receipt.items.length > 0 && <table className={local.amounts} aria-label="Ürün satırları">
-      <thead><tr><th>Ürün ve miktar</th><th>Tutar</th></tr></thead>
+      <thead><tr><th>Ürün ve miktar</th>{!receipt.custody && <th>Tutar</th>}</tr></thead>
       <tbody>{receipt.items.map((item) => <tr key={item.reference}>
         <td>{item.description}<br />{item.reference}<br />{value(item.quantity, item.unit)}</td>
-        <td>{value(item.amount, "TRY")}</td>
+        {!receipt.custody && <td>{value(item.amount, "TRY")}</td>}
       </tr>)}</tbody>
     </table>}
     {receipt.payments.length > 0 && <table className={local.amounts} aria-label="Ödeme kalemleri">
@@ -41,11 +42,11 @@ export function ReceiptAmounts({ receipt }: { receipt: Receipt }) {
         </td>
       </tr>)}</tbody>
     </table>}
-    <div className={local.total}>
+    {!receipt.custody && <div className={local.total}>
       <p><strong>Toplam {value(receipt.total, receipt.unit)}</strong></p>
       {receipt.sourceTotal && <p>Kaynak işlem tutarı {value(receipt.sourceTotal, receipt.unit)}</p>}
       {receipt.sourceBalance && <p>İşlem sonrası kaynak borcu {value(receipt.sourceBalance, receipt.unit)}</p>}
-    </div>
+    </div>}
   </>;
 }
 
@@ -56,11 +57,13 @@ const paper = {
   a4: { width: "210mm", pad: "8mm", page: "size: A4; margin: 10mm" },
 };
 
-export function ReceiptButton({ id, sale = false, label }: { id: string; sale?: boolean; label: string }) {
+export function ReceiptButton({ id, sale = false, kind, label }: {
+  id: string; sale?: boolean; kind?: "custody_acceptance" | "custody_delivery"; label: string;
+}) {
   const [opened, setOpened] = useState(false);
   return <>
     <button className={styles.secondaryButton} type="button" onClick={() => setOpened(true)}>{label}</button>
-    {opened && <ReceiptDialog path={`/receipts/${sale ? "sale" : "entry"}/${id}`} close={() => setOpened(false)} />}
+    {opened && <ReceiptDialog path={`/receipts/${kind ?? (sale ? "sale" : "entry")}/${id}`} close={() => setOpened(false)} />}
   </>;
 }
 
@@ -108,10 +111,18 @@ function ReceiptDialog({ path, close }: { path: string; close: () => void }) {
         </header>
         <p>{dateTime.format(new Date(loaded.receipt.occurredAt))}</p>
         <p>İşlem referansı {loaded.receipt.id}</p>
-        {loaded.receipt.id !== loaded.receipt.sourceId && <p>Borç referansı {loaded.receipt.sourceId}</p>}
+        {loaded.receipt.id !== loaded.receipt.sourceId &&
+          <p>{loaded.receipt.custody ? "Emanet referansı" : "Borç referansı"} {loaded.receipt.sourceId}</p>}
         {loaded.receipt.partyName && <p>Cari kart {loaded.receipt.partyName}</p>}
         {loaded.receipt.refundId && <p>Satış iade edildi · {loaded.receipt.refundId}</p>}
         <ReceiptAmounts receipt={loaded.receipt} />
+        {loaded.receipt.custody && <div>
+          <p>Müşteriye ait emanet</p>
+          <p>Teslim alan {loaded.receipt.custody.holder} · Kaydeden {loaded.receipt.custody.actor}</p>
+          {loaded.receipt.custody.physicalGrams && <p>Fiziksel ağırlık {value(loaded.receipt.custody.physicalGrams, "GRAM")}</p>}
+          {loaded.receipt.custody.metalGrams && <p>Metal {value(loaded.receipt.custody.metalGrams, "GRAM")} · {loaded.receipt.custody.fineness} milyem</p>}
+          {loaded.receipt.custody.note && <p>{loaded.receipt.custody.note}</p>}
+        </div>}
       </article>
     </div>}
   </dialog>, document.body);

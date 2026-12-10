@@ -130,6 +130,10 @@ Kasa kapanışında sayım farkı varsa onay penceresi açılır. **Vazgeç** ka
 
 Mağaza Özeti’ndeki tutarlar, aynı şube ve İstanbul iş günü ile ilgili raporu açar. **Raporlar** menüsünden Satış ve İade, Tedarikçi Alımı, Stok ve Hareket, Kasa ve Ödeme ve Cari Ekstre için günlük, aylık, yıllık veya özel dönem seçilebilir. Mevcut 015 şemasına `016_stock_movement_reporting.sql` uygulanır. [12 doğrulama ve manuel kabul](docs/verification/panel-12.md)
 
+### Emanet, tamir, atölye ve özel sipariş
+
+**Emanet ve Atölye** panelinde müşteri emanetleri, tamir teslim zinciri, 08 hurda partilerinin dönüşümü ve kaporalı özel siparişler bulunur. Mevcut 016 şemasına `017_workshop.sql` uygulanır. [13 doğrulama ve manuel kabul](docs/verification/panel-13.md)
+
 ## TV ve vitrin
 
 `/tv` ve `/vitrin` varsayılan olarak `demo` şubesini gösterir. Başka bir şube için `/tv/<slug>` veya `/vitrin/<slug>` kullan. Web sunucusu aynı kamu REST adresini API'ye iletir. API farklı bir adreste çalışıyorsa web sürecini başlatırken `PRICING_API_URL` değerini ayarla. Varsayılan değer `http://127.0.0.1:5080`'dir.
@@ -197,6 +201,7 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/013_commerce_pa
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/014_trade_documents.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/015_cash_count_confirmation.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/016_stock_movement_reporting.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/017_workshop.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 

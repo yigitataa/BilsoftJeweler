@@ -18,8 +18,8 @@ internal static class DocumentEndpoints
         group.MapPost("/customers/{id:guid}", (long branchId, Guid id, BillingParty input, HttpContext context) =>
             Run(context, (store, subject, cancel) => store.CustomerAsync(subject, branchId, id, input, cancel)));
         group.MapGet("/receipts/{kind}/{id:guid}", (long branchId, string kind, Guid id, HttpContext context) =>
-            kind is "sale" or "entry"
-                ? Run(context, (store, subject, cancel) => store.ReceiptAsync(subject, branchId, id, kind == "sale", cancel))
+            kind is "sale" or "entry" or "custody_acceptance" or "custody_delivery"
+                ? Run(context, (store, subject, cancel) => store.ReceiptAsync(subject, branchId, id, kind, cancel))
                 : Task.FromResult(Results.NotFound()));
         group.MapGet("/sales/{id:guid}", (long branchId, Guid id, HttpContext context) =>
             Run(context, (store, subject, cancel) => store.OutgoingAsync(subject, branchId, id, "read", null, cancel)));

@@ -1,0 +1,19 @@
+.body { padding: 1rem 1.25rem; display: grid; gap: 1rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .8rem 1rem; }
+.grid label, .field { display: grid; gap: .35rem; align-content: start; }
+.grid :is(input, select), .field :is(input, select) { width: 100%; min-width: 0; }
+.span { grid-column: 1 / -1; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.body :is(h3, h4, p) { margin: 0; }
+.record { border-top: 1px solid var(--line); padding-block: .85rem; overflow-wrap: anywhere; }
+.record summary { cursor: pointer; font-weight: 650; }
+.record > div { margin-top: .8rem; }
+.history { margin: 0; padding-left: 1.35rem; display: grid; gap: .5rem; }
+.history time { color: var(--muted); }
+.scroll { overflow-x: auto; }
+.metrics { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .6rem; }
+.metrics dd { margin: .2rem 0 0; font-weight: 650; }
+.metrics dt { font-size: .85rem; color: var(--muted); }
+.notice { padding: .65rem 1rem; margin: 0; }
+.target { background: var(--gold-wash); }
+.piece { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; }

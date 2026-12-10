@@ -57,7 +57,8 @@ internal sealed record DocumentSettings(ReceiptStyle Receipt, BillingParty? Issu
 internal sealed record ReceiptItem(string Description, string Reference, string Quantity, string Unit, string Amount);
 internal sealed record ReceiptData(string Kind, Guid Id, Guid SourceId, DateTimeOffset OccurredAt, string? PartyName,
     string Total, string Unit, List<ReceiptItem> Items, List<PaymentLine> Payments, string? SourceTotal = null,
-    string? SourceBalance = null, Guid? RefundId = null);
+    string? SourceBalance = null, Guid? RefundId = null, CustodyReceipt? Custody = null);
+internal sealed record CustodyReceipt(string Holder, string Note, string Actor, string? PhysicalGrams, string? MetalGrams, short? Fineness);
 internal sealed record PrintableReceipt(ReceiptStyle Style, ReceiptData Receipt);
 internal sealed record InvoiceSnapshot(BillingParty Issuer, BillingParty Customer, ReceiptData Sale, DateOnly IssueDate,
     string Currency);

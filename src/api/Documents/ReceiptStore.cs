@@ -10,12 +10,16 @@ namespace Bilsoft.Kuyumculuk.Api.Documents;
 
 internal sealed partial class DocumentStore
 {
-    internal Task<AccountResult<PrintableReceipt>> ReceiptAsync(string subject, long branch, Guid id, bool sale,
+    internal Task<AccountResult<PrintableReceipt>> ReceiptAsync(string subject, long branch, Guid id, string kind,
         CancellationToken cancel) =>
         InBranchAsync<PrintableReceipt>(subject, branch, manager: false, async (transaction, slug) =>
         {
-            var receipt = sale ? await ReadSaleAsync(transaction, branch, id, cancel) :
-                await ReadSettlementAsync(transaction, branch, id, cancel);
+            var receipt = kind switch
+            {
+                "sale" => await ReadSaleAsync(transaction, branch, id, cancel),
+                "entry" => await ReadSettlementAsync(transaction, branch, id, cancel),
+                _ => await ReadCustodyAsync(transaction, branch, id, kind, cancel)
+            };
             if (receipt is null)
             {
                 return new("not_found");
@@ -23,6 +27,30 @@ internal sealed partial class DocumentStore
             var settings = await ReadSettingsAsync(transaction, branch, slug, cancel);
             return new("found", new(settings.Receipt, receipt));
         }, cancel);
+
+    private static async Task<ReceiptData?> ReadCustodyAsync(NpgsqlTransaction transaction, long branch, Guid id,
+        string kind, CancellationToken cancel)
+    {
+        await using var command = Command(transaction, """
+            SELECT j.id, p.name, j.description, j.quantity, e.occurred_at, e.holder, e.note, e.actor_subject,
+                   j.physical_grams, j.metal_grams, j.fineness
+            FROM workshop.job_event e
+            JOIN workshop.job j ON (j.branch_id, j.id) = (e.branch_id, e.job_id)
+            JOIN accounts.party p ON (p.branch_id, p.id) = (j.branch_id, j.customer_id)
+            WHERE e.branch_id = $1 AND e.id = $2 AND j.kind = 'custody' AND e.action = $3
+            """, branch, id, kind == "custody_acceptance" ? "accepted" : "delivered");
+        await using var reader = await command.ExecuteReaderAsync(cancel);
+        if (!await reader.ReadAsync(cancel)) return null;
+
+        var job = reader.GetGuid(0);
+        var custody = new CustodyReceipt(reader.GetString(5), reader.GetString(6), reader.GetString(7),
+            reader.IsDBNull(8) ? null : reader.GetDecimal(8).ToString("F3", CultureInfo.InvariantCulture),
+            reader.IsDBNull(9) ? null : reader.GetDecimal(9).ToString("F3", CultureInfo.InvariantCulture),
+            reader.IsDBNull(10) ? null : reader.GetInt16(10));
+        return new(kind, id, job, reader.GetFieldValue<DateTimeOffset>(4), reader.GetString(1), "0.00", "TRY",
+            [new(reader.GetString(2), job.ToString(), reader.GetInt32(3).ToString(CultureInfo.InvariantCulture), "EA", "0.00")],
+            [], Custody: custody);
+    }
 
     private static async Task<ReceiptData?> ReadSaleAsync(NpgsqlTransaction transaction, long branch, Guid id,
         CancellationToken cancel)

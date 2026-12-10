@@ -25,12 +25,15 @@ const stockLabels: Record<string, string> = {
 const cashLabels: Record<string, string> = {
   cash_in: "Nakit girişi", cash_out: "Nakit çıkışı", expense: "Gider", card_in: "Kart/POS tahsilatı",
   sale_cash: "Nakit satış", refund_cash: "Nakit iade", sale_card: "Kartla satış", refund_card: "Kart iadesi",
+  repair_fee: "Tamir tahsilatı", order_deposit: "Özel sipariş kaporası",
+  order_balance: "Özel sipariş kalan tahsilatı", order_deposit_refund: "Kapora iadesi",
   purchase_cash: "Peşin tedarikçi alımı", supplier_payment: "Tedarikçi ödemesi", customer_collection: "Müşteri tahsilatı",
   fx_buy: "Döviz alış", fx_sell: "Döviz satış", fx_sale: "Satışta döviz tahsilatı", fx_refund: "Satışta döviz iadesi",
   fine_payment: "Has gram borcu TL ödemesi", gold_purchase: "Hurda altın alımı",
   exchange_cash_in: "Takas farkı tahsilatı", exchange_cash_out: "Takas farkı ödemesi",
   exchange_reverse_in: "Takas iadesi nakit girişi", exchange_reverse_out: "Takas iadesi nakit çıkışı",
   gold_received: "Altın girişi", gold_withdrawn: "Altın çıkışı", gold_reversed: "Takas iadesi altın çıkışı",
+  gold_conversion_out: "Dönüşüm için hurda çıkışı",
   gold_supplier_payment: "Has gram borcuna altın çıkışı",
 };
 const accountLabels: Record<string, string> = {

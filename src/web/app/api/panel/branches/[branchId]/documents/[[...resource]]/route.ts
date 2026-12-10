@@ -12,7 +12,7 @@ async function forward(request: NextRequest, { params }: Context) {
   const read = request.method === "GET";
   const valid = group === "settings" && resource.length === 1 ||
     ["customers", "sales", "purchases"].includes(group) && resource.length === 2 && uuid.test(kindOrId) ||
-    read && group === "receipts" && resource.length === 3 && ["sale", "entry"].includes(kindOrId) && uuid.test(id);
+    read && group === "receipts" && resource.length === 3 && ["sale", "entry", "custody_acceptance", "custody_delivery"].includes(kindOrId) && uuid.test(id);
   if (!/^[1-9]\d{0,18}$/.test(branchId) || !valid) return panelJson(404, { status: "not_found" });
 
   try {
