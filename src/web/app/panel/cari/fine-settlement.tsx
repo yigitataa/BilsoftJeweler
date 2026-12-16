@@ -13,6 +13,18 @@ type Gold = {
   lots: { status: string; remainingFineGrams: string; receipt: { id: string; customerName: string } }[];
 };
 
+function scaled(value: string, digits: number) {
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole + fraction.padEnd(digits, "0"));
+}
+
+function cashPreview(grams: string, rate: string) {
+  const priceDigits = rate.split(".")[1]?.length ?? 0;
+  const divisor = BigInt(10) ** BigInt(6 + priceDigits);
+  const cents = (scaled(grams, 6) * scaled(rate, priceDigits) * BigInt(100) + divisor / BigInt(2)) / divisor;
+  return decimalText(`${cents / BigInt(100)}.${String(cents % BigInt(100)).padStart(2, "0")}`, "TL");
+}
+
 export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
   partyId: string; sources: FineSource[]; disabled: boolean; onSaved: () => Promise<void>;
 }) {
@@ -26,6 +38,11 @@ export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ message: string; error: boolean }>();
+
+  const [gramsInput, setGramsInput] = useState("");
+  const [lotId, setLotId] = useState("");
+  const [sourceId, setSourceId] = useState("");
+  const selectedSource = sources.find(source => source.sourceId === sourceId) ?? sources[0];
 
   const hasSources = sources.length > 0;
   useEffect(() => {
@@ -74,6 +91,9 @@ export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
       if (signal.aborted) return;
       attempt.current = undefined;
       form.reset();
+      setGramsInput("");
+      setLotId("");
+      setSourceId("");
       await onSaved();
       if (!signal.aborted) {
         setNotice({ message: "Has gram borcu ödemesi kaydedildi.", error: false });
@@ -102,12 +122,17 @@ export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
   }
 
   const lots = gold?.lots.filter((lot) => lot.status === "available") ?? [];
+  const lot = lots.find(item => item.receipt.id === lotId);
+  const grams = decimalInput(gramsInput);
+  const validGrams = /^\d{1,12}(?:\.\d{1,6})?$/.test(grams) && scaled(grams, 6) > BigInt(0);
+  const overDue = validGrams && selectedSource && scaled(grams, 6) > scaled(selectedSource.balance, 6);
+  const overLot = validGrams && lot && scaled(grams, 6) > scaled(lot.remainingFineGrams, 6);
   return <form aria-label="Has gram borcu kapama" onSubmit={(event) => void submit(event)}>
     <fieldset disabled={disabled || busy || loading} className={formStyles.fields}>
       <legend>Has gram borcu kapama</legend>
       {notice && <p role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.message}</p>}
       {sources.length ? <>
-        <div className={formStyles.field}><label htmlFor="fine-source">Kaynak has gram borcu</label><select id="fine-source" name="source" required defaultValue={sources[0].sourceId}>
+        <div className={formStyles.field}><label htmlFor="fine-source">Kaynak has gram borcu</label><select id="fine-source" name="source" required value={selectedSource?.sourceId ?? ""} onChange={event => setSourceId(event.target.value)}>
           {sources.map((source) => <option key={source.sourceId} value={source.sourceId}>
             {decimalText(source.balance, "has g")} · {source.sourceId}
           </option>)}
@@ -116,16 +141,25 @@ export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
           <option value="cash">TL karşılığıyla ödeme</option>
           {gold?.permissions.canWithdraw && <option value="gold">Fiziksel altınla ödeme</option>}
         </select></div>
-        <label>Kapatılacak has gram<input name="grams" required inputMode="decimal" /></label>
-        {method === "cash" ? <p>{rate?.status === "FRESH" && rate.amount && rate.observedAt
+        <label>Kapatılacak has gram<input name="grams" required inputMode="decimal" value={gramsInput} onChange={event => setGramsInput(event.target.value)} /></label>
+        <div className={formStyles.settlementSummary} aria-live="polite">
+        {selectedSource && <p>Açık borç <strong>{decimalText(selectedSource.balance, "has g")}</strong></p>}
+        {method === "cash" ? <><p>{rate?.status === "FRESH" && rate.amount && rate.observedAt
           ? `Şube has gram satış kuru ${decimalText(rate.amount, "TL / has g")} · ${paymentDate.format(new Date(rate.observedAt))}`
           : loading ? "Has gram kuru yükleniyor…" : rate?.status === "STALE" ? "Has gram kuru bayat." : "Güncel has gram kuru bulunamadı."}</p>
-          : lots.length ? <div className={formStyles.field}><label htmlFor="fine-lot">Kaynak altın partisi</label><select id="fine-lot" name="lot" required defaultValue="">
+            {validGrams && rate?.status === "FRESH" && rate.amount &&
+              <p>TL kasasından çıkış <strong>{cashPreview(grams, rate.amount)}</strong></p>}
+            {gold && !gold.permissions.canWithdraw && <p className={styles.hint}>Fiziksel altın ödemesi için bu şubede altın çıkış yetkisi gerekir.</p>}
+          </> : lots.length ? <div className={formStyles.field}><label htmlFor="fine-lot">Kaynak altın partisi</label><select id="fine-lot" name="lot" required value={lot ? lotId : ""} onChange={event => setLotId(event.target.value)}>
             <option value="" disabled>Altın partisi seçin</option>
             {lots.map((lot) => <option key={lot.receipt.id} value={lot.receipt.id}>
               {lot.receipt.customerName} · {decimalText(lot.remainingFineGrams, "has g")} · {lot.receipt.id}
             </option>)}
-          </select></div> : <Link href="/panel/altin">Altın kasasında kullanılabilir parti yok</Link>}
+          </select>{lot && <p>Seçili partide kullanılabilir <strong>{decimalText(lot.remainingFineGrams, "has g")}</strong></p>}</div>
+            : <Link href="/panel/altin">Altın kasasında kullanılabilir parti yok</Link>}
+        {overDue && <p className={styles.error}>Miktar açık has gram borcunu aşıyor.</p>}
+        {overLot && method === "gold" && <p className={styles.error}>Miktar seçili partideki kullanılabilir has gramı aşıyor.</p>}
+        </div>
         <button className={styles.primaryButton}
           disabled={method === "cash" ? rate?.status !== "FRESH" : !lots.length}>Has gram ödemesini kaydet</button>
       </> : <p>Açık has gram borcu bulunmuyor.</p>}

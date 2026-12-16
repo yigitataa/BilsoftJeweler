@@ -297,7 +297,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
           <dl aria-live="polite">
             <div><dt>Beklenen nakit</dt><dd>{money(pendingClosure.totals.expectedCash)}</dd></div>
             <div><dt>Sayılan nakit</dt><dd>{money(pendingClosure.totals.countedCash)}</dd></div>
-            <div><dt>Fark</dt><dd>{formatCents(toCents(pendingClosure.totals.difference), true)}</dd></div>
+            <div className={styles.difference}><dt>Sayım farkı</dt><dd>{formatCents(toCents(pendingClosure.totals.difference), true)}</dd></div>
           </dl>
           <div className={styles.confirmActions}>
             <button className={panel.secondaryButton} type="button" autoFocus disabled={Boolean(active)}
@@ -347,8 +347,8 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
         <>
           <section className={`${panel.cashMetrics} ${styles.metrics}`} aria-label="Kasa mutabakatı">
             <dl>
-              <div><dt>Beklenen nakit</dt><dd>{money(day.expectedCash)}</dd></div>
-              <div><dt>Kart/POS toplamı</dt><dd>{money(day.cardTotal)}</dd></div>
+              <div><dt>Beklenen nakit (TL)</dt><dd>{money(day.expectedCash)}</dd></div>
+              <div className={styles.cardTotal}><dt>Kart/POS toplamı</dt><dd>{money(day.cardTotal)}</dd></div>
               <div><dt>Sayılan nakit</dt><dd>{counted === null ? "—" : money(counted)}</dd></div>
               <div><dt>Fark</dt><dd aria-live="polite" data-difference={difference === null || difference === zero ? undefined : difference < zero ? "-1" : "1"}>
                 {difference === null ? "—" : formatCents(difference, true)}
@@ -390,7 +390,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
           <section className={panel.surface} aria-labelledby="movements-title">
             <header className={panel.sectionBar}><h2 id="movements-title">Kasa hareketleri</h2></header>
             {movementId && !selectedMovement && <p className={styles.message} role="alert">Kasa hareketi bulunamadı.</p>}
-            <div className={styles.table}>
+            <div className={panel.tableArea} role="region" tabIndex={0} aria-labelledby="movements-title">
               <table className={panel.table} aria-labelledby="movements-title">
                 <thead><tr><th scope="col">Hareket / Gerekçe</th><th scope="col" className={panel.numeric}>Tutar</th>
                   <th scope="col">Kullanıcı / Zaman</th><th scope="col">İşlem referansı</th></tr></thead>
@@ -419,7 +419,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
           {Boolean(day.reopenings?.length) && (
             <section className={panel.surface} aria-labelledby="reopenings-title">
               <header className={panel.sectionBar}><h2 id="reopenings-title">Önceki kapanışlar</h2></header>
-              <div className={styles.table}>
+              <div className={panel.tableArea} role="region" tabIndex={0} aria-labelledby="reopenings-title">
                 <table className={panel.table} aria-labelledby="reopenings-title">
                   <thead><tr><th scope="col">Kapanış</th><th scope="col" className={panel.numeric}>Beklenen nakit</th>
                     <th scope="col" className={panel.numeric}>Sayılan nakit</th><th scope="col" className={panel.numeric}>Fark</th>

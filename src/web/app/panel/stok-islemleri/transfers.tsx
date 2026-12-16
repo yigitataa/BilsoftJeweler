@@ -96,12 +96,16 @@ export function TransferDesk({ access, branch, initial }: { access: Access; bran
           }}><option value="">Belge seçin</option>{items.map(item => <option key={`${item.source.id}/${item.id}`}
             value={`${item.source.id}/${item.id}`}>{item.source.slug} → {item.target.slug} · {transferStatus[item.status]} · {stamp(item.createdAt)}</option>)}
           </select></label></div>}
-        {transfer && view && <div className={styles.body}>
+        {transfer && view && <div className={styles.transferDetail}>
           <h3>{transfer.source.slug} → {transfer.target.slug} · {transferStatus[transfer.status]}</h3>
-          <p>Taslak {stamp(transfer.createdAt)} · {transfer.createdBy}</p>
-          {transfer.sentAt && <p>Gönderim {stamp(transfer.sentAt)} · {transfer.sentBy}</p>}
-          {transfer.receivedAt && <p>Teslim alma {stamp(transfer.receivedAt)} · {transfer.receivedBy}</p>}
-          <div className={styles.scroll}><table className={panel.table} aria-label="Transfer parçaları">
+          <dl className={styles.metrics}>
+            <div><dt>Kaynak şube</dt><dd>{transfer.source.slug}</dd></div>
+            <div><dt>Hedef şube</dt><dd>{transfer.target.slug}</dd></div>
+            <div><dt>Taslak</dt><dd>{stamp(transfer.createdAt)} · {transfer.createdBy}</dd></div>
+            <div><dt>Gönderim</dt><dd>{transfer.sentAt ? `${stamp(transfer.sentAt)} · ${transfer.sentBy}` : "Gönderim bekliyor"}</dd></div>
+            <div><dt>Teslim alma</dt><dd>{transfer.receivedAt ? `${stamp(transfer.receivedAt)} · ${transfer.receivedBy}` : "Teslim bekliyor"}</dd></div>
+          </dl>
+          <div className={panel.tableArea} role="region" aria-label="Transfer parçaları tablosu" tabIndex={0}><table className={panel.table} aria-label="Transfer parçaları">
             <thead><tr><th>Barkod</th><th>Ürün</th><th>Fiziksel / metal</th><th>Milyem</th></tr></thead>
             <tbody>{view.pieces.map(piece => <tr key={piece.barcode}>
               <th scope="row">{piece.barcode}</th><td>{piece.name} · {piece.sku}</td>

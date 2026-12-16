@@ -39,7 +39,8 @@ internal sealed class AccountStore(NpgsqlDataSource dataSource, CashStore cash, 
             decimal lira = 0, fineGrams = 0;
             await using (var command = Command(transaction, """
                 SELECT e.id, e.kind, e.unit, e.amount, e.is_debit, COALESCE(e.purchase_id, e.sale_id, f.source_id, e.id),
-                       e.occurred_at, f.lot_id, f.cash_movement_id, f.gold_movement_id, f.day_id, f.rate, f.amount_try
+                       e.occurred_at, f.lot_id, f.cash_movement_id, f.gold_movement_id, f.day_id, f.rate, f.amount_try,
+                       (SELECT r.id FROM gold.receipt r WHERE r.branch_id = e.branch_id AND r.id = e.sale_id AND r.sale_id IS NOT NULL)
                 FROM accounts.entry e LEFT JOIN accounts.fine_settlement f ON (f.branch_id, f.id) = (e.branch_id, e.fine_settlement_id)
                 WHERE e.branch_id = $1 AND e.party_id = $2 ORDER BY e.sequence
                 """, branchId, partyId))
@@ -70,7 +71,7 @@ internal sealed class AccountStore(NpgsqlDataSource dataSource, CashStore cash, 
                             reader.IsDBNull(12) ? null : CashAmounts.Format(reader.GetDecimal(12)))
                         : null;
                     entries.Add(new(reader.GetGuid(0), kind, unit, Format(unit, debit ? amount : 0),
-                        Format(unit, debit ? 0 : amount), Format(unit, balance), source, reader.GetFieldValue<DateTimeOffset>(6), payment));
+                        Format(unit, debit ? 0 : amount), Format(unit, balance), source, reader.GetFieldValue<DateTimeOffset>(6), payment, ReadId(reader, 13)));
                 }
             }
 
@@ -385,7 +386,7 @@ internal sealed record AccountSnapshot(AccountPermissions Permissions, List<Acco
 internal sealed record AccountStatement(AccountParty Party, string BalanceTry, string BalanceFineGrams, List<StatementEntry> Entries,
     List<AccountDue> OpenSources, List<PurchaseReceipt> Purchases, List<AccountDue> OpenFineSources);
 internal sealed record StatementEntry(Guid Id, string Kind, string Unit, string Debit, string Credit, string Balance, Guid SourceId,
-    DateTimeOffset OccurredAt, FinePaymentLink? Payment);
+    DateTimeOffset OccurredAt, FinePaymentLink? Payment, Guid? SourceGoldId);
 internal sealed record FinePaymentLink(string Unit, Guid? LotId, Guid MovementId, Guid? CashDayId, string? Rate, string? AmountTry);
 internal sealed record AccountDue(Guid SourceId, string Balance);
 internal sealed record OpeningInput(Guid Id, string Unit, decimal Amount, bool IsDebit);

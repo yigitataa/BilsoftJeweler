@@ -2,39 +2,43 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useId } from "react";
 import styles from "./panel.module.css";
 
-const destinations = [
-  { href: "/panel", label: "Mağaza Özeti" },
-  { href: "/panel/raporlar", label: "Raporlar" },
-  { href: "/panel/satis", label: "Hızlı Satış" },
-  { href: "/panel/stok", label: "Stok" },
-  { href: "/panel/stok-islemleri", label: "Stok İşlemleri" },
-  { href: "/panel/kasa", label: "Kasa" },
-  { href: "/panel/odemeler", label: "Döviz ve POS" },
-  { href: "/panel/cari", label: "Cari Hesaplar" },
-  { href: "/panel/altin", label: "Hurda ve Altın Kasası" },
-  { href: "/panel/atolye", label: "Emanet ve Atölye" },
-  { href: "/panel/fiyatlar", label: "Fiyatlar" },
-];
+const groups = [
+  { title: "Günlük işlemler", links: [
+    ["/panel", "Mağaza Özeti"], ["/panel/satis", "Hızlı Satış"], ["/panel/kasa", "Kasa"],
+    ["/panel/odemeler", "Döviz ve POS"], ["/panel/cari", "Cari Hesaplar"],
+  ] },
+  { title: "Stok ve atölye", links: [
+    ["/panel/stok", "Stok"], ["/panel/stok-islemleri", "Stok İşlemleri"],
+    ["/panel/altin", "Hurda ve Altın Kasası"], ["/panel/atolye", "Emanet ve Atölye"],
+  ] },
+  { title: "Raporlama", links: [["/panel/raporlar", "Raporlar"]] },
+  { title: "Ayarlar", links: [
+    ["/panel/fiyatlar", "Fiyatlar"], ["/panel/belgeler", "Belge Ayarları", true],
+    ["/panel/kullanicilar", "Kullanıcılar", true],
+  ] },
+] as const;
 
-export function PanelNav({ canManageUsers }: { canManageUsers: boolean }) {
+export function PanelNav({ canManageUsers, onNavigate }: { canManageUsers: boolean; onNavigate: () => void }) {
   const pathname = usePathname();
-  const current = pathname;
+  const navId = useId();
 
   return (
     <nav className={styles.nav} aria-label="Panel gezinmesi">
-      {destinations.map(({ href, label }) => (
-        <Link key={href} href={href} aria-current={current === href ? "page" : undefined}>
-          {label}
-        </Link>
-      ))}
-      {canManageUsers && <Link href="/panel/belgeler" aria-current={current === "/panel/belgeler" ? "page" : undefined}>Belge Ayarları</Link>}
-      {canManageUsers && (
-        <Link href="/panel/kullanicilar" aria-current={current === "/panel/kullanicilar" ? "page" : undefined}>
-          Kullanıcılar
-        </Link>
-      )}
+      {groups.map(({ title, links }, index) => {
+        const titleId = `${navId}-${index}`;
+        return <div className={styles.navGroup} key={title}>
+          <h2 id={titleId}>{title}</h2>
+          <ul aria-labelledby={titleId}>
+            {links.map(([href, label, restricted]) => (!restricted || canManageUsers) &&
+              <li key={href}><Link href={href} aria-current={pathname === href ? "page" : undefined} onNavigate={onNavigate}>
+                {label}
+              </Link></li>)}
+          </ul>
+        </div>;
+      })}
     </nav>
   );
 }

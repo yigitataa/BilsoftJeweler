@@ -1,5 +1,10 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GoldBackground } from "./gold-background";
+import { PanelBrandMark } from "./panel-brand";
 import styles from "./panel-sign-in.module.css";
+import panel from "./panel.module.css";
 
 type SignInProps =
   | { state: "loading" }
@@ -14,6 +19,31 @@ const loginErrors: Record<string, string> = {
 };
 
 export function PanelSignIn(props: SignInProps) {
+  const submitted = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  useEffect(() => {
+    function restore(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      submitted.current = false;
+      setSubmitting(false);
+    }
+
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, []);
+
+  function beginSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitted.current) return;
+    const form = event.currentTarget;
+    submitted.current = true;
+    setSubmitting(true);
+    // Let the pending card paint before the native POST starts navigation.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (form.isConnected) form.submit();
+    }));
+  }
+
   const { state } = props;
   const expired = state === "expired";
   const loginError = state === "signedOut" && props.loginError;
@@ -27,7 +57,7 @@ export function PanelSignIn(props: SignInProps) {
     <div className={styles.frame}>
       <main className={styles.card} aria-labelledby="panel-sign-in-title">
         <p className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true"><span /></span>
+          <PanelBrandMark />
           Bilsoft Kuyumculuk
         </p>
         <h1 className={styles.title} id="panel-sign-in-title">Tezgâh paneli</h1>
@@ -46,7 +76,7 @@ export function PanelSignIn(props: SignInProps) {
               </p>
             )}
             {needsCredentials ? (
-              <form className={styles.credentials} action={props.href} method="post">
+              <form className={styles.credentials} action={props.href} method="post" onSubmit={beginSubmit}>
                 <label className={styles.field}>
                   E-posta
                   <input name="email" type="email" autoComplete="username" maxLength={254} required />
@@ -55,9 +85,11 @@ export function PanelSignIn(props: SignInProps) {
                   Parola
                   <input name="password" type="password" autoComplete="current-password" maxLength={256} required />
                 </label>
-                <button className={styles.signIn} type="submit">
-                  {actionLabel}<span className={styles.arrow} aria-hidden="true" />
+                <button className={styles.signIn} type="submit" disabled={submitting}>
+                  {submitting ? "Giriş yapılıyor…" : actionLabel}
+                  {!submitting && <span className={styles.arrow} aria-hidden="true" />}
                 </button>
+                <span className={panel.visuallyHidden} role="status">{submitting && "Giriş yapılıyor…"}</span>
               </form>
             ) : (
               <a className={styles.signIn} href={props.href}>

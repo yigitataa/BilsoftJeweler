@@ -12,7 +12,7 @@
 
 .table th,
 .table td {
-  border-bottom: 1px solid #e3ddd1;
+  border-bottom: 1px solid var(--line);
   padding: .75rem .6rem .75rem 0;
   vertical-align: top;
 }
@@ -23,7 +23,7 @@
 .table small {
   display: block;
   margin-top: .2rem;
-  color: #60594d;
+  color: var(--muted);
   font-weight: 400;
 }
 
@@ -53,10 +53,10 @@
 .form input, .form textarea, .form select {
   width: 100%;
   padding: .5rem;
-  border: 1px solid #c7bda9;
+  border: 1px solid var(--control-line);
   border-radius: .3rem;
   font: inherit;
-  background: #fffdf9;
+  background: var(--field);
   color: inherit;
 }
 

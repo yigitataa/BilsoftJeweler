@@ -35,3 +35,26 @@
 .confirmation dl div { display: flex; justify-content: space-between; gap: .75rem; }
 .confirmation dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .confirmActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+
+.metrics dl > div { min-width: 0; padding-inline: clamp(.65rem, 1.6vw, 1.25rem); }
+.metrics dd { font-size: clamp(1rem, 2.1vw, 1.8rem); white-space: nowrap; }
+.cardTotal { background: var(--raised); }
+.form { min-width: 0; }
+.movementForm label:first-child { grid-column: 1 / -1; }
+
+.confirmation { background: var(--surface); color: var(--ink); }
+.confirmation::backdrop { background: #0c0b09a6; }
+.confirmation dl { gap: 0; border-block: 1px solid var(--line); }
+.confirmation dl div { align-items: baseline; padding: .6rem .7rem; }
+.confirmation dl div + div { border-top: 1px solid var(--line); }
+.confirmation dt { color: var(--muted); }
+.confirmation dd { font-weight: 650; white-space: nowrap; }
+.confirmation .difference { background: var(--raised); }
+.confirmation .difference dd { color: var(--error); }
+
+@media (max-width: 48rem) {
+  .metrics dl > div:nth-child(3) { border-left: 0; }
+  .metrics dl > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .confirmation { padding: 1rem; }
+  .confirmActions > button { flex: 1 1 auto; }
+}

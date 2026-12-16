@@ -35,7 +35,7 @@ function BranchOperations({ branch, query }: { branch: string; query: PanelQuery
   const source = branchValue(query, branch, "kaynak", /^[1-9]\d{0,18}$/);
 
   return <div className={panel.stack}>
-    <div className={styles.menu} aria-label="Stok işlemi">
+    <div className={styles.switcher} role="group" aria-label="Stok işlemi">
       {(Object.keys(views) as (keyof typeof views)[]).map(name => <button key={name} type="button" aria-pressed={name === view}
         className={name === view ? panel.primaryButton : panel.secondaryButton} onClick={() => setView(name)}>{views[name]}</button>)}
     </div>

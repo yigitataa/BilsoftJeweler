@@ -7,6 +7,7 @@ import { usePanelBranch } from "../panel-session";
 import { branchValue, cashLink, recordId, saleLink, type PanelQuery } from "../record-links";
 import styles from "../panel.module.css";
 import formStyles from "../cari/accounts.module.css";
+import payment from "./payment-desk.module.css";
 import { decimalInput, paymentDate, paymentError, usePaymentApi, type DirectionalRate, type PaymentSettings } from "./payment-api";
 
 const directions = {
@@ -16,7 +17,7 @@ const directions = {
 
 type CurrencyMovement = {
   id: string; kind: keyof typeof directions; unit: string; quantity: string; amountTry: string; rate: string;
-  observedAt: string; occurredAt: string; saleId: string | null; dayId: string;
+  observedAt: string; rateSource: string; occurredAt: string; saleId: string | null; dayId: string;
 };
 type Currency = { canExchange: boolean; balances: Record<"USD" | "EUR", string>; movements: CurrencyMovement[]; rates: DirectionalRate[] };
 
@@ -35,7 +36,7 @@ function Desk({ focusId }: { focusId?: string }) {
   const [unit, setUnit] = useState<"USD" | "EUR">("USD");
   const [direction, setDirection] = useState<"buy" | "sell">("buy");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ error: boolean; text: string }>();
+  const [notice, setNotice] = useState<{ error: boolean; text: string; kind?: "currency" | "pos-rules" }>();
 
   const load = useCallback(async (signal: AbortSignal) => {
     try {
@@ -88,11 +89,11 @@ function Desk({ focusId }: { focusId?: string }) {
       if (signal.aborted) return;
       exchangeAttempt.current = null;
       form.reset();
-      setNotice({ error: false, text: kind === "currency" ? "Döviz işlemi kaydedildi." : "POS komisyon kuralı kaydedildi." });
+      setNotice({ kind, error: false, text: kind === "currency" ? "Döviz işlemi kaydedildi." : "POS komisyon kuralı kaydedildi." });
       await load(signal);
     } catch (error) {
       if (!signal.aborted) {
-        setNotice({ error: true, text: paymentError(error) });
+        setNotice({ kind, error: true, text: paymentError(error) });
         if (error instanceof Error && ["rate_changed", "rate_stale", "rate_unavailable", "rule_changed"].includes(error.message)) {
           await load(signal);
         }
@@ -102,8 +103,13 @@ function Desk({ focusId }: { focusId?: string }) {
     }
   }
 
+  function feedback(kind?: "currency" | "pos-rules") {
+    return notice && notice.kind === kind &&
+      <p role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.text}</p>;
+  }
+
   return <div className={styles.stack}>
-    {notice && <p role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.text}</p>}
+    {feedback()}
     <section className={styles.surface} aria-labelledby="currency-title">
       <header className={styles.sectionBar}>
         <h2 id="currency-title">Döviz kasası</h2>
@@ -111,14 +117,14 @@ function Desk({ focusId }: { focusId?: string }) {
       </header>
       <div className={formStyles.body}>
         {currency ? <>
-          <dl className={styles.ledger}>
+          <dl className={payment.balances}>
             <div><dt>USD bakiye</dt><dd>{decimalText(currency.balances.USD, "USD")}</dd></div>
             <div><dt>EUR bakiye</dt><dd>{decimalText(currency.balances.EUR, "EUR")}</dd></div>
           </dl>
           {currency.canExchange && <form onSubmit={(event) => void save(event, "currency")}>
-            <fieldset disabled={busy} className={formStyles.fields}>
+            <fieldset disabled={busy} className={`${formStyles.fields} ${payment.fields}`}>
               <legend>Döviz alım ve satımı</legend>
-              <div className={formStyles.formRow}>
+              <div className={payment.direction}>
               <div className={formStyles.field}><label htmlFor="fx-direction">İşlem yönü</label><select id="fx-direction" value={direction} onChange={(event) => setDirection(event.target.value === "sell" ? "sell" : "buy")}>
                 <option value="buy">{directions.buy}</option><option value="sell">{directions.sell}</option>
               </select></div>
@@ -126,22 +132,28 @@ function Desk({ focusId }: { focusId?: string }) {
                 <option>USD</option><option>EUR</option>
               </select></div>
               </div>
-              <label>Döviz miktarı<input name="quantity" inputMode="decimal" required /></label>
-              <p>{rate?.status === "FRESH" && rate.amount && rate.observedAt
-                ? `Kur ${decimalText(rate.amount, `TL / ${unit}`)} · ${paymentDate.format(new Date(rate.observedAt))}`
-                : rate?.status === "STALE" ? paymentError(new Error("rate_stale")) : paymentError(new Error("rate_unavailable"))}</p>
-              <button className={styles.primaryButton} disabled={rate?.status !== "FRESH"}>Döviz işlemini kaydet</button>
+              <label>Döviz miktarı<input name="quantity" aria-describedby="fx-quantity-unit" inputMode="decimal" required /></label>
+              <span className={payment.detail} id="fx-quantity-unit">Birim {unit}</span>
+              <div id="fx-rate" className={payment.rate} aria-live="polite">{rate?.status === "FRESH" && rate.amount && rate.observedAt
+                ? <dl>
+                  <div><dt>Kur</dt><dd>{decimalText(rate.amount, `TL / ${unit}`)}</dd></div>
+                  <div><dt>Kaynak</dt><dd>{rate.source ?? "Şube kuru"}</dd></div>
+                  <div><dt>Kur zamanı</dt><dd><time dateTime={rate.observedAt}>{paymentDate.format(new Date(rate.observedAt))}</time></dd></div>
+                </dl>
+                : <p className={payment.warning}>{paymentError(new Error(rate?.status === "STALE" ? "rate_stale" : "rate_unavailable"))}</p>}</div>
+              <button className={styles.primaryButton} aria-describedby="fx-rate" disabled={rate?.status !== "FRESH"}>Döviz işlemini kaydet</button>
+              {feedback("currency")}
             </fieldset>
           </form>}
-          <div className={formStyles.tableScroll}>
-            <table className={styles.table} aria-label="Son 100 döviz hareketi">
-              <thead><tr><th>İşlem</th><th>Döviz</th><th>TL karşılığı</th><th>Kur ve kaynak zamanı</th><th>Referans</th></tr></thead>
+          <div className={styles.tableArea} role="region" aria-label="Döviz hareketleri tablosu" tabIndex={0}>
+            <table className={`${styles.table} ${payment.history}`} aria-label="Son 100 döviz hareketi">
+              <thead><tr><th>İşlem</th><th className={styles.numeric}>Döviz</th><th className={styles.numeric}>TL karşılığı</th><th>Kur ve kaynak zamanı</th><th>Referans</th></tr></thead>
               <tbody>{currency.movements.length ? currency.movements.map((move) =>
                 <tr key={move.id} className={move.id === focusId ? styles.recordTarget : undefined}>
                   <th scope="row">{directions[move.kind]}</th>
-                  <td>{move.kind === "buy" || move.kind === "sale" ? "+" : "−"}{decimalText(move.quantity, move.unit)}</td>
-                  <td>{decimalText(move.amountTry, "TL")}</td>
-                  <td>{decimalText(move.rate, `TL / ${move.unit}`)}<br />{paymentDate.format(new Date(move.observedAt))}</td>
+                  <td className={styles.numeric}>{move.kind === "buy" || move.kind === "sale" ? "+" : "−"}{decimalText(move.quantity, move.unit)}</td>
+                  <td className={styles.numeric}>{decimalText(move.amountTry, "TL")}</td>
+                  <td>{decimalText(move.rate, `TL / ${move.unit}`)}<span className={payment.detail}>{move.rateSource} · <time dateTime={move.observedAt}>{paymentDate.format(new Date(move.observedAt))}</time></span></td>
                   <td><Link href={move.saleId ? saleLink(branch.id, move.saleId) : cashLink(branch.id, move.dayId, move.id)}>
                     <code>{move.saleId ?? move.id}</code></Link></td>
                 </tr>) : <tr><td colSpan={5}>Döviz hareketi bulunamadı.</td></tr>}</tbody>
@@ -154,22 +166,25 @@ function Desk({ focusId }: { focusId?: string }) {
       <header className={styles.sectionBar}><h2 id="pos-title">POS komisyon kuralları</h2></header>
       <div className={formStyles.body}>
         {settings.canManagePos && <form onSubmit={(event) => void save(event, "pos-rules")}>
-          <fieldset disabled={busy} className={formStyles.fields}>
+          <fieldset disabled={busy} className={`${formStyles.fields} ${payment.fields}`}>
             <legend>Banka/POS kuralı</legend>
             <label>Banka/POS adı<input name="bank" required maxLength={100} /></label>
-            <label>En az taksit<input type="number" min={1} max={36} name="min" required /></label>
-            <label>En çok taksit<input type="number" min={1} max={36} name="max" required /></label>
+            <div className={formStyles.formRow}><label>En az taksit<input type="number" min={1} max={36} name="min" required /></label>
+            <label>En çok taksit<input type="number" min={1} max={36} name="max" required /></label></div>
             <label>Komisyon (%)<input name="percent" inputMode="decimal" required /></label>
             <button className={styles.primaryButton}>Komisyon kuralını kaydet</button>
+            {feedback("pos-rules")}
           </fieldset>
         </form>}
+        <div className={styles.tableArea} role="region" aria-label="POS kuralları tablosu" tabIndex={0}>
         <table className={styles.table} aria-label="POS kuralları">
-          <thead><tr><th>Banka/POS</th><th>Taksit aralığı</th><th>Komisyon</th><th>Sürüm</th></tr></thead>
+          <thead><tr><th>Banka/POS</th><th className={styles.numeric}>Taksit aralığı</th><th className={styles.numeric}>Komisyon</th><th className={styles.numeric}>Sürüm</th></tr></thead>
           <tbody>{settings.rules.length ? settings.rules.map((rule) => <tr key={rule.id}>
-            <th scope="row">{rule.bank}</th><td>{rule.minInstallments}–{rule.maxInstallments}</td>
-            <td>{decimalText(rule.percent, "%")}</td><td>{rule.revision}</td>
+            <th scope="row">{rule.bank}</th><td className={styles.numeric}>{rule.minInstallments}–{rule.maxInstallments}</td>
+            <td className={styles.numeric}>{decimalText(rule.percent, "%")}</td><td className={styles.numeric}>{rule.revision}</td>
           </tr>) : <tr><td colSpan={4}>Komisyon kuralı bulunamadı.</td></tr>}</tbody>
         </table>
+        </div>
       </div>
     </section>}
   </div>;

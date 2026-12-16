@@ -6,6 +6,7 @@ import {
   createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
 } from "react";
 import { PanelNav } from "./panel-nav";
+import { PanelBrandMark } from "./panel-brand";
 import { PanelSignIn } from "./panel-sign-in";
 import styles from "./panel.module.css";
 
@@ -30,8 +31,12 @@ export function PanelSession({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const query = useSearchParams();
-  const reportQuery = pathname === "/panel/raporlar" ? query.toString() : "";
-  const requestedBranch = pathname === "/panel/raporlar" ? query.get("sube") : null;
+  const locationKey = `${pathname}?${query}`;
+  const requestedBranch = query.get("sube");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const branchField = useRef<HTMLSelectElement>(null);
+  const logoutButton = useRef<HTMLButtonElement>(null);
   const [leavingQuery, setLeavingQuery] = useState<string>();
   const [session, setSession] = useState<Session>({ kind: "loading" });
   const [demoCredentials, setDemoCredentials] = useState(false);
@@ -41,10 +46,28 @@ export function PanelSession({ children }: { children: ReactNode }) {
   const request = useRef<AbortController | null>(null);
   const channel = useRef<BroadcastChannel | null>(null);
 
+  function closeMenu() {
+    if (!menuOpen) return;
+    setMenuOpen(false);
+    menuButton.current?.focus();
+  }
+
+  useEffect(() => {
+    if (menuOpen) (branchField.current ?? logoutButton.current)?.focus();
+  }, [menuOpen]);
+
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 48rem)");
+    function reset() { setMenuOpen(false); }
+    mobile.addEventListener("change", reset);
+    return () => mobile.removeEventListener("change", reset);
+  }, []);
+
   const clear = useCallback((kind: "signedOut" | "expired") => {
     request.current?.abort();
     sessionStorage.removeItem(branchStorage);
     select("");
+    setMenuOpen(false);
     setSession({ kind });
   }, []);
 
@@ -149,23 +172,23 @@ export function PanelSession({ children }: { children: ReactNode }) {
     }
   }
 
-  const reportBranch = leavingQuery !== reportQuery && session.kind === "active"
+  const linkedBranch = leavingQuery !== locationKey && session.kind === "active"
     ? session.branches.find(({ id }) => id === requestedBranch) : undefined;
-  const reportBranchId = reportBranch?.id;
+  const linkedBranchId = linkedBranch?.id;
   useEffect(() => {
-    if (reportBranchId) {
-      sessionStorage.setItem(branchStorage, reportBranchId);
-      select(reportBranchId);
+    if (linkedBranchId) {
+      sessionStorage.setItem(branchStorage, linkedBranchId);
+      select(linkedBranchId);
     }
-  }, [reportBranchId]);
+  }, [linkedBranchId]);
   useEffect(() => {
-    if (leavingQuery !== undefined && leavingQuery !== reportQuery) setLeavingQuery(undefined);
-  }, [leavingQuery, reportQuery]);
+    if (leavingQuery !== undefined && leavingQuery !== locationKey) setLeavingQuery(undefined);
+  }, [leavingQuery, locationKey]);
 
   if (session.kind === "loading") return <PanelSignIn state="loading" />;
   if (session.kind === "error") return <PanelSignIn state="error" onRetry={refreshSession} />;
   if (session.kind !== "active") {
-    const returnQuery = new URLSearchParams(reportQuery);
+    const returnQuery = new URLSearchParams(pathname === "/panel/raporlar" ? query.toString() : "");
     returnQuery.delete("oturum");
     const returnTo = returnQuery.size ? `${pathname}?${returnQuery}` : pathname;
     return (
@@ -178,40 +201,63 @@ export function PanelSession({ children }: { children: ReactNode }) {
     );
   }
 
-  const branch = reportBranch ?? session.branches.find(({ id }) => id === selected) ?? session.branches[0];
+  const branch = linkedBranch ?? session.branches.find(({ id }) => id === selected) ?? session.branches[0];
+  const pilot = pathname === "/panel" || pathname === "/panel/satis";
 
   return (
     <div className={styles.shell}>
       <a className={styles.skipLink} href="#panel-content">İçeriğe geç</a>
-      <aside className={styles.sidebar} aria-label="Panel menüsü">
-        <Link className={styles.brand} href="/panel" aria-label="Bilsoft Kuyumculuk paneli">
-          <span className={styles.brandMark} aria-hidden="true"><span /></span>
-          <span className={styles.brandName}>Bilsoft <span className={styles.brandSuffix}>Kuyumculuk</span></span>
-        </Link>
-        {branch && (
-          <>
-            <div className={styles.branchField}>
-              <label htmlFor="panel-branch">Şube</label>
-              <select id="panel-branch" value={branch.id} onChange={(event) => {
-                const id = event.target.value;
-                if (!session.branches.some((allowed) => allowed.id === id)) return;
-                sessionStorage.setItem(branchStorage, id);
-                select(id);
-                if (reportQuery) setLeavingQuery(reportQuery);
-                if (window.location.search || window.location.hash) router.replace(pathname, { scroll: false });
-              }}>
-                {session.branches.map(({ id, slug }) => <option key={id} value={id}>{slug}</option>)}
-              </select>
-            </div>
-            <PanelNav canManageUsers={session.manageableBusinesses.length > 0} />
-          </>
-        )}
-        <div className={styles.sessionActions}>
-          <button className={styles.secondaryButton} type="button" disabled={loggingOut} onClick={logout}>Çıkış yap</button>
-          {logoutError && <p className={styles.error} role="alert">Çıkış tamamlanamadı. Tekrar deneyin.</p>}
-        </div>
-      </aside>
-      <main className={styles.main} id="panel-content" tabIndex={-1}>
+      <div className={styles.navigation}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && menuOpen) {
+            event.preventDefault();
+            closeMenu();
+          }
+        }}
+        onBlur={(event) => {
+          if (menuOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+        }}>
+        <header className={styles.mobileBar}>
+          <PanelBrandMark compact />
+          <div className={styles.mobileBranch}>
+            <span>Şube</span>
+            <strong>{branch?.slug ?? "Şube bulunamadı"}</strong>
+          </div>
+          <button ref={menuButton} className={styles.secondaryButton} type="button"
+            aria-controls="panel-menu" aria-expanded={menuOpen} onClick={() => menuOpen ? closeMenu() : setMenuOpen(true)}>
+            Menü
+          </button>
+        </header>
+        <aside className={styles.sidebar} data-open={menuOpen} id="panel-menu" aria-label="Panel menüsü">
+          <Link className={styles.brand} href="/panel" aria-label="Bilsoft Kuyumculuk paneli" onNavigate={closeMenu}>
+            <PanelBrandMark compact />
+            <span className={styles.brandName}>Bilsoft <span className={styles.brandSuffix}>Kuyumculuk</span></span>
+          </Link>
+          {branch && (
+            <>
+              <div className={styles.branchField}>
+                <label htmlFor="panel-branch">Şube</label>
+                <select id="panel-branch" ref={branchField} value={branch.id} onChange={(event) => {
+                  const id = event.target.value;
+                  if (!session.branches.some((allowed) => allowed.id === id)) return;
+                  sessionStorage.setItem(branchStorage, id);
+                  select(id);
+                  if (requestedBranch) setLeavingQuery(locationKey);
+                  if (window.location.search || window.location.hash) router.replace(pathname, { scroll: false });
+                }}>
+                  {session.branches.map(({ id, slug }) => <option key={id} value={id}>{slug}</option>)}
+                </select>
+              </div>
+              <PanelNav canManageUsers={session.manageableBusinesses.length > 0} onNavigate={closeMenu} />
+            </>
+          )}
+          <div className={styles.sessionActions}>
+            <button ref={logoutButton} className={styles.secondaryButton} type="button" disabled={loggingOut} onClick={logout}>Çıkış yap</button>
+            {logoutError && <p className={styles.error} role="alert">Çıkış tamamlanamadı. Tekrar deneyin.</p>}
+          </div>
+        </aside>
+      </div>
+      <main className={styles.main} data-pilot={pilot || undefined} id="panel-content" tabIndex={-1}>
         {branch ? (
           <BranchContext.Provider key={branch.id} value={{ branch, manageableBusinesses: session.manageableBusinesses, expire, refreshSession }}>
             {children}

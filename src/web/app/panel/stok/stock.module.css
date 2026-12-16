@@ -8,30 +8,24 @@
 .message { margin: 0; padding: .55rem 1.25rem .8rem; font-size: .875rem; }
 .state { margin: 0; padding: .85rem 1.25rem; color: var(--muted); }
 .state p { margin: 0 0 .55rem; }
-.tableScroll { overflow-x: auto; }
+.tableScroll { max-height: 28rem; }
+.tableScroll thead th { position: sticky; top: 0; }
+.tableScroll button { white-space: nowrap; }
 .product { width: 35%; min-width: 11rem; overflow-wrap: anywhere; }
 .product code { display: block; font-size: .78rem; color: var(--muted); font-weight: 500; }
 
 .labelDialog {
-  border: 1px solid #d8dad2;
-  border-radius: .5rem;
-  padding: 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: 1.25rem;
   max-width: calc(100% - 2rem);
-  color: #242820;
-  background: #fbfbf8;
-  box-shadow: 0 8px 30px #24282030;
+  background: var(--surface);
+  box-shadow: 0 12px 36px #0c0b0966;
 }
-
-.labelDialog::backdrop { background: #24282064; }
-.labelDialog h2 { margin: 0; font-size: 1.1rem; }
-.labelDialog p { margin: .25rem 0 .85rem; font-size: .875rem; }
-.labelDialog footer { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .9rem; }
-.labelDialog button {
-  min-height: 2.55rem; padding: .4rem .8rem; border: 1px solid #82703d;
-  border-radius: .25rem; background: #fff; color: #2e281a; font: inherit; cursor: pointer;
-}
-.labelDialog button:last-child { background: #dbcb9f; }
-.labelDialog button:focus-visible { outline: 2px solid #544523; outline-offset: 2px; }
+.labelDialog::backdrop { background: #0c0b09a6; }
+.labelDialog h2 { margin: 0; font-size: 1.125rem; }
+.labelDialog p { margin: .3rem 0 1rem; color: var(--muted); font-size: .875rem; }
+.labelDialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 
 .printLabel {
   box-sizing: border-box;
@@ -42,6 +36,7 @@
   align-content: space-between;
   justify-items: center;
   overflow: hidden;
+  color-scheme: light;
   background: #fff;
   color: #000;
   font: 9pt/1.15 system-ui, sans-serif;
@@ -53,4 +48,13 @@
 
 @media (max-width: 820px) {
   .piecesHeader { flex-wrap: wrap; }
+}
+
+
+.sections { display: flex; flex-wrap: wrap; gap: .5rem; }
+.workspace h2 { scroll-margin-top: 5rem; }
+@media (max-width: 48rem) {
+  .workspace :is(.piecesHeader, section > header) { flex-wrap: wrap; }
+  .search { width: 100%; grid-template-columns: minmax(0, 1fr) auto; }
+  .search label { grid-column: 1 / -1; }
 }

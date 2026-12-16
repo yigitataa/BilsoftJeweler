@@ -64,7 +64,8 @@ export function StoreDay() {
 
   return <>
     <PanelHeading title="Mağaza Özeti" description={`${branch.slug} · İstanbul iş günü`}
-      source={load.state === "ready" ? dateText(load.snapshot.businessDate) : undefined} />
+      source={load.state === "ready" ? dateText(load.snapshot.businessDate) : undefined}
+      actions={load.state === "ready" && <a className={panel.secondaryButton} href="#store-activity">Son işlemlere git</a>} />
     {load.state === "ready" ? <DaySnapshot snapshot={load.snapshot} branch={branch.id} refresh={refresh} /> :
       <section className={`${panel.surface} ${styles.state}`} aria-label="Özet durumu">
         {load.state === "loading" ? <p role="status">Mağaza özeti yükleniyor…</p> :
@@ -102,7 +103,7 @@ function DaySnapshot({ snapshot, branch, refresh }: { snapshot: Snapshot; branch
           </> : <small>Bugün kasa açılmadı</small>}
       </div>
     </dl>
-    <dl className={styles.metrics} aria-label="Cari ve kasa bakiyeleri">
+    <dl className={`${styles.metrics} ${styles.balances}`} aria-label="Cari ve kasa bakiyeleri">
       <div><dt>Ödenmemiş müşteri bakiyesi</dt><dd><Link href={customerReport}>{decimalText(outstanding.customerTry, "TL")}</Link></dd>
         <small><Link href={customerReport}>{decimalText(outstanding.customerFine, "has g")}</Link></small></div>
       <div><dt>Ödenmemiş tedarikçi bakiyesi</dt><dd><Link href={supplierReport}>{decimalText(outstanding.supplierTry, "TL")}</Link></dd>
@@ -112,18 +113,9 @@ function DaySnapshot({ snapshot, branch, refresh }: { snapshot: Snapshot; branch
       <div><dt>EUR</dt><dd><Link href={cashReport}>{decimalText(custody.eur, "EUR")}</Link></dd></div>
       <div><dt>Altın kasası</dt><dd><Link href={cashReport}>{decimalText(custody.fineGrams, "has g")}</Link></dd></div>
     </dl>
-    {pendingDocuments.length > 0 && <section className={panel.surface} aria-labelledby="pending-documents">
-      <header className={panel.sectionBar}><h2 id="pending-documents">Bekleyen ve hatalı e-belgeler</h2></header>
-      <ul className={styles.activity}>{pendingDocuments.map((item) => <li key={item.id}>
-        <div><strong>{item.kind === "invoice" ? "e-Fatura" : "e-Arşiv Fatura"}</strong>
-          <p>{documentStates[item.state]} · <time dateTime={item.updatedAt}>{documentTime.format(new Date(item.updatedAt))}</time></p>
-        </div>
-        <div className={styles.links}><Link href={saleLink(branch, item.saleId)}>İlgili satış</Link></div>
-      </li>)}</ul>
-    </section>}
     <section className={panel.surface} aria-labelledby="store-activity">
       <header className={panel.sectionBar}>
-        <h2 id="store-activity">Son işlemler</h2>
+        <h2 id="store-activity" className={styles.activityTarget} tabIndex={-1}>Son işlemler</h2>
         <button className={panel.secondaryButton} onClick={refresh}>Yenile</button>
       </header>
       {recent.length ? <ul className={styles.activity}>
@@ -153,5 +145,14 @@ function DaySnapshot({ snapshot, branch, refresh }: { snapshot: Snapshot; branch
         </div>
       </div>}
     </section>
+    {pendingDocuments.length > 0 && <section className={panel.surface} aria-labelledby="pending-documents">
+      <header className={panel.sectionBar}><h2 id="pending-documents">Bekleyen ve hatalı e-belgeler</h2></header>
+      <ul className={styles.activity}>{pendingDocuments.map((item) => <li key={item.id}>
+        <div><strong>{item.kind === "invoice" ? "e-Fatura" : "e-Arşiv Fatura"}</strong>
+          <p>{documentStates[item.state]} · <time dateTime={item.updatedAt}>{documentTime.format(new Date(item.updatedAt))}</time></p>
+        </div>
+        <div className={styles.links}><Link href={saleLink(branch, item.saleId)}>İlgili satış</Link></div>
+      </li>)}</ul>
+    </section>}
   </div>;
 }

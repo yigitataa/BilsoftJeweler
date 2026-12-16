@@ -26,7 +26,7 @@ export function CustomerOrders({ id, branch }: { id: string; branch: string }) {
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {!error && !orders && <p role="status">Siparişler yükleniyor…</p>}
     {orders?.length === 0 && <p>Özel sipariş yok.</p>}
-    {orders && orders.length > 0 && <div className={local.scroll}><table className={styles.table}>
+    {orders && orders.length > 0 && <div className={`${styles.tableArea} ${local.scroll}`} role="region" aria-label="Özel siparişler tablosu" tabIndex={0}><table className={styles.table}>
       <thead><tr><th>Ürün talebi</th><th>Durum</th><th>Hedef teslim</th><th>Kalan</th></tr></thead>
       <tbody>{orders.map(order => <tr key={order.id}>
         <th scope="row"><Link href={workshopLink(branch, order.id)}>{order.description}</Link></th>

@@ -31,3 +31,27 @@
 .tableScroll { overflow-x: auto; min-width: 0; }
 .tableScroll :is(th, td) { white-space: nowrap; }
 .tableScroll code { font-size: .8rem; }
+
+.partyTitle { margin: 0; overflow-wrap: anywhere; font-size: 1.125rem; }
+.partyTitle small { color: var(--muted); font-weight: 500; }
+.balances {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  margin: 0;
+}
+.balances > div, .statementForms > form, .line, .settlementSummary {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  background: var(--raised);
+  padding: .8rem;
+}
+.balances dt { color: var(--muted); font-size: .85rem; }
+.balances dd { margin: .2rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.settlementSummary p + p { margin-top: .35rem; }
+.tableScroll th:first-child { min-width: 9rem; white-space: normal; overflow-wrap: normal; }
+@media (max-width: 48rem) {
+  .body { padding-inline: .85rem; }
+  .formRow { grid-template-columns: minmax(0, 1fr); }
+}

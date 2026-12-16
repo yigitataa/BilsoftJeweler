@@ -90,9 +90,10 @@ function JobActions({ job, permissions, busy, write }: { job: Job; permissions: 
   const [selected, select] = useState("");
   const actions = availableActions(job, permissions);
   const next = actions.find(item => item.action === selected) ?? actions[0];
-  if (!next) return null;
+  if (!next) return job.status === "delivered" || job.status === "cancelled" ? null :
+    <p className={styles.hint}>Bu durumda işlemi ilerletmek için şube yetkisi gerekir.</p>;
 
-  return <form className={local.grid} key={next.action} onSubmit={event => {
+  return <form className={`${local.grid} ${local.nextAction}`} aria-label="Sıradaki işlem" key={next.action} onSubmit={event => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     write(event, `/jobs/${job.id}/events`, {
@@ -100,12 +101,13 @@ function JobActions({ job, permissions, busy, write }: { job: Job; permissions: 
       expectedCash: next.expectedCash ?? null,
     });
   }}>
+    <h4 className={local.span}>Sıradaki işlem · {next.label}</h4>
     {actions.length > 1 && <label>İşlem<select value={next.action} onChange={event => select(event.target.value)}>
       {actions.map(item => <option key={item.action} value={item.action}>{item.label}</option>)}
     </select></label>}
     {next.holder && <label>{next.holder}<input name="holder" required maxLength={120} /></label>}
     <label>Açıklama<input name="note" required maxLength={240} /></label>
-    {next.expectedCash !== undefined && <p className={local.span}>
+    {next.expectedCash !== undefined && <p className={`${local.span} ${local.confirmAmount}`}>
       {next.action === "cancelled" ? "Kapora iadesi" : "TL kasa tahsilatı"} <strong>{decimalText(next.expectedCash, "TL")}</strong>
     </p>}
     <div className={local.actions + " " + local.span}>
@@ -117,9 +119,11 @@ function JobActions({ job, permissions, busy, write }: { job: Job; permissions: 
 export function JobDetails({ job, branch, permissions, busy, write }: {
   job: Job; branch: string; permissions: Permissions; busy: boolean; write: Write;
 }) {
+  const deposit = job.payments.find(payment => payment.kind === "deposit");
   const delivery = job.history.find(entry => entry.action === "delivered");
   return <div className={styles.stack}>
     <dl className={local.metrics}>
+      <div><dt>Güncel durum</dt><dd>{jobState(job)}</dd></div>
       <div><dt>Kayıt referansı</dt><dd>{job.id}</dd></div>
       <div><dt>Müşteri</dt><dd>{job.customerName}</dd></div>
       {job.kind !== "order" && <>
@@ -131,6 +135,7 @@ export function JobDetails({ job, branch, permissions, busy, write }: {
       {job.targetDate && <div><dt>Hedef teslim</dt><dd>{targetDate(job.targetDate)}</dd></div>}
       {job.kind !== "custody" && <>
         <div><dt>Anlaşılan bedel</dt><dd>{decimalText(job.amount, "TL")}</dd></div>
+        {job.kind === "order" && <div><dt>Kapora</dt><dd>{decimalText(deposit?.amount ?? "0.00", "TL")}</dd></div>}
         <div><dt>Net tahsilat</dt><dd>{decimalText(job.collected, "TL")}</dd></div>
         <div><dt>Kalan</dt><dd>{decimalText(job.remaining, "TL")}</dd></div>
       </>}

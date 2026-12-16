@@ -39,3 +39,25 @@
 .scroll { overflow-x: auto; min-width: 0; }
 .scroll :is(th, td) { white-space: nowrap; }
 .scroll code { font-size: .75rem; }
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .65rem;
+}
+.summary > div, .preview {
+  padding: .8rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+}
+.summary dt { color: var(--muted); font-size: .85rem; }
+.summary dd { margin: .25rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.preview { display: grid; gap: .7rem; min-width: 0; }
+.preview h3 { margin: 0; font-size: 1rem; }
+.preview dl { padding-inline: 0; }
+.preview dl > div { gap: .55rem; }
+.preview dd { overflow-wrap: anywhere; }
+@media (max-width: 48rem) {
+  .body { padding-inline: .85rem; }
+}

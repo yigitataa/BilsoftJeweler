@@ -154,7 +154,7 @@ export function StockCountDesk({ access, initial }: { access: Access; initial?: 
 function PieceList({ title, rows }: { title: string; rows: CountRow[] }) {
   return <details className={styles.record}>
     <summary>{title} <span className={panel.counter}>{rows.length}</span></summary>
-    <div className={styles.scroll}><table className={panel.table} aria-label={title}>
+    <div className={panel.tableArea} role="region" aria-label={`${title} tablosu`} tabIndex={0}><table className={panel.table} aria-label={title}>
       <thead><tr><th>Barkod</th><th>Ürün</th><th>Kayıttaki durum</th></tr></thead>
       <tbody>{rows.length ? rows.map(row => <tr key={row.barcode}>
         <th scope="row">{row.barcode}</th><td>{row.name}</td><td>{pieceState[row.state]}</td>

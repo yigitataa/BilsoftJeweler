@@ -14,3 +14,34 @@
 .menu { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
 .warning { color: var(--gold-ink); font-weight: 650; margin: 0; }
 .queue { overflow-wrap: anywhere; }
+
+.switcher {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .45rem;
+  padding: .4rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+.metrics > div, .upload {
+  min-width: 0;
+  padding: .7rem .8rem;
+  background: var(--raised);
+  border-radius: .3rem;
+  overflow-wrap: anywhere;
+}
+.metrics dd { font-variant-numeric: tabular-nums; }
+.upload { display: grid; gap: .4rem; }
+.upload input { max-width: 100%; }
+.transferDetail { display: grid; min-width: 0; gap: .85rem; }
+.warning {
+  padding: .65rem .85rem;
+  border-inline-start: 2px solid var(--gold);
+  background: var(--gold-wash);
+}
+.rowErrors { margin: .4rem 0 0; padding-inline-start: 1.25rem; }
+@media (max-width: 48rem) {
+  .switcher { grid-template-columns: minmax(0, 1fr); }
+  .body { padding-inline: .85rem; }
+}

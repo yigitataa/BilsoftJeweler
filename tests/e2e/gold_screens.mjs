@@ -81,6 +81,8 @@ try {
   await clickAndCheck("/gold/quote", "Hesabı göster", 200);
   await text("1,875000 g").waitFor();
   await text("1.500,00 TL").waitFor();
+  await snapshot(customer, [1, "0.000000", "2000.00", "0.00", "0.000000", 0]);
+  console.log("Önizleme stok, altın kasası, TL kasa, cari ve hareket sayısını değiştirmedi.");
 
   if (isTrade) {
     await text("1.250,00 TL").waitFor();

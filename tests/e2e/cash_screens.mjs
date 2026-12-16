@@ -127,6 +127,12 @@ try {
     await dialog.waitFor({ state: "hidden" });
     assert.equal((await readDay()).closedAt, null);
     await close("2340,00", 409);
+    await dialog.waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal((await readDay()).closedAt, null);
+    console.log("Escape sonrası aynı kasa günü açık kaldı.");
+    await close("2340,00", 409);
     const accepted = page.waitForResponse((response) => response.url().endsWith("/close") && response.request().method() === "POST");
     await dialog.getByRole("button", { name: "Farkı onayla ve kapat" }).click();
     assert.equal((await accepted).status(), 200);

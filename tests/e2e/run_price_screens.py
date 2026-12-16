@@ -289,7 +289,7 @@ def verify_gold_fixture(db, directory, scenario):
 
 
 # Senaryo çıkışını başarı, hata veya eksik önkoşul olarak yorumlar ve istenirse JSON raporu yazar.
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)
     parser.add_argument("--evidence", type=Path, required=True)
@@ -316,3 +316,7 @@ if __name__ == "__main__":
             "attachments": [os.path.relpath(path, args.report.parent) for path in sorted(evidence.glob("*"))],
         }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

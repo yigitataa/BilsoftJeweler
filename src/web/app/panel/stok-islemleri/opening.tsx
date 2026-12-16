@@ -25,6 +25,8 @@ export function OpeningDesk({ access }: { access: Access }) {
   const [preview, setPreview] = useState<OpeningPreview>();
   const canApply = preview && upload && !preview.packageId && preview.rows.every(row => row.status === "new" || row.status === "matched");
 
+  const invalidRows = preview?.rows.filter(row => row.status === "invalid" || row.status === "duplicate") ?? [];
+
   function read(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -67,7 +69,7 @@ export function OpeningDesk({ access }: { access: Access }) {
       <div className={styles.body}>
         <p>Hedef şube <strong>{branch.slug}</strong>. Dosyalar UTF-8, sütun ayıracı noktalı virgül ve ondalık ayıracı virgül olmalıdır. Binlik ayıracı kullanmayın.</p>
         <form className={panel.stack} onSubmit={read} onChange={() => { setPreview(undefined); setUpload(undefined); setNotice(undefined); }}>
-          <div className={styles.fields}>{templates.map(template => <div key={template.kind}>
+          <div className={styles.fields}>{templates.map(template => <div className={styles.upload} key={template.kind}>
             <label>{template.label}<input type="file" name={template.kind} accept=".csv,text/csv" disabled={busy} /></label>
             <a href={example(template.file)} download>{template.label} CSV örneği</a>
           </div>)}</div>
@@ -95,18 +97,27 @@ export function OpeningDesk({ access }: { access: Access }) {
         <details className={styles.record}><summary>Sütun eşleşmeleri</summary>
           <ul>{preview.columns.map(map => <li key={map.kind}>{kindLabel(map.kind)} · {map.fields.map(item => `${item.column}. sütun ${item.field}`).join(" · ")}</li>)}</ul>
         </details>
-        <div className={styles.scroll}><table className={panel.table} aria-label="Aktarım satırları">
+        {invalidRows.length > 0 && !preview.packageId && <div className={styles.warning} id="opening-errors">
+          <p role="status">{invalidRows.length} satır kontrol gerektiriyor. Düzeltip dosyaları yeniden yükleyin.</p>
+          <ul className={styles.rowErrors}>
+            {invalidRows.slice(0, 3).map((row, index) => <li key={`${row.kind}/${row.line}/${index}`}>
+              {kindLabel(row.kind)}{row.line > 0 && ` · Satır ${row.line}`} · {row.problem ? messages[row.problem] : rowStatus[row.status]}
+            </li>)}
+            {invalidRows.length > 3 && <li>Diğer hatalar aktarım satırları tablosunda.</li>}
+          </ul>
+        </div>}
+        <div className={panel.tableArea} role="region" aria-label="Aktarım satırları tablosu" tabIndex={0}><table className={panel.table} aria-label="Aktarım satırları">
           <thead><tr><th>Dosya / satır</th><th>Kaynak / alanlar</th><th>Durum</th><th>Açıklama</th></tr></thead>
           <tbody>{preview.rows.map((row, index) => <tr key={`${row.kind}/${row.line}/${index}`}>
             <th scope="row">{kindLabel(row.kind)} {row.line || ""}</th>
             <td>{row.sourceKey}{row.values.length > 0 && <><br />{row.values.join(" · ")}</>}</td>
-            <td>{rowStatus[row.status]}</td><td>{row.problem && messages[row.problem]}</td>
+            <td>{rowStatus[row.status]}</td><td className={row.problem ? panel.error : undefined}>{row.problem && messages[row.problem]}</td>
           </tr>)}</tbody>
         </table></div>
         {preview.packageId ? <div className={styles.menu}><Link href="/panel/stok">Stoku aç</Link>
           <Link href="/panel/kasa">Kasayı aç</Link><Link href="/panel/cari">Cari hesapları aç</Link></div> :
           <div className={styles.menu}><button type="button" className={panel.primaryButton} disabled={!canApply || busy}
-            onClick={confirmed}>Açılışı onayla ve kaydet</button></div>}
+            aria-describedby={invalidRows.length ? "opening-errors" : undefined} onClick={confirmed}>Açılışı onayla ve kaydet</button></div>}
       </div>
     </section>}
   </div>;

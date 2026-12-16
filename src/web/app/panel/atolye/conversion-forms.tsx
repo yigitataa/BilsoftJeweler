@@ -83,6 +83,7 @@ export function ConversionDetails({ conversion, branch, products, canConvert, bu
   const returned = conversion.return;
   return <div className={styles.stack}>
     <dl className={local.metrics}>
+      <div><dt>Dönüşüm durumu</dt><dd>{returned ? "Stoka alındı" : "Atölyeden dönüş bekliyor"}</dd></div>
       <div><dt>Kaynak parti</dt><dd><Link href={goldLink(branch, conversion.lotId)}>{conversion.lotId}</Link></dd></div>
       <div><dt>Gönderilen</dt><dd>{decimalText(conversion.sentMetalGrams, "g metal")} · {decimalText(conversion.sentFineGrams, "has g")}</dd></div>
       <div><dt>Kaynakta elde kalan</dt><dd>{decimalText(conversion.remainingFineGrams, "has g")}</dd></div>
@@ -94,7 +95,7 @@ export function ConversionDetails({ conversion, branch, products, canConvert, bu
       </>}
     </dl>
     <History events={returned ? [conversion.dispatch, returned.event] : [conversion.dispatch]} />
-    {returned ? <div className={local.scroll}><table className={styles.table} aria-label="Dönen stok parçaları">
+    {returned ? <div className={`${styles.tableArea} ${local.scroll}`} role="region" aria-label="Dönen stok parçaları tablosu" tabIndex={0}><table className={styles.table} aria-label="Dönen stok parçaları">
       <thead><tr><th>Barkod</th><th>Ürün</th><th>Fiziksel / metal</th><th>Milyem</th><th>Has gram</th></tr></thead>
       <tbody>{returned.pieces.map(piece => <tr key={piece.barcode}>
         <th scope="row"><Link href={stockLink(branch, piece.barcode)}>{piece.barcode}</Link></th><td>{piece.name}</td>

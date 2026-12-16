@@ -27,7 +27,7 @@ type Sale = {
 };
 type Refund = { id: string; saleId: string; amount: string; businessDate: string; cashDayId: string; cardMovementId?: string };
 type SaleDetails = { sale: Sale; refund: Refund | null; balance?: { due: string; refundableCash: string } };
-type Notice = { text: string; error?: boolean; needsCash?: boolean };
+type Notice = { text: string; action: Action; needsCash?: boolean };
 type Action = "permissions" | "scan" | "sell" | "find" | "refund" | "preview" | "pos-rules";
 
 const dateText = (value: string) => value.split("-").reverse().join(".");
@@ -74,6 +74,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
   const [reference, setReference] = useState(initialReference ?? "");
   const [details, setDetails] = useState<SaleDetails>();
   const [notice, setNotice] = useState<Notice>();
+  const [saleUncertain, setSaleUncertain] = useState(false);
   const barcodeInput = useRef<HTMLInputElement>(null);
   const lifetime = useRef<AbortController | null>(null);
   const pending = useRef(false);
@@ -85,7 +86,11 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
     pending.current = true;
     setActive(action);
     setNotice(undefined);
-    const report = (text: string, needsCash = false) => setNotice({ text, error: true, needsCash });
+    const report = (text: string, needsCash = false) => setNotice({ text, action, needsCash });
+    function reportUnavailable() {
+      if (action === "sell") setSaleUncertain(true);
+      report(unavailable(action));
+    }
     try {
       const response = await fetch(base + path, {
         cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
@@ -98,12 +103,20 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
       }
       if (response.ok) {
         const result = await response.json() as T;
-        if (!signal.aborted) return result;
+        if (!signal.aborted) {
+          if (action === "sell") setSaleUncertain(false);
+          return result;
+        }
         return;
       }
 
       const problem = await response.json().catch(() => null) as { status?: string } | null;
       if (signal.aborted) return;
+      if (response.status >= 500) {
+        reportUnavailable();
+        return;
+      }
+      if (action === "sell") setSaleUncertain(false);
       const status = problem?.status ?? "";
       if (action === "sell" && ["price_changed", "piece_unavailable", "sale_conflict"].includes(status)) {
         setQuote(undefined);
@@ -124,7 +137,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
           (response.status === 400 ? "İşlem bilgilerini kontrol edin." : unavailable(action)), cashProblems.has(status));
       }
     } catch {
-      if (!signal.aborted) report(unavailable(action));
+      if (!signal.aborted) reportUnavailable();
     } finally {
       if (!signal.aborted) {
         pending.current = false;
@@ -180,20 +193,20 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
 
   async function scan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current) return;
+    if (pending.current || saleUncertain) return;
     const code = barcode.trim().toUpperCase();
     setQuote(undefined);
     if (!stockBarcode.test(code)) {
-      setNotice({ text: "Etiketteki barkod kodunu girin.", error: true });
+      setNotice({ text: "Etiketteki barkod kodunu girin.", action: "scan" });
       return;
     }
     setBarcode("");
     if (basket.some((line) => line.barcode === code)) {
-      setNotice({ text: errorMessages.duplicate_barcode, error: true });
+      setNotice({ text: errorMessages.duplicate_barcode, action: "scan" });
       return;
     }
     if (basket.length >= 100) {
-      setNotice({ text: "Bir sepete en fazla 100 parça eklenebilir.", error: true });
+      setNotice({ text: "Bir sepete en fazla 100 parça eklenebilir.", action: "scan" });
       return;
     }
 
@@ -235,10 +248,11 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
   async function sell() {
     if (!basket.length || pending.current) return;
     if (!split && customerId && due === null) {
-      setNotice({ text: "Nakit tutarı sıfır ile satış toplamı arasında olmalı.", error: true });
+      setNotice({ text: "Nakit tutarı sıfır ile satış toplamı arasında olmalı.", action: "sell" });
       return;
     }
     if (split && (!confirmedQuote || (hasCard && posResult !== "approved"))) return;
+    setReceipt(undefined);
     saleAttempt.current ??= crypto.randomUUID();
     const lines = basket.map(({ barcode, salePriceTry }) => ({ barcode, expectedAmount: salePriceTry }));
     const result = await perform<Sale>("sell", "/sales", {
@@ -257,17 +271,17 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
     setSplit(false);
     setCreditApproved(false);
     updateTenders([]);
-    barcodeInput.current?.focus();
+    if (window.matchMedia("(min-width: 64rem)").matches) barcodeInput.current?.focus({ preventScroll: true });
   }
 
   async function findSale(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current) return;
+    if (pending.current || saleUncertain) return;
     const id = reference.trim();
     setDetails(undefined);
     setPosRefundApproved(false);
     if (!recordId.test(id)) {
-      setNotice({ text: "Satış kaydındaki referansı girin.", error: true });
+      setNotice({ text: "Satış kaydındaki referansı girin.", action: "find" });
       return;
     }
     const result = await perform<SaleDetails>("find", `/sales/${id}`);
@@ -291,6 +305,10 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
   const hasCard = confirmedQuote?.payments.some((line) => line.method === "card");
   const refundHasCard = details?.sale.payments?.some((line) => line.method === "card");
   const due = basket.length && customerId ? subtractCash(total, cashAmount.trim().replace(",", ".")) : null;
+  const editingLocked = Boolean(active) || saleUncertain;
+  const noticeElement = notice && <p className={`${styles.error} ${saleStyles.notice}`} role="alert">
+    {notice.text} {notice.needsCash && <Link className={styles.recordLink} href="/panel/kasa">Kasa ekranını aç</Link>}
+  </p>;
 
   if (!permissions) {
     return <section className={`${styles.surface} ${saleStyles.content}`} aria-label="Satış erişimi">
@@ -306,71 +324,53 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
   }
 
   return <div className={styles.stack}>
-    {notice && <p className={notice.error ? styles.error : undefined} role={notice.error ? "alert" : "status"}>
-      {notice.text} {notice.needsCash && <Link className={styles.recordLink} href="/panel/kasa">Kasa ekranını aç</Link>}
-    </p>}
     {permissions.canSell && <div className={`${styles.saleGrid} ${saleStyles.workspace}`}>
-      <div className={styles.stack}>
-        <form className={styles.scan} onSubmit={scan}>
-          <label htmlFor="sale-barcode">Ürün barkodu</label>
-          <div className={styles.inputRow}>
-            <div className={styles.scanField}>
-              <span className={styles.barcodeIcon} aria-hidden="true" />
-              <input id="sale-barcode" ref={barcodeInput} value={barcode} readOnly={Boolean(active)}
-                aria-describedby="sale-barcode-hint" autoComplete="off" spellCheck={false} maxLength={16}
-                onChange={(event) => { setBarcode(event.target.value); setQuote(undefined); }}
-                placeholder="Okutun veya yazın" />
-            </div>
-            <button className={styles.primaryButton} type="submit" disabled={Boolean(active)}>Ara</button>
+      <form className={`${styles.scan} ${saleStyles.scan}`} onSubmit={scan}>
+        <label htmlFor="sale-barcode">Ürün barkodu</label>
+        <div className={styles.inputRow}>
+          <div className={styles.scanField}>
+            <span className={styles.barcodeIcon} aria-hidden="true" />
+            <input id="sale-barcode" ref={barcodeInput} value={barcode} readOnly={editingLocked}
+              aria-describedby="sale-barcode-hint" autoComplete="off" spellCheck={false} maxLength={16}
+              onChange={(event) => { setBarcode(event.target.value); setQuote(undefined); }}
+              placeholder="Okutun veya yazın" />
           </div>
-          <p className={styles.hint} id="sale-barcode-hint">Barkodu okutun veya yazıp <kbd>Enter</kbd> tuşuna basın.</p>
-        </form>
+          <button className={styles.secondaryButton} type="submit" disabled={editingLocked}>Ara</button>
+        </div>
+        <p className={styles.hint} id="sale-barcode-hint">Barkodu okutun veya yazıp <kbd>Enter</kbd> tuşuna basın.</p>
+        {notice?.action === "scan" && noticeElement}
+      </form>
 
-        <section className={styles.surface} aria-labelledby="piece-title">
-          <header className={styles.sectionBar}><h2 id="piece-title">Satılacak parça</h2></header>
-          <div className={saleStyles.content} aria-live="polite">
-            {quote ? <>
-              <p className={styles.product}>{quote.productName}<code>{quote.barcode}</code></p>
-              <dl className={styles.ledger}>
-                <div><dt>Ayar / milyem</dt><dd>{quote.fineness} milyem</dd></div>
-                <div><dt>Fiziksel gram</dt><dd>{decimalText(quote.physicalGrams, "g")}</dd></div>
-                <div><dt>Has gram</dt><dd>{decimalText(quote.fineGrams, "g")}</dd></div>
-                <div><dt>Sabit satış fiyatı</dt><dd>{decimalText(quote.salePriceTry, "TL")}</dd></div>
-              </dl>
-              {!quote.available && <p className={styles.error}>
-                {quote.supplierReturned ? "Bu parça tedarikçiye iade edilmiş." : "Bu parça satılmış."}
-              </p>}
-            </> : <p className={styles.hint}>{active === "scan" ? "Barkod aranıyor…" : "Henüz parça seçilmedi."}</p>}
-          </div>
-        </section>
-        <section className={styles.surface} aria-labelledby="basket-title">
-          <header className={styles.sectionBar}><h2 id="basket-title">Satış sepeti</h2>
-            <span className={styles.counter}>{basket.length} satır</span></header>
-          <table className={styles.table} aria-labelledby="basket-title">
-            <thead><tr><th>Parça / barkod</th><th>Ayar ve ağırlık</th><th>Tutar</th><th>İşlem</th></tr></thead>
-            <tbody>{basket.map((line) => <tr key={line.barcode}>
-              <th scope="row">{line.productName}<br /><code>{line.barcode}</code></th>
-              <td>{line.fineness} milyem · {decimalText(line.physicalGrams, "g")}<br />{decimalText(line.fineGrams, "g")} has</td>
-              <td>{decimalText(line.salePriceTry, "TL")}</td>
-              <td><button type="button" className={styles.secondaryButton} disabled={Boolean(active)}
-                aria-label={`${line.barcode} satırını çıkar`} onClick={() => {
-                  setBasket((current) => current.filter((item) => item.barcode !== line.barcode));
-                  saleAttempt.current = null;
-                  setNotice(undefined);
-                  if (quote?.barcode === line.barcode) setQuote(undefined);
-                  barcodeInput.current?.focus();
-                }}>Çıkar</button></td>
-            </tr>)}</tbody>
-          </table>
-        </section>
-      </div>
+      <section className={`${styles.surface} ${saleStyles.basket}`} aria-labelledby="basket-title">
+        <header className={styles.sectionBar}><h2 id="basket-title">Satış sepeti</h2>
+          <span className={styles.counter}>{basket.length} satır</span></header>
+        {!basket.length ? <p className={saleStyles.empty}>Sepet boş. Başlamak için bir barkod okutun.</p> :
+        <div className={saleStyles.tableScroll} role="region" aria-label="Sepet satırları" tabIndex={0}>
+        <table className={styles.table} aria-labelledby="basket-title">
+          <thead><tr><th>Parça / barkod</th><th>Ayar ve ağırlık</th><th className={styles.numeric}>Tutar</th><th>İşlem</th></tr></thead>
+          <tbody>{basket.map((line) => <tr key={line.barcode}>
+            <th scope="row" className={styles.product}>{line.productName}<code>{line.barcode}</code></th>
+            <td>{line.fineness} milyem · {decimalText(line.physicalGrams, "g")}<br />{decimalText(line.fineGrams, "g")} has</td>
+            <td className={styles.numeric}>{decimalText(line.salePriceTry, "TL")}</td>
+            <td><button type="button" className={styles.textButton} disabled={editingLocked}
+              aria-label={`${line.barcode} satırını çıkar`} onClick={() => {
+                setBasket((current) => current.filter((item) => item.barcode !== line.barcode));
+                saleAttempt.current = null;
+                setNotice(undefined);
+                if (quote?.barcode === line.barcode) setQuote(undefined);
+                barcodeInput.current?.focus();
+              }}>Çıkar</button></td>
+          </tr>)}</tbody>
+        </table>
+        </div>}
+      </section>
 
-      <section className={styles.surface} aria-labelledby="payment-title">
+      <section className={`${styles.surface} ${saleStyles.payment}`} aria-labelledby="payment-title">
         <header className={styles.sectionBar}><h2 id="payment-title">Ödeme</h2></header>
         <div className={saleStyles.content}>
           <div className={saleStyles.tender}>
             <label htmlFor="sale-customer">Müşteri</label>
-            <select id="sale-customer" value={customerId} disabled={Boolean(active) || !canChooseCustomer} onChange={(event) => {
+            <select id="sale-customer" value={customerId} disabled={editingLocked || !canChooseCustomer} onChange={(event) => {
               setCustomerId(event.target.value);
               setCashAmount("0");
               setCreditApproved(false);
@@ -380,34 +380,34 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
               <option value="">{split ? "Müşterisiz satış" : "Müşterisiz nakit satış"}</option>
               {customers?.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
             </select>
-            {canChooseCustomer && customerLoadFailed && <button className={styles.secondaryButton} type="button" onClick={loadCustomers}>
+            {canChooseCustomer && customerLoadFailed && <button className={styles.secondaryButton} type="button" disabled={editingLocked} onClick={loadCustomers}>
               Müşteri listesini yeniden yükle
             </button>}
             {customerId && !split && <>
               <label htmlFor="sale-cash">Alınan nakit (TL)</label>
-              <input id="sale-cash" inputMode="decimal" value={cashAmount} readOnly={Boolean(active)}
+              <input id="sale-cash" inputMode="decimal" value={cashAmount} readOnly={editingLocked}
                 onChange={(event) => { setCashAmount(event.target.value); saleAttempt.current = null; }} />
               <dl className={styles.ledger}><div><dt>Müşteri carisine</dt>
                 <dd>{due === null ? "—" : decimalText(due, "TL")}</dd></div></dl>
             </>}
           </div>
-          <button className={styles.secondaryButton} type="button" disabled={Boolean(active) || !basket.length}
+          <button className={styles.secondaryButton} type="button" disabled={editingLocked || !basket.length}
             onClick={() => void toggleSplit()}>{split ? "Standart ödemeye dön" : "Karma ödeme / taksit"}</button>
           {split && <>
-            <SplitEditor tenders={tenders} rules={posRules} busy={Boolean(active)} onChange={updateTenders} />
-            {customerId && <label><input type="checkbox" checked={creditApproved} disabled={Boolean(active)}
+            <SplitEditor tenders={tenders} rules={posRules} busy={editingLocked} onChange={updateTenders} />
+            {customerId && <label><input type="checkbox" checked={creditApproved} disabled={editingLocked}
               onChange={(event) => {
                 setCreditApproved(event.target.checked);
                 setPosResult("");
                 saleAttempt.current = null;
               }} /> Açık tutarın cariye veresiye yazılmasını onaylıyorum</label>}
-            <button className={styles.secondaryButton} type="button" disabled={Boolean(active) || !basket.length}
+            <button className={styles.secondaryButton} type="button" disabled={editingLocked || !basket.length}
               onClick={() => void preview()}>Ödemeleri hesapla</button>
             {confirmedQuote && <div aria-live="polite" className={styles.stack}>
               <PaymentBreakdown payments={confirmedQuote.payments} />
               <p>Tahsilat {decimalText(confirmedQuote.paid, "TL")} · Cari {decimalText(confirmedQuote.due, "TL")}</p>
               {hasCard && <div className={saleStyles.tender}><label htmlFor="sale-pos-result">POS işlem sonucu</label>
-                <select id="sale-pos-result" value={posResult} disabled={Boolean(active)}
+                <select id="sale-pos-result" value={posResult} disabled={editingLocked}
                 onChange={(event) => setPosResult(event.target.value)}>
                 <option value="">POS sonucunu seçin</option><option value="approved">Onaylandı</option><option value="declined">Reddedildi</option>
               </select></div>}
@@ -416,9 +416,13 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
           </>}
           <dl className={`${styles.total} ${saleStyles.paymentTotal}`}><div><dt>Ödeme toplamı</dt>
             <dd data-testid="sale-total">{basket.length ? decimalText(total, "TL") : "—"}</dd></div></dl>
-          <button className={styles.primaryButton} type="button" disabled={Boolean(active) || !basket.length || (split && (!confirmedQuote || Boolean(hasCard && posResult !== "approved")))} onClick={sell}>
-            {active === "sell" ? "Kaydediliyor…" : "Satışı onayla"}
-          </button>
+          <div className={saleStyles.paymentAction}>
+            <button className={styles.primaryButton} type="button" disabled={Boolean(active) || !basket.length || (split && (!confirmedQuote || Boolean(hasCard && posResult !== "approved")))} onClick={sell}>
+              {active === "sell" ? "Kaydediliyor…" : "Satışı onayla"}
+            </button>
+            {active === "sell" && <p className={styles.hint} role="status">Satış kaydediliyor…</p>}
+            {notice && ["sell", "preview", "pos-rules"].includes(notice.action) && noticeElement}
+          </div>
           {receipt && <div className={saleStyles.receipt} role="status">
             <strong>Satış kaydedildi · {decimalText(receipt.amount, "TL")}</strong>
             {receipt.payments && <PaymentBreakdown payments={receipt.payments} branchId={branch.id} cashDayId={receipt.cashDayId} />}
@@ -433,17 +437,35 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
           </div>}
         </div>
       </section>
+      <section className={`${styles.surface} ${saleStyles.piece}`} aria-labelledby="piece-title">
+        <header className={styles.sectionBar}><h2 id="piece-title">Satılacak parça</h2></header>
+        <div className={saleStyles.content} aria-live="polite">
+          {quote ? <>
+            <p className={`${styles.product} ${saleStyles.pieceName}`}>{quote.productName}<code>{quote.barcode}</code></p>
+            <dl className={styles.ledger}>
+              <div><dt>Ayar / milyem</dt><dd>{quote.fineness} milyem</dd></div>
+              <div><dt>Fiziksel gram</dt><dd>{decimalText(quote.physicalGrams, "g")}</dd></div>
+              <div><dt>Has gram</dt><dd>{decimalText(quote.fineGrams, "g")}</dd></div>
+              <div><dt>Sabit satış fiyatı</dt><dd>{decimalText(quote.salePriceTry, "TL")}</dd></div>
+            </dl>
+            {!quote.available && <p className={styles.error}>
+              {quote.supplierReturned ? "Bu parça tedarikçiye iade edilmiş." : "Bu parça satılmış."}
+            </p>}
+          </> : <p className={styles.hint}>{active === "scan" ? "Barkod aranıyor…" : "Henüz parça seçilmedi."}</p>}
+        </div>
+      </section>
     </div>}
 
     {permissions.canReturn && <section className={styles.surface} aria-labelledby="refund-title">
       <header className={styles.sectionBar}><h2 id="refund-title">Tam iade</h2></header>
       <div className={saleStyles.content}>
+        {notice && (notice.action === "find" || notice.action === "refund") && noticeElement}
         <form className={saleStyles.reference} onSubmit={findSale}>
           <label htmlFor="refund-reference">Asıl satış referansı</label>
           <div className={styles.inputRow}>
             <input id="refund-reference" value={reference} maxLength={36} autoComplete="off" spellCheck={false}
-              readOnly={Boolean(active)} onChange={(event) => { setReference(event.target.value); setDetails(undefined); setPosRefundApproved(false); }} />
-            <button className={styles.secondaryButton} type="submit" disabled={Boolean(active)}>Satışı bul</button>
+              readOnly={editingLocked} onChange={(event) => { setReference(event.target.value); setDetails(undefined); setPosRefundApproved(false); }} />
+            <button className={styles.secondaryButton} type="submit" disabled={editingLocked}>Satışı bul</button>
           </div>
         </form>
         {active === "find" && <p role="status">Satış detayı yükleniyor…</p>}
@@ -451,6 +473,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
           <h3>Satış detayı</h3>
           {details.sale.lines.length === 1 ? <p className={styles.product}>
             {details.sale.productName}<code>{details.sale.barcode}</code></p> :
+            <div className={saleStyles.tableScroll} role="region" aria-label="İade edilecek satırlar" tabIndex={0}>
             <table className={styles.table} aria-label="Satış satırları">
               <thead><tr><th>Parça</th><th>Barkod</th><th>Satır tutarı</th></tr></thead>
               <tbody>{details.sale.lines.map((line) => <tr key={line.barcode}>
@@ -458,7 +481,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
                 <td><Link className={styles.recordLink} href={stockLink(branch.id, line.barcode)}>{line.barcode}</Link></td>
                 <td>{decimalText(line.amount, "TL")}</td>
               </tr>)}</tbody>
-            </table>}
+            </table></div>}
           <dl className={styles.ledger}>
             <div><dt>Satış iş günü</dt><dd>{dateText(details.sale.businessDate)}</dd></div>
             <div><dt>Satış tutarı</dt><dd>{decimalText(details.sale.amount, "TL")}</dd></div>
@@ -482,9 +505,9 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
           {details.refund?.cardMovementId && <Link className={styles.recordLink}
             href={cashLink(branch.id, details.refund.cashDayId, details.refund.cardMovementId)}>POS iade hareketi</Link>}
           {refundHasCard && !details.refund && <label><input type="checkbox" checked={posRefundApproved}
-            disabled={Boolean(active)} onChange={(event) => setPosRefundApproved(event.target.checked)} /> POS iadesi onaylandı</label>}
+            disabled={editingLocked} onChange={(event) => setPosRefundApproved(event.target.checked)} /> POS iadesi onaylandı</label>}
           {details.refund ? <p role="status">Tam iade kaydedildi · {dateText(details.refund.businessDate)}</p> :
-            <button className={styles.primaryButton} type="button" disabled={Boolean(active) || Boolean(refundHasCard && !posRefundApproved)} onClick={refund}>
+            <button className={styles.primaryButton} type="button" disabled={editingLocked || Boolean(refundHasCard && !posRefundApproved)} onClick={refund}>
               {active === "refund" ? "Kaydediliyor…" : "Tam iadeyi onayla"}
             </button>}
         </div>}

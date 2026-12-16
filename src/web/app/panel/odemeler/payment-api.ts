@@ -9,7 +9,7 @@ export type PosRule = {
 export type PaymentSettings = { canManagePos: boolean; rules: PosRule[] };
 export type DirectionalRate = {
   symbol: string; direction: "BUY" | "SELL"; status: "FRESH" | "STALE" | "UNAVAILABLE";
-  amount: string | null; observedAt: string | null; freshUntil: string | null;
+  amount: string | null; source: string | null; observedAt: string | null; freshUntil: string | null;
 };
 export type PaymentLine = {
   id?: string; method: "cash" | "fx" | "card"; unit: string; quantity: string; amountTry: string;

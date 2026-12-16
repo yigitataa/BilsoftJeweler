@@ -181,7 +181,7 @@ export function PurchaseDocuments({ branch, suppliers, products, canWrite, initi
             const update = (change: Partial<LineInput>) =>
               edit({ ...draft, lines: draft.lines.map((item) => item.key === line.key ? { ...item, ...change } : item) });
             const product = products.find((item) => item.id === line.productId);
-            return <fieldset key={line.key} className={styles.fields} aria-label={`Alış satırı ${index + 1}`}>
+            return <fieldset key={line.key} className={`${styles.fields} ${styles.line}`} aria-label={`Alış satırı ${index + 1}`}>
               <legend>Parça {index + 1}</legend>
               <div className={styles.formRow}>
                 <label className={styles.field}>Satır ürün kartı
@@ -211,7 +211,7 @@ export function PurchaseDocuments({ branch, suppliers, products, canWrite, initi
           </div>
         </fieldset>
       </form>}
-      {document && !draft && <div className={styles.tableScroll}>
+      {document && !draft && <div className={`${panel.tableArea} ${styles.tableScroll}`} role="region" aria-label="Alış satırları tablosu" tabIndex={0}>
         <table className={panel.table} aria-label="Alış belgesi satırları">
           <thead><tr><th>Ürün / milyem</th><th>Fiziksel gram</th><th>Metal gram</th><th>Maliyet</th><th>Barkod</th><th>İşlem</th></tr></thead>
           <tbody>{document.lines.map((line) => <tr key={line.id}>

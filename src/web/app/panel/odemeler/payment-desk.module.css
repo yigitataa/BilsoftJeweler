@@ -1,0 +1,26 @@
+.balances {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--raised);
+}
+.balances > div { padding: .7rem .9rem; }
+.balances > div + div { border-inline-start: 1px solid var(--line); }
+.balances dt, .rate dt, .detail { color: var(--muted); font-size: .8125rem; }
+.balances dd, .rate dd { margin: .2rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.balances dd { font-size: 1.125rem; }
+.fields { max-width: 36rem; }
+.fields label { min-width: 0; }
+.direction { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: .65rem; }
+.detail { display: block; margin-top: .2rem; }
+.rate { padding: .65rem .8rem; background: var(--raised); border-radius: .35rem; }
+.rate dl { margin: 0; display: flex; flex-wrap: wrap; gap: .65rem 1rem; }
+.rate dd { overflow-wrap: anywhere; }
+.warning { color: var(--error); }
+.history[aria-label] { min-width: 44rem; }
+.history th:first-child { min-width: 10rem; overflow-wrap: normal; }
+@media (max-width: 36rem) {
+  .direction { grid-template-columns: minmax(0, 1fr); }
+}

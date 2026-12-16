@@ -104,6 +104,8 @@ try {
   await post(`/accounts/purchases/${purchase.id}/payments`, () => button("Ödemeyi kaydet").click());
   await page.getByTestId("account-try").getByText("500,00 TL", { exact: true }).waitFor();
   await balances("Tedarikçi ödemesi", supplier, customer, [1, "1700.00", "500.00", "0.00"]);
+  const sourceLinksSupplier = await page.getByRole("table", { name: "Cari hareketler" }).getByRole("link", { name: "Kaynak kaydı aç" }).evaluateAll(links => links.map(link => link.getAttribute("href")));
+  assert.ok(sourceLinksSupplier.includes(`/panel/cari?sube=1&tedarikci=${supplier.id}&alim=${purchase.id}`));
   await capture("tedarikci-ekstresi");
 
   await button("Çıkış yap").click();
@@ -126,6 +128,8 @@ try {
   await page.getByTestId("account-try").getByText("500,00 TL", { exact: true }).waitFor();
   await balances("Tahsilat", supplier, customer, [0, "2450.00", "500.00", "500.00"]);
   await page.getByTestId("account-grams").getByText("2,312500 g", { exact: true }).waitFor();
+  const sourceLinksCustomer = await page.getByRole("table", { name: "Cari hareketler" }).getByRole("link", { name: "Kaynak kaydı aç" }).evaluateAll(links => links.map(link => link.getAttribute("href")));
+  assert.ok(sourceLinksCustomer.includes(`/panel/satis?sube=1&satis=${sale.id}`));
   await capture("musteri-ekstresi");
 
   await button("Çıkış yap").click();

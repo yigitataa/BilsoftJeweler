@@ -203,10 +203,14 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
 
   return (
     <div className={styles.workspace}>
+      <nav className={styles.sections} aria-label="Stok bölümleri">
+        <a className={panel.secondaryButton} href="#cards-title">Ürün kartlarına git</a>
+        <a className={panel.secondaryButton} href="#pieces-title">Barkodla parça bul</a>
+      </nav>
       <section className={panel.surface} aria-labelledby="cards-title">
         <header className={panel.sectionBar}>
           <div className={panel.sectionTitle}>
-            <h2 id="cards-title">Ürün kartları</h2>
+            <h2 id="cards-title" tabIndex={-1}>Ürün kartları</h2>
             <span className={panel.counter}>{products.length} kart</span>
           </div>
           <div className={styles.actions}>
@@ -246,7 +250,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
         )}
         {notice && <p className={`${styles.message} ${notice.error ? panel.error : ""}`}
           role={notice.error ? "alert" : "status"}>{notice.text}</p>}
-        <div className={styles.tableScroll}>
+        <div className={`${panel.tableArea} ${styles.tableScroll}`} role="region" tabIndex={0} aria-labelledby="cards-title">
           <table className={panel.table} aria-labelledby="cards-title">
             <thead><tr><th scope="col">Ürün / SKU</th><th scope="col">Kategori</th><th scope="col">Ayar / milyem</th>
               <th scope="col" className={panel.numeric}>Sabit fiyat</th><th scope="col" className={panel.numeric}>Stok</th></tr></thead>
@@ -268,7 +272,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
       <section className={panel.surface} aria-labelledby="pieces-title">
         <header className={`${panel.sectionBar} ${styles.piecesHeader}`}>
           <div className={panel.sectionTitle}>
-            <h2 id="pieces-title">Tekil parçalar</h2><span className={panel.counter} data-testid="stock-total">{availableCount} parça</span>
+            <h2 id="pieces-title" tabIndex={-1}>Tekil parçalar</h2><span className={panel.counter} data-testid="stock-total">{availableCount} parça</span>
           </div>
           <form className={styles.search} aria-label="Barkod arama" onSubmit={search}>
             <label htmlFor="stock-barcode">Barkod</label>
@@ -288,7 +292,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
         {linkedPiece && !visiblePieces.length && <p className={styles.message} role="alert">
           Bu şubede barkodla eşleşen parça bulunamadı.
         </p>}
-        <div className={styles.tableScroll}>
+        <div className={`${panel.tableArea} ${styles.tableScroll}`} role="region" tabIndex={0} aria-labelledby="pieces-title">
           <table className={panel.table} aria-labelledby="pieces-title">
             <thead><tr><th scope="col">Ürün / Barkod</th><th scope="col" className={panel.numeric}>Fiziksel gram</th>
               <th scope="col" className={panel.numeric}>Metal gram</th><th scope="col" className={panel.numeric}>Has gram</th>

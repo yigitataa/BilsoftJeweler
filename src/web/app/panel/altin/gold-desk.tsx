@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { AccountParty } from "../cari/accounts";
 import { decimalText } from "../decimal-text";
 import styles from "../panel.module.css";
-import { branchValue, recordId, workshopLink, type PanelQuery } from "../record-links";
+import { branchValue, goldLink, recordId, workshopLink, type PanelQuery } from "../record-links";
 import { usePanelBranch } from "../panel-session";
 import layout from "./gold.module.css";
 
@@ -57,9 +57,16 @@ const errors: Record<string, string> = {
 
 export function GoldDesk({ query }: { query: PanelQuery }) {
   const { branch, expire, refreshSession } = usePanelBranch();
+  const sourceRow = useRef<HTMLTableRowElement>(null);
   const movementId = branchValue(query, branch.id, "hareket", recordId);
   const base = `/api/panel/branches/${branch.id}`;
   const [snapshot, setSnapshot] = useState<Snapshot>();
+  useEffect(() => {
+    if (movementId && snapshot && sourceRow.current) {
+      sourceRow.current.scrollIntoView({ block: "center" });
+      sourceRow.current.focus({ preventScroll: true });
+    }
+  }, [movementId, snapshot]);
   const [customers, setCustomers] = useState<AccountParty[]>([]);
   const [operation, setOperation] = useState<Operation>("purchase");
   const [draft, setDraft] = useState<Draft>();
@@ -248,8 +255,8 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
     {notice && <p className={notice.error ? styles.error : undefined} role={notice.error ? "alert" : "status"}>{notice.message}</p>}
     <section className={styles.surface} aria-labelledby="gold-balance">
       <header className={styles.sectionBar}><h2 id="gold-balance">Altın kasası</h2></header>
-      <dl className={`${styles.ledger} ${layout.body}`}>
-        <div><dt>Has gram bakiyesi</dt><dd data-testid="fine-gold-balance">{decimalText(snapshot.balanceFineGrams, "g")}</dd></div>
+      <dl className={`${layout.summary} ${layout.body}`}>
+        <div><dt>Toplam has gram bakiyesi</dt><dd data-testid="fine-gold-balance">{decimalText(snapshot.balanceFineGrams, "g")}</dd></div>
         {snapshot.pricePerFineGram && <div><dt>Alış referans fiyatı</dt>
           <dd>{decimalText(snapshot.pricePerFineGram, "TL / has g")}</dd></div>}
       </dl>
@@ -286,12 +293,16 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
               <button className={styles.secondaryButton}>Hesabı göster</button>
             </fieldset>
           </form>
-          {draft && <div className={layout.fields} aria-live="polite">
+          {draft && <div className={layout.preview} aria-live="polite">
+            <h3>İşlem önizlemesi</h3>
             <dl className={styles.ledger}>
               {draft.quote.productName && <div><dt>Satılacak parça</dt><dd>{draft.quote.productName} · {draft.quote.barcode}</dd></div>}
               {draft.quote.saleAmount && <div><dt>Satış bedeli</dt><dd>{decimalText(draft.quote.saleAmount, "TL")}</dd></div>}
+              <div><dt>Fiziksel gram</dt><dd>{scaleText(draft.weighing.physicalGrams)} g</dd></div>
+              <div><dt>Metal gram</dt><dd>{scaleText(draft.weighing.metalGrams)} g</dd></div>
+              <div><dt>Milyem</dt><dd>{draft.weighing.fineness} milyem</dd></div>
               <div><dt>Hurda has gramı</dt><dd>{decimalText(draft.quote.fineGrams, "g")}</dd></div>
-              <div><dt>Referans hesabı</dt><dd>{decimalText(draft.quote.referenceValue, "TL")}</dd></div>
+              <div><dt>Hurda referans değeri</dt><dd>{decimalText(draft.quote.referenceValue, "TL")}</dd></div>
               <div><dt>Anlaşılan hurda bedeli</dt><dd>{decimalText(draft.quote.agreedAmount, "TL")}</dd></div>
               {draft.quote.difference !== null && <div><dt>Takas farkı</dt><dd>{tradeDifference(draft.quote.difference)}</dd></div>}
             </dl>
@@ -327,7 +338,7 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
             <dl className={styles.ledger}>
               <div><dt>Satılan parça</dt><dd>{trade.trade.productName} · {trade.trade.barcode}</dd></div>
               <div><dt>Müşteri</dt><dd>{trade.trade.customerName}</dd></div>
-              <div><dt>Asıl hurda partisi</dt><dd>{decimalText(trade.trade.fineGrams, "g")}</dd></div>
+              <div><dt>Asıl hurda partisi</dt><dd><Link className={styles.recordLink} href={goldLink(branch.id, trade.trade.id)}>{decimalText(trade.trade.fineGrams, "g")}</Link></dd></div>
               <div><dt>Asıl TL farkı</dt><dd>{tradeDifference(trade.trade.difference ?? "0.00")}</dd></div>
               {trade.reversal && <>
                 <div><dt>Kasa ters hareketi</dt><dd>{cashText(trade.reversal.cashDelta)}</dd></div>
@@ -356,17 +367,16 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
 
     <section className={styles.surface} aria-labelledby="scrap-stock">
       <header className={styles.sectionBar}><h2 id="scrap-stock">Hurda stoku</h2><Link href="/panel/atolye?gorunum=hurda">Hurda dönüşümü</Link></header>
-      <div className={layout.scroll}>
+      <div className={`${styles.tableArea} ${layout.scroll}`} role="region" aria-label="Hurda partileri tablosu" tabIndex={0}>
         <table className={styles.table} aria-label="Hurda partileri">
-          <thead><tr><th>Müşteri ve kaynak</th><th>Durum</th><th>Fiziksel / metal</th><th>Milyem</th><th>Has gram</th>
+          <thead><tr><th>Müşteri ve kaynak</th><th>Durum</th><th>Fiziksel / metal</th><th>Milyem</th><th className={styles.numeric}>İlk has gram</th><th className={styles.numeric}>Kullanılabilir has gram</th>
             <th>Alış referansı</th><th>Anlaşılan bedel</th></tr></thead>
-          <tbody>{lots.length ? lots.map(({ receipt: item, status, remainingFineGrams }) => <tr key={item.id} className={item.id === movementId ? styles.recordTarget : undefined}>
+          <tbody>{lots.length ? lots.map(({ receipt: item, status, remainingFineGrams }) => <tr key={item.id} ref={item.id === movementId ? sourceRow : undefined} tabIndex={item.id === movementId ? -1 : undefined} className={item.id === movementId ? styles.recordTarget : undefined}>
             <th scope="row">{item.customerName}<br /><code>{item.id}</code></th><td>{lotState[status]}</td>
             <td>{decimalText(item.physicalGrams, "g")} / {decimalText(item.metalGrams, "g")}</td><td>{item.fineness}</td>
-            <td>{decimalText(item.fineGrams, "g")}{status === "available" && remainingFineGrams !== item.fineGrams &&
-              <><br />Kalan {decimalText(remainingFineGrams, "g")}</>}</td><td>{decimalText(item.pricePerFineGram, "TL / has g")}</td>
+            <td className={styles.numeric}>{decimalText(item.fineGrams, "g")}</td><td className={styles.numeric}>{decimalText(remainingFineGrams, "has g")}</td><td>{decimalText(item.pricePerFineGram, "TL / has g")}</td>
             <td>{decimalText(item.agreedAmount, "TL")}</td>
-          </tr>) : <tr><td colSpan={7}>Hurda partisi bulunamadı.</td></tr>}</tbody>
+          </tr>) : <tr><td colSpan={8}>Hurda partisi bulunamadı.</td></tr>}</tbody>
         </table>
       </div>
       {permissions.canWithdraw && currentLots.length > 0 && <form className={layout.body} onSubmit={withdraw}>
@@ -386,18 +396,23 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
 
     <section className={styles.surface} aria-labelledby="gold-movements">
       <header className={styles.sectionBar}><h2 id="gold-movements">Altın kasası hareketleri</h2></header>
-      <div className={layout.scroll}>
+      <div className={`${styles.tableArea} ${layout.scroll}`} role="region" aria-label="Has gram hareketleri tablosu" tabIndex={0}>
         <table className={styles.table} aria-label="Has gram hareketleri">
           <thead><tr><th>Tarih</th><th>Hareket</th><th>Kaynak referansı</th><th>Has gram</th><th>Gerekçe</th></tr></thead>
-          <tbody>{movements.length ? movements.map((item) => <tr key={item.id} className={item.id === movementId ? styles.recordTarget : undefined}>
+          <tbody>{movements.length ? movements.map((item) => <tr key={item.id} ref={item.id === movementId ? sourceRow : undefined} tabIndex={item.id === movementId ? -1 : undefined} className={item.id === movementId ? styles.recordTarget : undefined}>
             <td>{dates.format(new Date(item.occurredAt))}</td><th scope="row">{movementNames[item.kind]}</th>
-            <td><code>{item.receiptId}</code>{item.kind === "conversion_out" && <><br /><Link href={workshopLink(branch.id, item.id)}>Dönüşüm kaydı</Link></>}</td>
+            <td><Link className={styles.recordLink} href={goldLink(branch.id, item.receiptId)}>Kaynak partiyi aç</Link><br /><code>{item.receiptId}</code>{item.kind === "conversion_out" && <><br /><Link href={workshopLink(branch.id, item.id)}>Dönüşüm kaydı</Link></>}</td>
             <td>{item.kind === "received" ? "+" : "−"}{decimalText(item.fineGrams, "g")}</td><td>{item.reason}</td>
           </tr>) : <tr><td colSpan={5}>Has gram hareketi bulunamadı.</td></tr>}</tbody>
         </table>
       </div>
     </section>
   </div>;
+}
+
+function scaleText(value: string) {
+  const [whole, fraction = ""] = value.split(".");
+  return `${whole},${fraction.padEnd(3, "0")}`;
 }
 
 function cashText(value: string) {

@@ -114,7 +114,7 @@ function BranchDesk({ focus, initialConversion }: { focus?: string; initialConve
     !setup.workshop.conversions.some(item => item.lotId === lot.receipt.id)) ?? [];
 
   return <div className={styles.stack}>
-    <div className={local.actions} aria-label="Atölye işlem türü">
+    <div className={local.switcher} role="group" aria-label="Atölye işlem türü">
       {tabs.map(tab => <button key={tab} type="button" aria-pressed={view === tab}
         className={view === tab ? styles.primaryButton : styles.secondaryButton}
         onClick={() => { setView(tab); setFilter(""); setHistory("all"); }}

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { code128 } from "./code128";
+import panel from "../panel.module.css";
 import styles from "./stock.module.css";
 
 export function StockLabel({ barcode, name, onClose }: { barcode: string; name?: string; onClose: () => void }) {
@@ -16,7 +17,7 @@ export function StockLabel({ barcode, name, onClose }: { barcode: string; name?:
   }, []);
 
   return createPortal(
-    <dialog ref={dialog} className={styles.labelDialog} aria-labelledby="label-title" onCancel={onClose} data-stock-label>
+    <dialog ref={dialog} className={`${panel.dialogTheme} ${styles.labelDialog}`} aria-labelledby="label-title" onCancel={onClose} data-stock-label>
       <style>{`
         @media print {
           @page { size: 50mm 25mm; margin: 0; }
@@ -39,8 +40,8 @@ export function StockLabel({ barcode, name, onClose }: { barcode: string; name?:
         <code>{barcode}</code>
       </div>
       <footer data-screen-only>
-        <button type="button" onClick={onClose}>Kapat</button>
-        <button type="button" onClick={() => window.print()}>Yazdır</button>
+        <button className={panel.secondaryButton} type="button" onClick={onClose}>Kapat</button>
+        <button className={panel.primaryButton} type="button" onClick={() => window.print()}>Yazdır</button>
       </footer>
     </dialog>, document.body,
   );

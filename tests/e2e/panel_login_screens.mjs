@@ -84,6 +84,8 @@ try {
   const session = await response.json();
   assert.deepEqual(session.branches.map(branch => branch.slug), ["demo", "demo-a-ek"]);
   assert.equal(session.manageableBusinesses.length, 1);
+  const menu = page.getByRole("button", { name: "Menü", exact: true });
+  if (await menu.isVisible()) await menu.click();
   await page.getByRole("link", { name: "Kullanıcılar" }).click();
   const admin = page.getByRole("row").filter({ hasText: email });
   await admin.getByText("İşletme Yöneticisi", { exact: true }).waitFor();
