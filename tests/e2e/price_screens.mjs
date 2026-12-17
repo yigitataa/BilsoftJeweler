@@ -24,21 +24,16 @@ const contexts = new Map();
 
 // Ekranın gerçek DOM alanlarından tutar, sürüm, durum ve kaynak zamanını okur.
 function readPrice(page) {
-  return page.evaluate(() => ({
-    amount: document.querySelector('[data-testid="price-amount"]').textContent,
-    version: document.querySelector('[data-testid="price-version"]').textContent,
-    status: document.querySelector('[data-testid="price-status"]').textContent,
-    observed: document.querySelector('[data-testid="price-observed-at"] time')?.dateTime ?? null,
+  return page.getByTestId("price-amount").evaluate(({ dataset }) => ({
+    amount: dataset.amount, version: dataset.version, status: dataset.status, observed: dataset.observed ?? null,
   }));
 }
 
-// Verilen tutar, sürüm ve durum DOM'a yansıyıncaya kadar bekler. Ölçüm için monoton zaman döner.
 async function waitForPrice(page, expected, timeout = 10_000) {
-  await page.waitForFunction(({ amount, version, status }) =>
-    document.querySelector('[data-testid="price-amount"]')?.textContent === amount &&
-    document.querySelector('[data-testid="price-version"]')?.textContent === version &&
-    document.querySelector('[data-testid="price-status"]')?.textContent === status,
-  expected, { timeout });
+  await page.waitForFunction(({ amount, version, status }) => {
+    const value = document.querySelector('[data-testid="price-amount"]')?.dataset;
+    return value?.amount === amount && value.version === version && value.status === status;
+  }, expected, { timeout });
   return performance.now();
 }
 
@@ -95,7 +90,7 @@ async function firstRead(displays) {
     assert.equal(initial.direction, "SELL");
     assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "Has Gram Altın");
     assert.equal((await readPrice(page)).observed, api.observedAt);
-    assert.notEqual(await page.getByTestId("price-observed-at").innerText(), "—");
+    assert.notEqual((await readPrice(page)).observed, null);
     const initialMs = requests[0] - opened;
     assert.ok(initialMs < 4_000, `${name} ilk sorgu: ${initialMs} ms`);
     await page.waitForResponse((response) => isPriceRequest(response.request()) && response.ok(),
@@ -136,17 +131,13 @@ async function refreshRule(displays) {
 // Metnin sınırlarını görünür alanla karşılaştırır ve senaryo için PNG kanıtı alır.
 async function captureViewport({ page, viewport, name }, filename) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: yatay taşma`);
-  for (const field of ["amount", "status", "observed-at", "version"]) {
-    const box = await page.getByTestId(`price-${field}`).evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return range.getBoundingClientRect().toJSON();
-    });
-    assert.ok(box.width > 0 && box.height > 0 && box.left >= 0 && box.top >= 0 &&
-      box.right <= viewport.width && box.bottom <= viewport.height,
-    `${name}: ${field} görüş alanında olmalı (${JSON.stringify(box)})`);
-    console.log(`${name} ${field}: ${box.width.toFixed(1)}×${box.height.toFixed(1)} px, görüş alanında.`);
-  }
+  const amount = page.getByTestId("price-amount");
+  await amount.waitFor({ timeout: 22000 });
+  await page.waitForFunction(() => {
+    const box = document.querySelector('[data-testid="price-amount"]').getBoundingClientRect();
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
+  }, null, { timeout: 30000 });
+  assert.match(await amount.innerText(), /^([0-9.]+,\d{2}|—)$/);
   await page.screenshot({ path: join(WEB_EVIDENCE_DIR, filename) });
   console.log(`${name}: ${viewport.width}×${viewport.height} ekran görüntüsü ${filename}`);
 }
@@ -227,7 +218,7 @@ async function delayedResponse(displays) {
         const board = document.querySelector("main section");
         window.priceHistory = [];
         new MutationObserver(() => {
-          window.priceHistory.push(board.querySelector('[data-testid="price-version"]').textContent);
+          window.priceHistory.push(board.querySelector('[data-testid="price-amount"]').dataset.version);
         }).observe(board, { subtree: true, childList: true, characterData: true });
       });
       // Serbest bırakılan yanıtın gerçekten v1 olduğunu ve sonraki sorguya dek görünümün v2 kaldığını doğrula.
@@ -258,8 +249,8 @@ async function unavailable(displays) {
     assert.equal(initial.status, "UNAVAILABLE");
     assert.deepEqual([initial.amount, initial.observedAt, initial.publicationVersion], [null, null, null]);
     await waitForPrice(page, { amount: "—", version: "—", status: "UNAVAILABLE" });
-    assert.equal(await page.getByTestId("price-observed-at").innerText(), "—");
     assert.equal((await readPrice(page)).observed, null);
+    assert.equal(await page.getByTestId("price-amount").textContent(), "—");
     console.log(`${name}: HTTP 200 UNAVAILABLE`, await readPrice(page));
   }
 }

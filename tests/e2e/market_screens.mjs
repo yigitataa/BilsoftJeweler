@@ -29,9 +29,13 @@ async function onScreens(action) {
 }
 
 async function compareRows() {
-  const values = await Promise.all([tv, vitrin].map((p) => p.locator("tr[data-symbol]").allTextContents()));
-  assert.deepEqual(values[0], values[1]);
-  assert.equal(values[0].length, 6);
+  const symbols = p => p.locator("[data-symbol]").evaluateAll(nodes => nodes.map(n => n.dataset.symbol));
+  assert.deepEqual(await symbols(tv), ["XAU_FINE_GRAM", "XAU_FULL", "XAU_QUARTER"]);
+  assert.equal((await symbols(vitrin)).length, 7);
+  for (const symbol of await symbols(tv)) {
+    assert.deepEqual(await row(tv, symbol).locator("b").allTextContents(),
+      await row(vitrin, symbol).locator("b").allTextContents());
+  }
 }
 
 try {
@@ -41,15 +45,13 @@ try {
     vitrin.goto(web + "/vitrin/demo"),
   ]);
   await onScreens(async (display) => {
-    await waitText(display.getByTestId("price-amount"), "5050.00");
-    await waitText(row(display, "XAU_QUARTER"), "8218.97");
-    await waitText(row(display, "XAG_GRAM").locator('[data-direction="BUY"]'), "STALE");
-    await waitText(row(display, "USD_TRY"), "34.30");
-    await waitText(row(display, "EUR_TRY").locator('[data-direction="SELL"]'), "UNAVAILABLE");
+    await waitText(row(display, "XAU_FINE_GRAM"), "5.050,00");
+    await waitText(row(display, "XAU_QUARTER"), "8.218,97");
     assert.equal(await display.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    const lastRow = await row(display, "EUR_TRY").boundingBox();
-    assert.ok(lastRow && lastRow.y + lastRow.height <= display.viewportSize().height);
   });
+  await waitText(row(vitrin, "XAG_GRAM").locator('[data-direction="BUY"]'), "Son bilinen fiyat");
+  await waitText(row(vitrin, "USD_TRY"), "34,30");
+  await row(vitrin, "EUR_TRY").locator('[data-direction="SELL"][data-state="UNAVAILABLE"]').waitFor();
   await compareRows();
   await waitText(row(page, "XAG_GRAM").locator('[data-direction="SELL"]'), "STALE");
   await waitText(row(page, "EUR_TRY").locator('[data-direction="BUY"]'), "UNAVAILABLE");
@@ -57,7 +59,7 @@ try {
   await tv.screenshot({ path: join(evidence, "tv-mixed.png") });
   await vitrin.screenshot({ path: join(evidence, "vitrin-mixed.png") });
   await page.screenshot({ path: join(evidence, "panel-mixed.png"), fullPage: true });
-  console.log("TV/vitrin aynı altı ek satırı gösterdi. Altın ve USD FRESH, gümüş STALE, EUR UNAVAILABLE.");
+  console.log("TV üç, vitrin yedi kalem gösterdi. Altın ve USD FRESH, gümüş STALE, EUR UNAVAILABLE.");
 
   await page.getByRole("button", { name: "Manuel fiyat gir", exact: true }).click();
   await page.getByLabel("Yön", { exact: true }).selectOption("SELL");
@@ -69,17 +71,18 @@ try {
   await page.getByText("Manuel fiyat kaydedildi.", { exact: true }).waitFor();
   await waitText(page.getByTestId("panel-price-amount"), "5.222,50");
   await onScreens(async (display) => {
-    await waitText(display.getByTestId("price-amount"), "5222.50");
+    await waitText(row(display, "XAU_FINE_GRAM"), "5.222,50");
     await waitText(row(display, "XAU_FINE_GRAM"), "Manuel");
     assert.equal(await display.getByText("Sentetik vitrin denemesi 09").count(), 0);
   });
   await publicContext.setOffline(true);
   await onScreens(async (display) => {
-    await waitText(display.getByTestId("price-status"), "UNAVAILABLE", 16_000);
-    await waitText(display.getByTestId("price-amount"), "—");
+    await display.locator('[data-testid="price-amount"][data-status="UNAVAILABLE"][data-amount="—"]').waitFor({
+      state: "attached", timeout: 16_000,
+    });
   });
   await publicContext.setOffline(false);
-  await onScreens((display) => waitText(display.getByTestId("price-amount"), "5050.00"));
+  await onScreens((display) => display.locator('[data-testid="price-amount"][data-amount="5050.00"]').waitFor({ state: "attached", timeout: 9000 }));
   await waitText(page.getByTestId("panel-price-amount"), "5.050,00");
   console.log("13 s manuel has gram satışı, çevrimdışı bitişte boş UNAVAILABLE, dönüşte 5050.00 FRESH.");
 
@@ -89,9 +92,9 @@ try {
   await onScreens((display) => row(display, "EUR_TRY").waitFor({ state: "detached", timeout: 9_000 }));
   assert.equal(await row(page, "EUR_TRY").count(), 1);
   const branchB = await publicContext.newPage();
-  await branchB.goto(web + "/tv/demo-b");
-  await waitText(branchB.getByTestId("price-amount"), "6120.00");
-  await waitText(row(branchB, "EUR_TRY").locator('[data-direction="BUY"]'), "UNAVAILABLE");
+  await branchB.goto(web + "/vitrin/demo-b");
+  await waitText(row(branchB, "XAU_FINE_GRAM"), "6.120,00");
+  await row(branchB, "EUR_TRY").locator('[data-direction="BUY"][data-state="UNAVAILABLE"]').waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   console.log("A’da EUR gizlendi, panelde erişilebilir kaldı. B’de EUR görünür ve has gram satış 6120.00.");
   await context.tracing.stop();

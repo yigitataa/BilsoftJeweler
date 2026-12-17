@@ -216,6 +216,7 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/016_stock_movem
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/017_workshop.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/018_stock_operations.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/019_truncgil_jewellery_quotes.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/020_tv_products.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 
@@ -308,3 +309,10 @@ dotnet run --project tests/Bilsoft.Kuyumculuk.PriceTests.csproj -c Release --no-
 ```
 
 Tek bir örnek için `-- 'U-05[90s]'` ekle. TRX almak için örnek olarak `-- --trx artifacts/manual/dotnet/unit.trx --unit` ekle. Koşu kayıtları [demo fiyat doğrulaması](docs/verification/prices/README.md) altında yer alır.
+
+
+### Stoktan TV yayını
+
+020 geçişinden sonra API ve web uygulamasını güncelleyin. Katalog yazma yetkisiyle **Stok → Ürün kartları → TV yayını** bölümünde bir ila üç fotoğraf seçip **TV’de göster** seçeneğini kaydedin. Her dosya JPEG, PNG veya WebP biçiminde ve en fazla 15 MB olabilir. Panel uzun kenarı 1600 piksele kadar küçültür ve fotoğrafları JPEG olarak PostgreSQL'e kaydeder. Yayını kapatmak fotoğrafları saklar.
+
+**TV ekranını aç** ilgili şubenin `/tv/{slug}` sayfasına gider. Seçili ve satılabilir stoğu olan kartların adları, satış fiyatları ve fotoğrafları herkese açıktır. Ekran listeyi beş saniyede bir yeniler. Altın fiyatları 15 saniye tam boy gösterilir. Ardından SKU sırasıyla her fotoğraf üç saniye gösterilirken altınlar altta kalır. Stok biterse ürün gizlenir ve stok yenilenince geri döner. Ürün yayını alınamazsa ekran altın fiyatlarında kalır.

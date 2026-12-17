@@ -124,8 +124,8 @@ def rows(db, tables=TABLES):
 
 def catalog(output):
     migrations = sorted((ROOT / "db/migrations").glob("*.sql"))
-    equal("Migration zinciri 001–018", list(range(1, 19)), [int(item.name.split("_")[0]) for item in migrations])
-    equal("Son migration", STOCK_MIGRATION, str(migrations[-1].relative_to(ROOT)))
+    equal("Migration zinciri 001–020", list(range(1, 21)), [int(item.name.split("_")[0]) for item in migrations])
+    equal("Son migration", "db/migrations/020_tv_products.sql", str(migrations[-1].relative_to(ROOT)))
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     base = subprocess.check_output(["git", "rev-parse", "origin/main"], cwd=ROOT, text=True).strip()
     write(output / "source.json", {"head": head, "tracking": base,

@@ -13,6 +13,7 @@ internal static partial class InventoryEndpoints
     {
         var group = app.MapGroup(Prefix).RequireAuthorization();
         group.MapGet("", ReadAsync);
+        MapTv(app, group);
         group.MapGet("/pieces/{barcode}", FindAsync);
         group.MapGet("/pieces/{barcode}/label", ReadLabelAsync);
         group.MapPost("/products", CreateAsync);

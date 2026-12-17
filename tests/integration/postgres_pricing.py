@@ -166,6 +166,7 @@ class Cluster:
                 self.file("db/migrations/017_workshop.sql", MIGRATION_ROLE)
                 if stock_operations:
                     self.file("db/migrations/018_stock_operations.sql", MIGRATION_ROLE)
+                    self.file("db/migrations/020_tv_products.sql", MIGRATION_ROLE)
         if sales and accounts and gold and market:
             self.file("db/migrations/019_truncgil_jewellery_quotes.sql", MIGRATION_ROLE)
 

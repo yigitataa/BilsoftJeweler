@@ -1,202 +1,178 @@
-/* TV ve vitrinin ortak renkleri, tam ekran yüzeyi ve kenar boşlukları. */
 .screen {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  min-height: 100svh;
-  gap: clamp(1rem, 2.7vmin, 2rem);
-  padding: clamp(1rem, 3vmin, 3rem) clamp(1.25rem, 7vw, 8rem);
-  background: #171612;
-  color: #f7eddb;
+  --gold: #f5ce86;
+  --light: #fff6e1;
+  background: #000;
+  color: var(--light);
+  height: 100dvh;
+  overflow: hidden;
+  position: relative;
+  font-variant-numeric: tabular-nums;
+  font-family: "Avenir Next", Arial, sans-serif;
 }
-
-/* Proje adı ve ekran etiketi ortak başlıkta karşılıklı yerleşir. */
-.header {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid #615440;
-  color: #e7d9c0;
-  font-size: clamp(.875rem, 1.65vmin, 1.35rem);
-  font-weight: 600;
-}
-
-/* Geniş TV düzeninde fiyat ve ayrıntılar iki kolona yerleşir. */
-.board {
+.screen[data-screen="tv"] {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(13rem, 1fr);
+  grid-template-rows: 14% 74% 12%;
+  padding-inline: 5vw;
+  background: radial-gradient(ellipse at 50% 40%, #211703 0%, #090703 43%, #000 79%);
+}
+.header, .brand, .side, .track, .track > div, .track article {
+  display: flex;
   align-items: center;
-  gap: clamp(2rem, 5vw, 7rem);
 }
-
-/* Ürün başlığı için ekran genişliğine uyarlanan yazı boyutu. */
-.quote h1 {
-  margin: 0;
-  font-size: clamp(2rem, 4.3vmin, 4rem);
-  font-weight: 400;
-  text-align: left;
+.header {
+  justify-content: space-between;
+  color: var(--gold);
+  font-size: 2.1vmin;
 }
-
-/* Satış yönü ve ölçü biriminin ikincil metin stili. */
-.unit {
-  margin: .55em 0 0;
-  color: #cdbd9e;
-  font-size: clamp(1rem, 1.8vmin, 1.5rem);
+.header {
+  border-bottom: 1px solid #deb56b55;
 }
-
-/* Rakamları aynı genişlikte göster. Tutar boyutunu yatay ve dikey alana göre sınırla. */
-.price {
-  margin: .22em 0 0;
-  color: #f6d38f;
-  font-size: clamp(3rem, 11vmin, 10rem);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.06em;
-  line-height: .95;
-  overflow-wrap: anywhere;
-}
-
-/* Güncellik, kaynak zamanı ve sürüm alanları için ortak ayrıntı ızgarası. */
-.details {
-  display: grid;
-  gap: 0;
-  margin: 0;
-  font-size: clamp(.875rem, 1.65vmin, 1.3rem);
-  font-variant-numeric: tabular-nums;
-}
-
-.details > div {
-  padding-block: .55em;
-  border-top: 1px solid #615440;
-}
-
-.details dt {
-  margin-bottom: .35em;
-  color: #cdbd9e;
-  font-size: .75em;
-}
-
-.details dd {
-  margin: 0;
-}
-
-/* Durum kodu ve Türkçe açıklaması dar alanda alt satıra inebilir. */
-.freshness dd {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .25em .6em;
-}
-
-.freshness strong {
-  font-size: .85em;
-  letter-spacing: .025em;
-}
-
-.freshness span {
-  font-size: .75em;
-}
-
-/* Güncellik rengi durum koduna göre seçilir. Kod ve açıklama metin olarak da görünür. */
-.freshness[data-state="FRESH"] strong {
-  color: #a9d8b2;
-}
-
-.freshness[data-state="STALE"] strong {
-  color: #ffd29c;
-}
-
-.freshness[data-state="UNAVAILABLE"] strong {
-  color: #ffc1b4;
-}
-
-/* Vitrinde fiyat ile ayrıntılar tek kolon üzerinde yer alır. */
-.screen[data-screen="vitrin"] .board {
-  width: min(100%, 72rem);
-  grid-template-columns: 1fr;
-  gap: 1.25rem;
-  align-self: center;
-}
-
-/* Vitrin ayrıntıları aynı yatay sırayı paylaşır. */
-.screen[data-screen="vitrin"] .details {
-  grid-template-columns: 1fr 1.4fr .7fr 1.3fr;
-  column-gap: 1.2em;
-}
-
-/* Dar veya dik ekranda fiyat panosunu tek kolona geçir ve yazı boyutunu uyumla. */
-@media (max-aspect-ratio: 1/1), (max-width: 760px) {
-  .screen .board {
-    grid-template-columns: 1fr;
-    align-items: start;
-  }
-
-  .quote h1 {
-    font-size: clamp(2rem, 8vw, 5.25rem);
-  }
-
-  .price {
-    font-size: 19vw;
-  }
-}
-
-.listTitle {
-  margin: 0;
-  font-weight: 400;
-}
-
-.rates {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-variant-numeric: tabular-nums;
-  font-size: clamp(.875rem, 1.75vmin, 1.4rem);
-}
-
-.rates th,
-.rates td {
-  border-top: 1px solid #615440;
-  padding: .55em .2em .55em 0;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.rates thead th {
-  color: #cdbd9e;
+.header > span:last-child, .side > span:first-child, .ad small {
+  text-transform: uppercase;
+  letter-spacing: .18em;
   font-weight: 500;
 }
-
-.rates small {
-  display: block;
-  color: #cdbd9e;
-  margin-top: .14em;
-  font-weight: 400;
+.brand {
+  font: 3.8vmin Georgia, serif;
+  gap: 1.6vmin;
+  color: var(--light);
 }
+.brand svg { width: 5vmin; color: var(--gold); }
+.board, .ad {
+  grid-area: 2 / 1;
+  display: grid;
+  align-items: center;
+  animation: reveal .8s both;
+}
+.board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
+.board article {
+  text-align: center;
+  position: relative;
+}
+.board article + article::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: linear-gradient(transparent, #ecbf6caa, transparent);
+}
+.art {
+  position: relative;
+  margin: auto;
+  width: min(22vh, 15vw);
+  filter: drop-shadow(0 0 3vmin #ffc65526);
+}
+.art svg, .art img { display: block; width: 100%; animation: float 6s ease-in-out infinite alternate; }
+.board article:nth-child(2) svg { animation-delay: -4s; }
+.art::after, .track article::before, .track [role="status"]::before {
+  content: "";
+  width: 1em;
+  aspect-ratio: 1;
+  background: var(--gold);
+  clip-path: polygon(50% 0,59% 40%,100% 50%,59% 60%,50% 100%,41% 60%,0 50%,41% 40%);
+}
+.art::after {
+  position: absolute;
+  top: 17%;
+  right: 19%;
+  width: 20%;
+  background: #fff;
+  animation: glint 4.6s infinite;
+}
+.board article:nth-child(2) .art::after { animation-delay: -2s; }
+.board article:last-child .art::after { animation-delay: -3s; }
+.screen :is(h1, h2) { margin: 0; font: 4.6vmin Georgia, serif; }
+.board :is(h1, h2) { margin: 2vh 0 4vh; }
 .side {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .1em .65em;
+  justify-content: center;
+  position: relative;
+  gap: .25em;
+  font-size: min(5.5vh, 3.5vw);
+  white-space: nowrap;
+}
+.board .side { height: 12vh; align-content: center; flex-wrap: wrap; }
+.side > span:first-child { color: #e3c99a; font-size: .4em; }
+.board .side > span:first-child { width: 100%; }
+.side b { font-weight: 500; }
+.board .side b { font-size: min(1em, calc(37vw / var(--digits))); }
+.side b + span { font-size: .66em; }
+.side:last-child { color: var(--gold); }
+.side:last-child b { font-weight: 700; }
+.side small { color: #ffbd75; font-size: .95em; margin-left: .6em; letter-spacing: normal; text-transform: none; }
+.ad { grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: stretch; margin-bottom: 5vh; animation-delay: .35s; }
+.ad .art { width: min(58vh, 39vw); animation: reveal .7s both; }
+.ad img { height: 55vh; object-fit: contain; }
+.ad small { color: var(--gold); font-size: 2vmin; }
+.ad h2 { font-size: 6vmin; margin-block: 2vmin 4vmin; overflow-wrap: anywhere; text-wrap: balance; }
+.ad h2[data-long="true"] { font-size: 3.6vmin; }
+.ad strong { font-size: 5vmin; color: var(--gold); }
+.ad .art::after { display: none; }
+.notice { position: absolute; top: 14.5vh; width: 100%; text-align: center; color: var(--gold); font-size: 1.8vmin; }
+.board { z-index: 1; pointer-events: none; }
+.board article, .board .art, .board :is(h1,h2), .board .side, .board article::before {
+  transition: transform .95s cubic-bezier(.4,0,.15,1), opacity .55s;
+}
+.board[data-compact="true"] article { transform: translateY(41vh); }
+.board[data-compact="true"] .art { transform: translateY(20vh) scale(0); opacity: 0; }
+.board[data-compact="true"] article::before { transform: scaleY(.2); }
+.board[data-compact="true"] :is(h1,h2) { transform: translateY(-2vh) scale(.55); }
+.board[data-compact="true"] .side { transform: translate(-24%, -7vh) scale(.53); }
+.board[data-compact="true"] .side:last-child { transform: translate(24%, -19vh) scale(.53); }
+.strip {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  font-size: min(35dvh, 4vw);
+  line-height: 1.2;
+  padding-block: .5em;
+  background: linear-gradient(#151005, #000 40%, #000 60%, #110b02);
+  border-block: 1px solid #c59645;
+  white-space: nowrap;
+}
+.track {
+  width: max-content;
+  animation: scroll linear infinite;
+  will-change: transform;
+}
+.track :is(h1,h2) { color: var(--gold); font-size: 1em; }
+.track article, .track [role="status"] { display: flex; align-items: center; gap: .8em; }
+.track article::before, .track [role="status"]::before { width: .68em; margin-left: .8em; }
+.track .side { font-size: 1em; }
+.track .side > span:first-child { font-size: .5em; letter-spacing: .07em; }
+@keyframes scroll { to { transform: translateX(var(--shift)); } }
+
+@keyframes reveal { from { opacity: 0; transform: translateY(1.5vh); } }
+@keyframes float { to { transform: translateY(-3%) rotate(3deg); } }
+@keyframes glint {
+  0%, 28%, 100% { opacity: 0; transform: scale(.1) rotate(0); }
+  13% { opacity: 1; transform: scale(1) rotate(90deg); }
+}
+@media (orientation: portrait) {
+  .board { grid-template-columns: 1fr; grid-template-rows: repeat(3, 1fr); }
+  .board article { display: grid; grid-template-columns: 20% 40% 40%; align-items: center; }
+  .board article + article::before { inset: -2vh 0 auto; width: 100%; height: 1px; background: #deb56b55; }
+  .art { grid-row: 1 / 3; }
+  .board :is(h1,h2) { grid-column: 2 / 4; margin: 0; }
+  .board .side { font-size: 4.5vw; height: 8vh; }
+  .ad { grid-template-columns: 1fr; text-align: center; }
+  .ad .art { width: min(65vw, 38vh); }
+  .ad img { height: 35vh; }
 }
 
-.side b {
-  color: #f6d38f;
-  font-weight: 600;
+@media (orientation: landscape) {
+  .board article { height: 60vh; }
+  .board :is(h1,h2), .board .side { position: absolute; inset-inline: 0; margin: 0; }
+  .board :is(h1,h2) { top: 24vh; line-height: 6vh; }
+  .board .side { top: 33vh; }
+  .board .side:last-child { top: 45vh; }
 }
-
-.side small {
-  flex-basis: 100%;
-}
-
-@media (max-width: 640px) {
-  .screen[data-screen="vitrin"] .details {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .board {
-    gap: 1rem;
-  }
+@media (orientation: portrait) {
+  .board[data-compact="true"] article { transform: translateY(38vh) scale(.66); }
+  .board[data-compact="true"] article:first-child { transform: translateY(56.667vh) scale(.66); }
+  .board[data-compact="true"] article:last-child { transform: translateY(19.333vh) scale(.66); }
+  .board[data-compact="true"] :is(h1,h2) { transform: translate(-75%, 4vh) scale(.85); }
+  .board[data-compact="true"] .side, .board[data-compact="true"] .side:last-child { transform: translate(25%, -1vh); }
+  .board[data-compact="true"] article::before { opacity: 0; }
+  .ad { margin-bottom: 12vh; }
 }

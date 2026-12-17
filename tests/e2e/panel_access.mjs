@@ -222,12 +222,12 @@ const cases = {
     assert.deepEqual(await publicPrice(context, "demo-b"), beforeB);
     assert.deepEqual(await publicPrice(context, "demo-a-ek"), beforeExtra);
     for (const display of displays.slice(0, 2)) {
-      await display.getByTestId("price-amount").getByText("5125.00", { exact: true }).waitFor({ timeout: 10_000 });
-      await shown(display.getByTestId("price-version"), "2");
+      await display.getByTestId("price-amount").getByText("5.125,00", { exact: true }).waitFor({ timeout: 10_000 });
+      assert.equal(await display.getByTestId("price-amount").getAttribute("data-version"), "2");
     }
     for (const display of displays.slice(2)) {
-      await shown(display.getByTestId("price-amount"), "6120.00");
-      await shown(display.getByTestId("price-version"), "1");
+      await shown(display.getByTestId("price-amount"), "6.120,00");
+      assert.equal(await display.getByTestId("price-amount").getAttribute("data-version"), "1");
     }
     console.log("A kuralı %2,5/v2 ve panel/API/TV/vitrin 5125.00/v2. Kaynak gözlemi aynı. B API/TV/vitrin 6120.00/v1; ek şube yayınsız kaldı.");
   },

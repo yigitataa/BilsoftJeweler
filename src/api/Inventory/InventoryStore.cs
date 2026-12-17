@@ -7,7 +7,7 @@ using static Bilsoft.Kuyumculuk.Api.DatabaseCommands;
 
 namespace Bilsoft.Kuyumculuk.Api.Inventory;
 
-internal sealed class InventoryStore(NpgsqlDataSource dataSource, CashClock clock)
+internal sealed partial class InventoryStore(NpgsqlDataSource dataSource, CashClock clock)
 {
     private const string ProductColumns = "id, sku, name, category, fineness, sale_price_try";
     private const string PieceColumns = """

@@ -124,7 +124,87 @@ try {
   console.log(`Playwright ${require("playwright/package.json").version} · Chromium ${browser.version()} · ${viewport.width}×${viewport.height}`);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  if (testId === "I04-UI[states]") {
+  if (testId.startsWith("PANEL-TV")) {
+    page.setDefaultTimeout(7000);
+    await signIn(page, base, "A · Stok görevlisi", path);
+    const card = await create(page);
+    const feed = base + "/api/v2/public/stores/demo/tv";
+    const read = async () => (await context.request.get(feed)).json();
+    const dialog = page.getByRole("dialog");
+    const edit = () => card.getByRole("button", { name: /TV yayını/ }).click();
+    await edit();
+    await dialog.getByLabel("TV’de göster").check();
+    assert.ok(await dialog.getByText("Yayını kaydet").isDisabled());
+    await dialog.getByLabel("Fotoğraf ekle").setInputFiles({
+      name: "broken.jpg", mimeType: "image/jpeg", buffer: Buffer.from("invalid"),
+    });
+    await dialog.getByText("Fotoğraf açılamadı.").waitFor();
+    const pictures = await page.evaluate(() => ["#98521b", "#7a7146", "#282c36"].map(color => {
+      const canvas = document.createElement("canvas");
+      const c = canvas.getContext("2d");
+      c.fillStyle = color;
+      c.fillRect(0, 0, 300, 150);
+      c.strokeStyle = "#ffe3a0";
+      c.lineWidth = 6;
+      c.beginPath();
+      c.arc(150, 75, 48, 0, Math.PI * 2);
+      c.stroke();
+      return canvas.toDataURL().split(",")[1];
+    }));
+    await dialog.getByLabel("Fotoğraf ekle").setInputFiles(pictures.map((data, i) =>
+      ({ name: i + ".png", mimeType: "image/png", buffer: Buffer.from(data, "base64") })));
+    await dialog.getByRole("img").nth(2).waitFor();
+    await page.screenshot({ path: join(evidence, "editor.png") });
+    const save = async () => {
+      const response = page.waitForResponse(r => r.url().includes("/inventory/tv/") && r.request().method() === "POST");
+      await dialog.getByText("Yayını kaydet").click();
+      await status(await response, 200);
+      await dialog.waitFor({ state: "hidden" });
+    };
+    await save();
+    assert.deepEqual(await read(), []);
+    await receive(page, card);
+    const [product] = await read();
+    assert.equal(product.name, productName);
+    assert.equal(product.priceTry, 1250);
+    assert.equal(product.frames, 3);
+    assert.deepEqual((await context.request.get(feed.replace("/demo/", "/demo-b/"))).status(), 200);
+    assert.deepEqual(await (await context.request.get(feed.replace("/demo/", "/demo-b/"))).json(), []);
+    const photo = feed + "/" + product.revision + "/1";
+    assert.equal((await context.request.get(photo.replace("/demo/", "/demo-b/"))).status(), 404);
+    console.log("Stoksuz kart gizli, stok girilince üç fotoğraf ve fiyat yayında. Diğer şube izole.");
+    const tv = await browser.newPage({ viewport });
+    await tv.goto(base + "/tv");
+    const price = tv.getByTestId("price-amount");
+    await tv.getByText("5.050,00").waitFor({ timeout: 5000 });
+    const full = await price.boundingBox();
+    for (const angle of [1, 2, 3]) {
+      await tv.getByText("Görünüm " + angle + " / 3").waitFor({ timeout: angle === 1 ? 18000 : 4500 });
+      await tv.waitForTimeout(1100);
+      assert.ok(await tv.getByText("1.250,00 ₺").isVisible());
+      assert.ok(await tv.getByRole("img").evaluate(img => img.naturalWidth > 0));
+      const small = await price.boundingBox();
+      assert.ok(small.y > viewport.height * .8 && small.y + small.height <= viewport.height && small.width < full.width);
+      await tv.screenshot({ path: join(evidence, "angle-" + angle + ".png") });
+      console.log("Açı", angle, "stok fiyatı ve küçük altın şeridi görünür");
+    }
+    await tv.getByLabel("Altın fiyatları").and(tv.locator('[data-compact="false"]')).waitFor({ timeout: 4500 });
+    await tv.waitForTimeout(1100);
+    assert.ok(Math.abs((await price.boundingBox()).width - full.width) < 1);
+    await edit();
+    await dialog.getByRole("img").nth(2).waitFor();
+    await dialog.getByLabel("TV’de göster").uncheck();
+    await save();
+    assert.deepEqual(await read(), []);
+    assert.equal((await context.request.get(photo)).status(), 404);
+    console.log("Altınlar büyüdü, yayın kapatılınca fotoğraf erişimi kesildi.");
+    await page.getByRole("button", { name: "Çıkış yap" }).click();
+    await signIn(page, base, "A · Salt okuma", path);
+    await page.getByText("Bu şubede ürün ve stok bilgilerini görüntüleyebilirsiniz.").waitFor();
+    assert.equal(await card.getByRole("button", { name: /TV yayını/ }).count(), 0);
+    assert.equal((await context.request.get(base + inventory + "/tv")).status(), 403);
+    console.log("Salt okuma yetkisiyle TV ayarlarına erişim reddedildi.");
+  } else if (testId === "I04-UI[states]") {
     await signIn(page, base, "A · Stok görevlisi", path);
     await page.getByText("Henüz ürün kartı yok.").waitFor();
     for (const [code, message] of [[503, "Stok hizmetine ulaşılamadı."], [403, "Bu şubenin stok bilgilerine erişiminiz yok."]]) {

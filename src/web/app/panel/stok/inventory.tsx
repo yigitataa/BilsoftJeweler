@@ -6,6 +6,7 @@ import { usePanelBranch } from "../panel-session";
 import panel from "../panel.module.css";
 import { branchValue, linkedBarcode, type PanelQuery } from "../record-links";
 import { stockBarcode } from "./code128";
+import { TvEditor } from "./tv-editor";
 import { StockLabel } from "./stock-label";
 import styles from "./stock.module.css";
 
@@ -35,11 +36,13 @@ export function Inventory({ query }: { query: PanelQuery }) {
   const { branch } = usePanelBranch();
   const barcode = linkedBarcode(query, branch.id);
   const newProduct = Boolean(branchValue(query, branch.id, "islem", /^kart$/));
-  return <InventoryDesk key={barcode ?? (newProduct ? "new-product" : "inventory")} barcode={barcode} newProduct={newProduct} />;
+  return <InventoryDesk key={branch.id + ":" + (barcode ?? (newProduct ? "new-product" : "inventory"))} barcode={barcode} newProduct={newProduct} />;
 }
 
 function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: boolean }) {
   const { branch, expire, refreshSession } = usePanelBranch();
+  const [editing, setEditing] = useState<Product>();
+  const [tv, setTv] = useState<Record<string, boolean> | null>();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [loadState, setLoadState] = useState<"loading" | "ready" | "denied" | "error">("loading");
   const [active, setActive] = useState<Action>();
@@ -55,6 +58,16 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
   const lifetime = useRef<AbortController | null>(null);
   const receiptAttempt = useRef<{ key: string; id: string } | null>(null);
   const base = `/api/panel/branches/${branch.id}/inventory`;
+
+  useEffect(() => {
+    if (!snapshot?.permissions.canWriteCatalog) return;
+    const controller = new AbortController();
+    fetch(base + "/tv", { cache: "no-store", signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error();
+      setTv(await response.json());
+    }).catch(() => { if (!controller.signal.aborted) setTv(null); });
+    return () => controller.abort();
+  }, [base, snapshot?.permissions.canWriteCatalog]);
 
   const load = useCallback(async (signal: AbortSignal) => {
     setLoadState("loading");
@@ -208,7 +221,17 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
       <nav className={styles.sections} aria-label="Stok bölümleri">
         <a className={panel.secondaryButton} href="#cards-title">Ürün kartlarına git</a>
         <a className={panel.secondaryButton} href="#pieces-title">Barkodla parça bul</a>
+        {permissions.canWriteCatalog && <a className={panel.secondaryButton}
+          href={`/tv/${encodeURIComponent(branch.slug)}`} target="_blank" rel="noopener">TV ekranını aç</a>}
       </nav>
+      {tv === null && <p className={styles.message} role="alert">TV yayın durumları alınamadı.</p>}
+      {editing && <TvEditor product={editing} count={counts.get(editing.id) ?? 0} onClose={enabled => {
+        if (enabled !== undefined) {
+          setTv(current => ({ ...current, [editing.id]: enabled }));
+          setNotice({ text: editing.name + " için TV ayarları kaydedildi." });
+        }
+        setEditing(undefined);
+      }} />}
       <section className={panel.surface} aria-labelledby="cards-title">
         <header className={panel.sectionBar}>
           <div className={panel.sectionTitle}>
@@ -259,7 +282,13 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
             <tbody>
               {products.map((product) => (
                 <tr key={product.id}>
-                  <th scope="row" className={styles.product}>{product.name}<code>{product.sku}</code></th>
+                  <th scope="row" className={styles.product}>{product.name}<code>{product.sku}</code>
+                    {permissions.canWriteCatalog && <button type="button" className={panel.secondaryButton}
+                      onClick={() => setEditing(product)} aria-label={product.name + " TV yayını"}>
+                      {tv?.[product.id] ? (counts.get(product.id) ? "TV · Yayında" : "TV · Stok bekliyor") :
+                        tv?.[product.id] === false ? "TV · Kapalı" : "TV yayını"}
+                    </button>}
+                  </th>
                   <td>{product.category}</td><td>{product.fineness} milyem</td>
                   <td className={panel.numeric}>{decimalText(product.salePriceTry, "TL")}</td>
                   <td className={panel.numeric}>{counts.get(product.id) ?? 0}</td>

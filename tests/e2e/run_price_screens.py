@@ -41,6 +41,7 @@ PANEL_CASES = {
     "PANEL-GOLD-TRADE": "Takas önizlemesi, cari fark, tahsilat sonrası fiziki teyitli iade.",
     "PANEL-ACCOUNTS": "Cari kart, has gram, vadeli alım, ödeme, kısmi satış, tahsilat ve tam iade.",
     "PANEL-SALE": "Klavye barkodu, sabit fiyat, nakit satış, aynı anahtarla tekrar, tam iade ve kapalı kasada ret",
+    "PANEL-TV": "Stok, fotoğraf yayını, şube yalıtımı ve altın geçişleri",
     "PANEL-STOCK": "Kalıcı kart, ağırlıkları ayrı tekil stok, Code 128 etiket ve barkod arama",
     "PANEL-CASH": "Kalıcı açılış, nakit hareketleri, ayrı POS, sayım farkı ve kapanış",
     "PANEL-ROLES": "İzole Chrome: tek İşletme Yöneticisi, mevcut modüllerde işlem ve son yönetici koruması.",
@@ -203,6 +204,8 @@ def run_panel_case(case, evidence):
             http(api, "/health/ready", 200, {"status": "ready"})
             if case in ("P03-BRANCHES", "P03-PUBLISH", "P03-CONFLICT", "P03-RATE[connection]", "P03-READ") or case.startswith("PANEL-ROLES"):
                 db.seed_rate()
+            if case.startswith("PANEL-TV"):
+                db.seed_rate()
             if case == "P03-PUBLISH" or case.startswith("PANEL-MARKET"):
                 db.seed_rate(business=BUSINESS_B, branch=2, amount=6000)
             if case == "P03-RATE[stale]":
@@ -250,7 +253,7 @@ def run_panel_case(case, evidence):
                 script = "role_screens"
             elif case.startswith("PANEL-MARKET"):
                 script = "market_screens"
-            elif case.startswith(("PANEL-STOCK", "I04-")):
+            elif case.startswith(("PANEL-TV", "PANEL-STOCK", "I04-")):
                 script = "inventory_screens"
             elif case.startswith("PANEL-SALE"):
                 script = "sale_screens"

@@ -14,5 +14,5 @@ export default async function PricePage({
 
   // Adres şube içermiyorsa demo açılır. Şube değişince React anahtarı ekranın fiyat belleğini sıfırlar.
   const slug = store[0] ?? "demo";
-  return <PriceDisplay key={slug} screen={screen} slug={slug} />;
+  return <PriceDisplay key={screen + slug} screen={screen} slug={slug} />;
 }
