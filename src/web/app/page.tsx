@@ -1,8 +1,15 @@
-// Kök adresteki başlangıç sayfasını sunar. Görünen başlık burada düzenlenir.
+import Link from "next/link";
+import { PanelBrandMark } from "./panel/panel-brand";
+import styles from "./home.module.css";
+
 export default function HomePage() {
   return (
-    <main className="home">
-      <h1>Bilsoft Kuyumculuk</h1>
+    <main className={styles.home}>
+      <div className={styles.welcome}>
+        <PanelBrandMark />
+        <h1>Bilsoft Kuyumculuk</h1>
+        <Link className={styles.panelLink} href="/panel">Tezgâh paneline git</Link>
+      </div>
     </main>
   );
 }

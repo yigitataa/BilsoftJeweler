@@ -65,10 +65,12 @@ try {
     assert.ok(item.businessDate && item.dayId && item.occurredAt);
   }
 
+  const closeButton = closeForm.getByRole("button", { name: "Günü kapat" });
+
   async function close(amount, status) {
     await countField.fill(amount);
     const pending = page.waitForResponse((response) => response.url().endsWith("/close") && response.request().method() === "POST");
-    await closeForm.getByRole("button", { name: "Günü kapat" }).click();
+    await closeButton.press("Enter");
     const response = await pending;
     assert.equal(response.status(), status);
     console.log(`Kapanış ${amount} HTTP ${status}`);
@@ -126,12 +128,14 @@ try {
     await dialog.getByRole("button", { name: "Vazgeç" }).click();
     await dialog.waitFor({ state: "hidden" });
     assert.equal((await readDay()).closedAt, null);
+    assert.equal(await closeButton.evaluate(button => button === document.activeElement), true, "Vazgeç odağı Günü kapat düğmesine döndürür");
     await close("2340,00", 409);
     await dialog.waitFor();
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
     assert.equal((await readDay()).closedAt, null);
-    console.log("Escape sonrası aynı kasa günü açık kaldı.");
+    assert.equal(await closeButton.evaluate(button => button === document.activeElement), true, "Escape odağı Günü kapat düğmesine döndürür");
+    console.log("Vazgeç ve Escape sonrası kasa açık kaldı ve odak Günü kapat düğmesine döndü.");
     await close("2340,00", 409);
     const accepted = page.waitForResponse((response) => response.url().endsWith("/close") && response.request().method() === "POST");
     await dialog.getByRole("button", { name: "Farkı onayla ve kapat" }).click();

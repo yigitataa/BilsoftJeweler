@@ -424,6 +424,7 @@ async function verifyReportLinks(codes) {
   await cover("satis-ve-iade");
   await link("Asıl satış", returns).click();
   await detail.waitFor();
+  await cover("rapordan-acilan-satis");
 
   await nav("Mağaza Özeti");
   assert.equal(await openReport("Tedarikçi alımı", "3.200,00 TL", "alim"), day);
@@ -446,7 +447,7 @@ async function verifyReportLinks(codes) {
   assert.equal(await openReport("Kasa", "Beklenen nakit · 2.000,00 TL", "kasa"), day);
   const register = page.getByRole("table", { name: "Kasa günleri", exact: true });
   await link("Kasa kaydı", register).click();
-  await text("2.000,00 TL", cash.locator("div").filter({ has: text("Beklenen nakit") })).waitFor();
+  await text("2.000,00 TL", cash.locator("div").filter({ has: text("Beklenen nakit (TL)") })).waitFor();
 
   await nav("Mağaza Özeti");
   assert.equal(await openReport("Ödenmemiş tedarikçi bakiyesi", "3.200,00 TL", "cari"), day);
@@ -476,6 +477,17 @@ async function reportStates() {
   await button("Raporu getir").click();
   await page.waitForURL((url) => url.searchParams.get("bitis") === "2026-11-07");
   await text("Seçilen dönemde kayıt bulunamadı.").waitFor();
+  await cover("bos-ozel-donem");
+  await field("Başlangıç").fill("2026-11-08");
+  await button("Raporu getir").click();
+  await page.getByRole("alert").getByText("Rapor filtreleri geçersiz. Dönemi ve tarihleri kontrol edin.").waitFor();
+  await cover("gecersiz-tarih-araligi");
+  for (const period of ["monthly", "yearly"]) {
+    await field("Dönem").selectOption(period);
+    await button("Raporu getir").click();
+    await page.waitForURL((url) => url.searchParams.get("donem") === period);
+    await text("Seçilen dönemde kayıt bulunamadı.").waitFor();
+  }
   await page.goto(base + "/panel/raporlar?sube=3&rapor=stok&donem=daily");
   await field("Şube").locator("option:checked").filter({ hasText: "demo-a-ek" }).waitFor({ state: "attached" });
   await text("Satılabilir parça bulunamadı.").waitFor();

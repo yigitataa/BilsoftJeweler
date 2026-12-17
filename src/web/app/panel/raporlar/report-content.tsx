@@ -55,21 +55,22 @@ function Source({ href, children }: { href: string; children: ReactNode }) {
 function Table({ title, headers, rows, empty }: {
   title: string; headers: string[]; rows: { id: string; cells: ReactNode[] }[]; empty?: string;
 }) {
+  const numeric = (index: number) => /^(TL|POS|USD|EUR|Has gram|Borç|Alacak|Kalan|Açılış|Beklenen|Sayılan|Fark|Tutar|Maliyet|Nakit|Fiziksel gram|Metal gram)(?:$|[ (])/.test(headers[index] ?? "");
   return <section className={panel.surface}>
     <header className={panel.sectionBar}><h3>{title}</h3></header>
-    {rows.length ? <div className={styles.tableScroll} role="region" aria-label={title} tabIndex={0}>
+    {rows.length ? <div className={`${panel.tableArea} ${styles.tableScroll}`} role="region" aria-label={title} tabIndex={0}>
       <table className={panel.table} aria-label={title}>
-        <thead><tr>{headers.map((header) => <th scope="col" key={header}>{header}</th>)}</tr></thead>
+        <thead><tr>{headers.map((header, index) => <th scope="col" key={header} className={numeric(index) ? panel.numeric : undefined}>{header}</th>)}</tr></thead>
         <tbody>{rows.map(({ id, cells }) => <tr key={id}>
-          {cells.map((cell, index) => index === 0 ? <th scope="row" key={index}>{cell}</th> : <td key={index}>{cell}</td>)}
+          {cells.map((cell, index) => index === 0 ? <th scope="row" key={index}>{cell}</th> : <td key={index} className={numeric(index) ? panel.numeric : undefined}>{cell}</td>)}
         </tr>)}</tbody>
       </table>
-    </div> : <p className={styles.message}>{empty ?? "Seçilen dönemde kayıt bulunamadı."}</p>}
+    </div> : <p role="status" className={styles.message}>{empty ?? "Seçilen dönemde kayıt bulunamadı."}</p>}
   </section>;
 }
 
 function Metrics({ label, items }: { label: string; items: { label: string; value: ReactNode; detail?: string }[] }) {
-  return <dl className={metrics.metrics} aria-label={label}>{items.map((item) =>
+  return <dl className={`${metrics.metrics} ${styles.metrics}`} aria-label={label}>{items.map((item) =>
     <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd>{item.detail && <small>{item.detail}</small>}</div>)}</dl>;
 }
 

@@ -1,4 +1,5 @@
 using Bilsoft.Kuyumculuk.Api.Pricing;
+using System.Text.Json;
 using static Bilsoft.Kuyumculuk.PriceTests.PriceTestRunner;
 
 namespace Bilsoft.Kuyumculuk.PriceTests;
@@ -8,6 +9,9 @@ internal static class PriceUnitTests
     // Katalog kimliklerini hesap, zaman ve kaynak sıralaması senaryolarıyla eşler.
     public static TestCase[] Cases =>
     [
+        Case("TRUNC[valid]", "Türkçe binlik ve ondalık tutarlar doğru ayrıştırılır", () => CheckTrunc("6.044,91", "6.045,92", true, 6044.91m, 6045.92m)),
+        Case("TRUNC[reverse]", "Alış satıştan büyükse reddedilir", () => CheckTrunc("2,00", "1,00", false, 0, 0)),
+        Case("TRUNC[invalid]", "Geçersiz tutar reddedilir", () => CheckTrunc("yok", "1,00", false, 0, 0)),
         Case("U-01", "5000 × 1,01 = 5050, birim ve yön korunur", FirstPrice),
         Case("U-02", "Aynı 5000 kurunda makas %1 → %2, fiyat 5050.00 → 5100.00 ve sürüm 1 → 2", ChangeSpread),
         Case("U-03[5001]", "Makas sonrası 5051,01 → 5055", () => Calculate(5001m, 0.01m, 5055m)),
@@ -28,6 +32,15 @@ internal static class PriceUnitTests
         Case("U-08[duplicate]", "Aynı gözlem zamanının tekrarı güncel yayını korur", () => RejectOutOfOrder(0)),
         Case("U-08[future]", "Teslimden ilerideki gözlem güncel yayını korur", () => RejectOutOfOrder(2)),
     ];
+
+    private static void CheckTrunc(string bid, string ask, bool expected, decimal expectedBuy, decimal expectedSell)
+    {
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(new Dictionary<string, object>
+            { ["gram-has-altin"] = new Dictionary<string, string> { ["Alış"] = bid, ["Satış"] = ask } }));
+        var result = GoldApiFeed.TryQuote(json.RootElement, "gram-has-altin", out var buy, out var sell);
+        Equal(expected, result, "accepted");
+        if (result) { Equal(expectedBuy, buy, "buy"); Equal(expectedSell, sell, "sell"); }
+    }
 
     // Eşzamanlı assertion bloklarını ortak asenkron koşucu imzasına uyarlar.
     private static TestCase Case(string id, string expected, Action run) => new(id, expected, () =>

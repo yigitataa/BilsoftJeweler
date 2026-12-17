@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   groupPrices, sourceNames, unitNames, type Direction, type MarketPrice, type PrivateMarket,
 } from "../../price-display/use-market-prices";
-import { sourceTime } from "../../price-display/price-presentation";
+import { freshnessLabels, sourceTime } from "../../price-display/price-presentation";
 import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
 import styles from "../panel.module.css";
@@ -11,7 +11,7 @@ import marketStyles from "./market-management.module.css";
 type SelectionDraft = { symbols: string[]; version: number };
 
 export function MarketManagement({ rows, management, endpoint, refresh }: {
-  rows: ReturnType<typeof groupPrices>; management: PrivateMarket; endpoint: string; refresh: () => void;
+  rows: ReturnType<typeof groupPrices>; management: PrivateMarket | null; endpoint: string; refresh: () => void;
 }) {
   const { branch, expire } = usePanelBranch();
   const [selection, setSelection] = useState<SelectionDraft | null>(null);
@@ -20,14 +20,14 @@ export function MarketManagement({ rows, management, endpoint, refresh }: {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ error: boolean; text: string } | null>(null);
   const request = useRef<AbortController | null>(null);
-  const published = selection?.symbols ?? management.publishedSymbols;
+  const published = selection?.symbols ?? management?.publishedSymbols ?? [];
   const item = rows.find((row) => row.symbol === symbol);
 
   useEffect(() => () => request.current?.abort(), []);
 
   function toggle(symbol: string) {
     setSelection({
-      version: selection?.version ?? management.selectionVersion,
+      version: selection?.version ?? management?.selectionVersion ?? 0,
       symbols: published.includes(symbol) ? published.filter((value) => value !== symbol) : [...published, symbol],
     });
   }
@@ -87,26 +87,26 @@ export function MarketManagement({ rows, management, endpoint, refresh }: {
   return (
     <section className={styles.ruleBoard} aria-labelledby="market-title">
       <h2 id="market-title">Kur kalemleri</h2>
-      <div className={marketStyles.tableArea}>
+      <div className={styles.tableArea} role="region" aria-label="Kur kalemleri tablosu" tabIndex={0}>
         <table className={marketStyles.table}>
           <thead><tr><th scope="col">Kalem</th><th scope="col">Alış</th><th scope="col">Satış</th>
-            <th scope="col">Kamu yayını</th></tr></thead>
+            {management && <th scope="col">Kamu yayını</th>}</tr></thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.symbol} data-symbol={row.symbol}>
                 <th scope="row">{row.name}<small>{unitNames[row.unit]}</small></th>
                 <td><Quote price={row.buy} /></td><td><Quote price={row.sell} /></td>
-                <td>{branch.canManagePriceRule ? (
+                {management && <td>{branch.canManagePriceRule ? (
                   <input type="checkbox" aria-label={`${row.name} kamu yayını`} checked={published.includes(row.symbol)}
                     disabled={busy || manual !== null} onChange={() => toggle(row.symbol)} />
-                ) : management.publishedSymbols.includes(row.symbol) ? "Yayında" : "Gizli"}</td>
+                ) : management.publishedSymbols.includes(row.symbol) ? "Yayında" : "Gizli"}</td>}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      {branch.canManagePriceRule && (
+      {management && branch.canManagePriceRule && (
         <div className={marketStyles.actions}>
           {selection ? (
             <>
@@ -175,7 +175,7 @@ function Quote({ price }: { price?: MarketPrice }) {
   return (
     <div className={styles.priceStatus} data-state={status} data-direction={price?.direction}>
       <b>{price?.amount ? decimalText(price.amount, "") : "—"}</b>
-      <strong>{status}</strong>
+      <strong>{status}</strong><small>{freshnessLabels[status]}</small>
       {price?.source && <small>{sourceNames[price.source]}</small>}
       {price?.observedAt && <small><time dateTime={price.observedAt}>
         {sourceTime.format(new Date(price.observedAt))} TSİ

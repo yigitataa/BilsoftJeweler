@@ -49,6 +49,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
   const [linkedPiece, setLinkedPiece] = useState(barcode);
   const [found, setFound] = useState<Piece>();
   const [label, setLabel] = useState<Piece>();
+  const labelTrigger = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState<Notice>();
   const [searchMessage, setSearchMessage] = useState("");
   const lifetime = useRef<AbortController | null>(null);
@@ -170,7 +171,8 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
     }
   }
 
-  async function openLabel(barcode: string) {
+  async function openLabel(barcode: string, trigger: HTMLButtonElement) {
+    labelTrigger.current = trigger;
     const piece = await perform<Piece>("label", `/pieces/${barcode}/label`);
     if (piece) setLabel(piece);
   }
@@ -307,7 +309,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
                   <td className={panel.numeric}>{decimalText(piece.fineGrams, "g")}</td>
                   {permissions.canWriteCatalog && <td className={panel.rowAction}>
                     <button className={panel.secondaryButton} disabled={Boolean(active)} type="button"
-                      aria-label={`${piece.barcode} etiketini aç`} onClick={() => void openLabel(piece.barcode)}>Etiket</button>
+                      aria-label={`${piece.barcode} etiketini aç`} onClick={(event) => void openLabel(piece.barcode, event.currentTarget)}>Etiket</button>
                   </td>}
                 </tr>
               ))}
@@ -317,7 +319,10 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
           </table>
         </div>
       </section>
-      {label && <StockLabel barcode={label.barcode} name={productMap.get(label.productId)?.name} onClose={() => setLabel(undefined)} />}
+      {label && <StockLabel barcode={label.barcode} name={productMap.get(label.productId)?.name} onClose={() => {
+        setLabel(undefined);
+        labelTrigger.current?.focus();
+      }} />}
     </div>
   );
 }

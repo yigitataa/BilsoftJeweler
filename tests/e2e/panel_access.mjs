@@ -183,6 +183,11 @@ const cases = {
     await code(await context.request.put(web + webRule(1),
       requestOptions({ expectedVersion: 1, spread: 0.05, canManagePriceRule: true })), 404, "Salt okuma kullanıcısı PUT");
     assert.deepEqual(await (await context.request.get(web + webRule(1))).json(), { ruleVersion: "1", spread: "0.01" });
+    await page.goto(web + "/panel/kullanicilar");
+    await page.getByText("Bu ekran İşletme Yöneticisi rolüyle açılır.").waitFor();
+    assert.equal(await page.getByRole("link", { name: "Kullanıcılar", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: /Yönetici yap|Erişimi kaldır/ }).count(), 0);
+    console.log("Kullanıcı yönetimi bağlantısı ve işlemleri salt okuma oturumunda görünmedi.");
     console.log("Salt okuma %1/v1 gördü. Düzenleyici yok, elle gönderilen yazımdan sonra kural %1/v1 kaldı.");
   },
 

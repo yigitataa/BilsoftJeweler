@@ -227,7 +227,7 @@ export function PurchaseDocuments({ branch, suppliers, products, canWrite, initi
         </table>
       </div>}
       {canWrite && document?.status === "received" && <DocumentDisclosure key={document.id} label="Gelen e-belge">
-        <IncomingDocument id={document.id} />
+        <IncomingDocument id={document.id} supplierId={document.supplierId} />
       </DocumentDisclosure>}
       {document && <p>Belge toplamı <strong>{decimalText(document.total, "TL")}</strong></p>}
       {canWrite && document && revision !== undefined && <div className={styles.formRow}>

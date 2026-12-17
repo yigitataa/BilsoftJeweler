@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { purchaseLink } from "../record-links";
+import { usePanelBranch } from "../panel-session";
 import { decimalText } from "../decimal-text";
 import styles from "../panel.module.css";
 import local from "./documents.module.css";
@@ -56,7 +59,9 @@ export function SaleDocument({ id, refunded }: { id: string; refunded: boolean }
   const doc = view?.document;
   const saleRefunded = refunded || Boolean(view?.saleRefundId);
   return <>
-    {error && <p role="alert">{error}</p>}
+    {error && <p className={styles.error} role="alert">{error}</p>}
+    {busy && <p role="status">Test belgesi işleniyor…</p>}
+    {!view && !error && <p role="status">Belge durumu yükleniyor…</p>}
     {view && !view.testEnabled && <p>Bu ortamda belge sağlayıcısı kapalı.</p>}
     {view?.testEnabled && !doc && (saleRefunded ? <p>Satış iade edildi.</p> : <div className={local.actions}>
       <label htmlFor={kindId}>Test belge türü</label><select id={kindId} value={kind} onChange={(event) => setKind(event.target.value as Outgoing["kind"])}>
@@ -68,8 +73,8 @@ export function SaleDocument({ id, refunded }: { id: string; refunded: boolean }
     </div>)}
     {doc && <>
       <p className={local.testLabel}>TEST BELGESİ · Sentetik sağlayıcı</p>
-      <strong role="status">{states[doc.state]}</strong>
-      {doc.errorCode && <p role="alert">{providerErrors[doc.errorCode] ?? "Test sağlayıcısı hata bildirdi."}</p>}
+      <strong className={local.documentState} data-state={doc.state} role="status">{states[doc.state]}</strong>
+      {doc.errorCode && <p className={styles.error} role="alert">{providerErrors[doc.errorCode] ?? "Test sağlayıcısı hata bildirdi."}</p>}
       {saleRefunded && doc.state === "sent" && <p>Satışın tam iadesi kaydedildi. Test belgesi iadesi işlenebilir.</p>}
       {view?.testEnabled && doc.state !== "cancelled" && doc.state !== "refunded" && <div className={local.actions}>
         {!saleRefunded && doc.state !== "sent" && <button className={styles.primaryButton} type="button" disabled={busy}
@@ -96,7 +101,8 @@ export function SaleDocument({ id, refunded }: { id: string; refunded: boolean }
   </>;
 }
 
-export function IncomingDocument({ id }: { id: string }) {
+export function IncomingDocument({ id, supplierId }: { id: string; supplierId: string }) {
+  const { branch } = usePanelBranch();
   const request = useDocumentRequest();
   const [view, setView] = useState<IncomingView>();
   const [busy, setBusy] = useState(false);
@@ -127,13 +133,18 @@ export function IncomingDocument({ id }: { id: string }) {
   }
 
   return <>
-    {error && <p role="alert">{error}</p>}
+    {error && <p className={styles.error} role="alert">{error}</p>}
+    {busy && <p role="status">Test belgesi işleniyor…</p>}
+    {!view && !error && <p role="status">Belge durumu yükleniyor…</p>}
     {view?.document ? <article className={local.reference} aria-label="Bağlı tedarikçi belgesi">
       <p className={local.testLabel}>TEST BELGESİ · Sentetik gelen fatura</p>
       <p>Belge {view.document.number} · {view.document.issueDate}</p>
       <p>Tedarikçi {view.document.supplierName} · {decimalText(view.document.amount, "TL")}</p>
       <p>UUID {view.document.id}</p>
       <p>Bağlı alış {view.document.purchaseId}</p>
+      <Link className={styles.recordLink} href={`${purchaseLink(branch.id, supplierId, view.document.purchaseId)}#purchase-docs-title`}>
+        Alış belgesine git
+      </Link>
     </article> : view?.testEnabled && <form className={styles.stack} onSubmit={link} aria-label="Gelen test belgesini bağla">
       <p className={local.testLabel}>TEST BELGESİ · Sentetik gelen fatura</p>
       <div className={local.fields}>

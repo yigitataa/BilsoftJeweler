@@ -115,15 +115,16 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
   const [count, setCount] = useState("");
   const [pendingClosure, setPendingClosure] = useState<PendingClosure>();
   const confirmationDialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const showConfirmation = Boolean(pendingClosure) && loadState === "ready";
   const selectedRow = useRef<HTMLTableRowElement>(null);
   const selectedMovement = snapshot?.day?.movements.find(({ id }) => id === movementId);
 
   useEffect(() => {
     const dialog = confirmationDialog.current;
-    if (showConfirmation && dialog && !dialog.open) dialog.showModal();
-    return () => { if (dialog?.open) dialog.close(); };
-  }, [showConfirmation]);
+    if (showConfirmation && !active && dialog && !dialog.open) dialog.showModal();
+    if (!showConfirmation && dialog?.open) dialog.close();
+  }, [active, showConfirmation]);
 
   useEffect(() => {
     if (selectedMovement?.id) selectedRow.current?.focus();
@@ -262,6 +263,12 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
     }
   }
 
+  function dismissConfirmation() {
+    setPendingClosure(undefined);
+    confirmationDialog.current?.close();
+    closeButton.current?.focus();
+  }
+
   async function reopen() {
     if (!day) return;
     if (await write("reopen", `/${day.id}/reopen`, { reopenCount: day.reopenCount }, "Kasa yeniden açıldı.")) setCount("");
@@ -289,7 +296,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
       <dialog ref={confirmationDialog} className={styles.confirmation} aria-labelledby="cash-confirm-title"
         aria-describedby="cash-confirm-message" onCancel={(event) => {
           event.preventDefault();
-          if (!active) setPendingClosure(undefined);
+          if (!active) dismissConfirmation();
         }}>
         {pendingClosure && <>
           <h2 id="cash-confirm-title">Kasa sayım farkı</h2>
@@ -301,7 +308,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
           </dl>
           <div className={styles.confirmActions}>
             <button className={panel.secondaryButton} type="button" autoFocus disabled={Boolean(active)}
-              onClick={() => setPendingClosure(undefined)}>Vazgeç</button>
+              onClick={dismissConfirmation}>Vazgeç</button>
             <button className={panel.primaryButton} type="button" disabled={Boolean(active)}
               onClick={() => void finishClose(pendingClosure.dayId, pendingClosure.reopenCount,
                 pendingClosure.totals.countedCash, pendingClosure.confirmation)}>Farkı onayla ve kapat</button>
@@ -381,7 +388,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
                     {invalidCount && <p className={panel.error} id="cash-count-error" role="alert">
                       Sıfır veya daha büyük, en çok iki ondalıklı tutar girin.
                     </p>}
-                    <button className={panel.primaryButton} type="submit" disabled={Boolean(active) || validCount === null}>Günü kapat</button>
+                    <button ref={closeButton} className={panel.primaryButton} type="submit" disabled={Boolean(active) || validCount === null}>Günü kapat</button>
                   </form>
                 </section>
               )}

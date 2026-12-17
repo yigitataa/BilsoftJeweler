@@ -171,13 +171,18 @@ try {
 
     await page.screenshot({ path: join(evidence, "label.png") });
     const size = await printPdf(page, "label.pdf");
-    await first.dialog.getByRole("button", { name: "Kapat" }).click();
+    await first.dialog.getByRole("button", { name: "Kapat" }).press("Enter");
+    await first.dialog.waitFor({state: "hidden"});
+    await page.waitForFunction(label => document.activeElement?.getAttribute("aria-label") === label, `${code} etiketini aç`);
     const reprinted = await label(page, row);
     assert.equal(reprinted.representation, first.representation);
     await reprinted.dialog.getByRole("button", { name: "Yazdır" }).click();
     assert.equal(await page.locator("body").getAttribute("data-print-invoked"), "2");
     assert.deepEqual(await printPdf(page, "label-reprint.pdf"), size);
-    await reprinted.dialog.getByRole("button", { name: "Kapat" }).click();
+    await page.keyboard.press("Escape");
+    await reprinted.dialog.waitFor({state: "hidden"});
+    await page.waitForFunction(label => document.activeElement?.getAttribute("aria-label") === label, `${code} etiketini aç`);
+    console.log("Etikette Kapat ve Escape odağı etiketi açan düğmeye döndürdü.");
     assert.equal(await page.getByTestId("stock-total").innerText(), "1 parça");
     console.log(`Code 128 B→C, mod-103, 10 modül boşluklar. İlk ve ikinci baskı tek sayfa ${size.join(" × ")} pt ve aynı kod.`);
 

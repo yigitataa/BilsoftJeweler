@@ -67,3 +67,17 @@
 .form .actions {
   margin: 0;
 }
+
+.board > * { min-width: 0; }
+.buy { display: grid; gap: .2rem; margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.buy span, .buy small { color: var(--muted); }
+.buy b { font-variant-numeric: tabular-nums; }
+.ruleForm { padding: .7rem; background: var(--raised); border-radius: .4rem; }
+.ruleError, .ruleMessage { padding: .65rem .75rem; border-radius: .35rem; }
+.ruleError { color: var(--error); background: #39241f; }
+.ruleMessage { color: var(--ink); background: var(--raised); }
+@media (max-width: 61rem) {
+  .board[class] { grid-template-columns: minmax(0, 1fr); }
+  .board dl > div { gap: .6rem; }
+  .board dd { overflow-wrap: anywhere; min-width: 0; }
+}

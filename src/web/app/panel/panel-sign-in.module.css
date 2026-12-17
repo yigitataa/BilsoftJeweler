@@ -1,3 +1,10 @@
+@media screen {
+  :global(html):has(.frame) {
+    background-color: #0c0b09;
+    overscroll-behavior-y: none;
+  }
+}
+
 .frame, .frame *, .frame *::before, .frame *::after { box-sizing: border-box; }
 .frame button { cursor: pointer; }
 .frame :is(a, button, input):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }

@@ -51,3 +51,16 @@
 .message { margin: 0; padding: 16px; }
 .message p { margin: 0 0 8px; }
 .links { min-width: 100px; }
+
+.tabs a { flex: 0 1 auto; }
+.tabs a[aria-current="page"] { background: var(--gold-wash); color: var(--gold); }
+.filters { min-width: 0; }
+.filters > div { min-width: 0; flex: 1 1 9rem; }
+.filters :is(input, select) { min-width: 0; width: 100%; background: var(--field); border-color: var(--control-line); }
+.resultHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem .85rem; }
+.resultHeading p { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.metrics dd { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 48rem) {
+  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr); }
+}

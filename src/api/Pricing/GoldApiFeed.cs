@@ -1,6 +1,6 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Npgsql;
 
 namespace Bilsoft.Kuyumculuk.Api.Pricing;
@@ -9,184 +9,91 @@ internal sealed class GoldApiFeed(IHttpClientFactory clients, GoldApiSettings se
     TimeProvider clock, ILogger<GoldApiFeed> logger) : BackgroundService
 {
     internal const string ClientName = "GoldApi";
-    private const string BaseUrl = "https://www.goldapi.io/api/";
-    private const decimal GramsPerTroyOunce = 31.1034768m;
-    private static readonly Pair Gold = new("price/XAU/TRY", MarketPrices.Gold, "XAU", true);
-    private static readonly Pair[] AdditionalPairs =
+    private const string Url = "https://finans.truncgil.com/today.json";
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+    private static readonly (string Key, string Symbol)[] Additional =
     [
-        new("price/XAG/TRY", MarketPrices.Silver, "XAG", true),
-        new("rates/USD/TRY", MarketPrices.Dollar, "USD", false),
-        new("rates/EUR/TRY", MarketPrices.Euro, "EUR", false)
+        ("gumus", MarketPrices.Silver), ("USD", MarketPrices.Dollar), ("EUR", MarketPrices.Euro),
+        ("ceyrek-altin", "XAU_QUARTER"), ("yarim-altin", "XAU_HALF"), ("tam-altin", "XAU_FULL")
     ];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        Pair[] pairs = settings.EnableAdditionalPairs ? [Gold, .. AdditionalPairs] : [Gold];
-        var scheduled = pairs.ToDictionary(pair => pair, _ => clock.GetUtcNow());
-        var attempts = 0L;
-        logger.LogInformation("GoldAPI polling started for {PairCount} pairs.", pairs.Length);
-        while (scheduled.Count > 0 && !stoppingToken.IsCancellationRequested)
+        var attempts = 0;
+        while (!stoppingToken.IsCancellationRequested &&
+               (settings.MaxRequestsPerRun <= 0 || attempts < settings.MaxRequestsPerRun))
         {
-            if (settings.MaxRequestsPerRun > 0 && attempts >= settings.MaxRequestsPerRun)
-            {
-                logger.LogInformation("GoldAPI request limit for this process reached.");
-                return;
-            }
-
-            var (pair, next) = scheduled.MinBy(entry => entry.Value);
-            var wait = next - clock.GetUtcNow();
-            if (wait > TimeSpan.Zero)
-            {
-                await Task.Delay(wait, clock, stoppingToken);
-            }
-
             attempts++;
-            var (delay, pauseAll) = await RefreshAsync(pair, stoppingToken);
-            if (pauseAll)
-            {
-                if (delay is null)
-                {
-                    logger.LogInformation("GoldAPI polling stopped by the provider.");
-                    return;
-                }
-                var retryAt = clock.GetUtcNow() + delay.Value;
-                foreach (var pending in scheduled.Keys.ToArray())
-                {
-                    if (scheduled[pending] < retryAt) scheduled[pending] = retryAt;
-                }
-
-                continue;
-            }
-
-            if (delay is { } interval)
-            {
-                scheduled[pair] = clock.GetUtcNow() + interval;
-            }
-            else
-            {
-                scheduled.Remove(pair);
-            }
+            var delay = await RefreshAsync(stoppingToken);
+            if (delay is null) return;
+            await Task.Delay(delay.Value, clock, stoppingToken);
         }
-
-        logger.LogInformation("GoldAPI has no remaining active pairs.");
     }
 
-    private async Task<(TimeSpan? Delay, bool PauseAll)> RefreshAsync(Pair pair, CancellationToken cancellationToken)
+    private async Task<TimeSpan?> RefreshAsync(CancellationToken cancellationToken)
     {
         try
         {
             using var client = clients.CreateClient(ClientName);
-            using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + pair.Path);
-            request.Headers.Add("x-access-token", settings.ApiKey);
-            request.Headers.Accept.ParseAdd("application/json");
-            logger.LogDebug("GoldAPI requesting {Pair}.", pair.Path);
-            using var response = await client.SendAsync(request, cancellationToken);
+            using var response = await client.GetAsync(Url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogWarning("GoldAPI {Pair} returned HTTP {StatusCode}.", pair.Path, (int)response.StatusCode);
-                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                {
-                    return (null, response.StatusCode == HttpStatusCode.Unauthorized);
-                }
-
-                var retryAfter = response.Headers.RetryAfter;
-                var retryDelay = retryAfter?.Delta ?? (retryAfter?.Date - clock.GetUtcNow());
-                var interval = retryDelay > TimeSpan.FromDays(1) ? null :
-                    retryDelay > settings.PollInterval ? retryDelay : settings.PollInterval;
-                return (interval, response.StatusCode == HttpStatusCode.TooManyRequests);
+                logger.LogWarning("Truncgil returned HTTP {StatusCode}.", (int)response.StatusCode);
+                var retry = response.Headers.RetryAfter;
+                var wait = retry?.Delta ?? (retry?.Date - clock.GetUtcNow());
+                return response.StatusCode == HttpStatusCode.TooManyRequests && wait > settings.PollInterval
+                    ? wait : settings.PollInterval;
             }
 
             await using var content = await response.Content.ReadAsStreamAsync(cancellationToken);
-            var quote = await JsonSerializer.DeserializeAsync<Quote>(content, cancellationToken: cancellationToken);
-            if (!Matches(pair, quote))
-            {
-                logger.LogWarning("GoldAPI returned an unusable {Pair} observation.", pair.Path);
-                return (settings.PollInterval, false);
-            }
+            using var document = await JsonDocument.ParseAsync(content, cancellationToken: cancellationToken);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("Update_Date", out var date) ||
+                date.ValueKind != JsonValueKind.String ||
+                !DateTime.TryParseExact(date.GetString(), "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var local))
+                return settings.PollInterval;
+            var observedAt = new DateTimeOffset(local, TimeSpan.FromHours(3)).ToUniversalTime();
+            if (observedAt > clock.GetUtcNow()) return settings.PollInterval;
 
-            var observedAt = DateTimeOffset.FromUnixTimeSeconds(quote!.Timestamp);
-            var buy = Normalize(quote.Bid, pair.IsMetal);
-            var sell = Normalize(quote.Ask, pair.IsMetal);
-            var ordered = quote.Bid <= quote.Ask;
-            if (pair == Gold)
+            if (TryQuote(root, "gram-has-altin", out var goldBuy, out var goldSell))
             {
-                if (quote.PricePerUnit?.Gram is not > 0)
+                var result = await store.PublishRateAsync(settings.BusinessId, settings.BranchId, goldSell, observedAt,
+                    cancellationToken, new DirectionalQuote(MarketPrices.Gold, MarketPrices.Buy, goldBuy));
+                if (result.Status is "not_found" or "rule_missing")
                 {
-                    logger.LogWarning("GoldAPI returned an unusable XAU/TRY gram observation.");
-                    return (settings.PollInterval, false);
-                }
-
-                // The v1 sell rule uses the gram spot. The buy side requires an explicitly directional bid.
-                var bid = buy is { } bidAmount && quote.Unit == "troy_ounce" && (quote.Ask is null || ordered)
-                    ? new DirectionalQuote(pair.Symbol, MarketPrices.Buy, bidAmount) : null;
-                var result = await store.PublishRateAsync(settings.BusinessId, settings.BranchId,
-                    quote.PricePerUnit.Gram, observedAt, cancellationToken, bid);
-                if (result.Status == "published")
-                {
-                    logger.LogInformation("GoldAPI publication updated to version {Version}.", result.PublicationVersion);
-                }
-                else if (result.Status is "not_found" or "rule_missing")
-                {
-                    logger.LogWarning("GoldAPI XAU/TRY target branch or price rule was not found.");
-                    return (null, false);
+                    logger.LogWarning("Truncgil target branch or price rule was not found.");
+                    return null;
                 }
             }
-            else if (buy is { } buyAmount && sell is { } sellAmount && ordered)
+            if (settings.EnableAdditionalPairs)
             {
-                await store.PublishDirectionalRatesAsync(settings.BusinessId, settings.BranchId,
-                    [new(pair.Symbol, MarketPrices.Buy, buyAmount), new(pair.Symbol, MarketPrices.Sell, sellAmount)],
-                    observedAt, cancellationToken);
-            }
-            else
-            {
-                logger.LogWarning("GoldAPI returned an unusable bid/ask pair for {Pair}.", pair.Path);
+                foreach (var (key, symbol) in Additional)
+                    if (TryQuote(root, key, out var buy, out var sell))
+                        await store.PublishDirectionalRatesAsync(settings.BusinessId, settings.BranchId,
+                            [new(symbol, MarketPrices.Buy, buy), new(symbol, MarketPrices.Sell, sell)],
+                            observedAt, cancellationToken);
             }
         }
         catch (Exception error) when (!cancellationToken.IsCancellationRequested &&
-            error is HttpRequestException or OperationCanceledException or JsonException or NpgsqlException or OverflowException)
+            error is HttpRequestException or OperationCanceledException or JsonException or NpgsqlException or OverflowException or ArgumentException)
         {
-            // Request details can contain secret data.
-            logger.LogWarning("GoldAPI {Pair} refresh failed ({ErrorType}).", pair.Path, error.GetType().Name);
+            logger.LogWarning("Truncgil refresh failed ({ErrorType}).", error.GetType().Name);
         }
-
-        return (settings.PollInterval, false);
+        return settings.PollInterval;
     }
 
-    private bool Matches(Pair pair, Quote? quote)
+    internal static bool TryQuote(JsonElement root, string key, out decimal buy, out decimal sell)
     {
-        if (quote is not { Timestamp: > 0 } || quote.Timestamp > clock.GetUtcNow().ToUnixTimeSeconds())
-        {
-            return false;
-        }
-
-        if (pair.IsMetal)
-        {
-            return quote.Metal == pair.Base && quote.Currency == "TRY" &&
-                (quote.Unit == "troy_ounce" || (pair == Gold && quote.Unit is null));
-        }
-
-        return quote.Base == pair.Base && quote.QuoteCurrency == "TRY" &&
-            (quote.Unit is null || quote.Unit == MarketPrices.Find(pair.Symbol)?.Unit);
+        buy = sell = 0;
+        if (!root.TryGetProperty(key, out var item) || item.ValueKind != JsonValueKind.Object ||
+            !item.TryGetProperty("Alış", out var bid) || !item.TryGetProperty("Satış", out var ask) ||
+            bid.ValueKind != JsonValueKind.String || ask.ValueKind != JsonValueKind.String ||
+            !decimal.TryParse(bid.GetString(), NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands, Turkish, out buy) ||
+            !decimal.TryParse(ask.GetString(), NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands, Turkish, out sell) ||
+            buy <= 0 || sell <= 0 || buy > sell) return false;
+        buy = decimal.Round(buy, 2, MidpointRounding.AwayFromZero);
+        sell = decimal.Round(sell, 2, MidpointRounding.AwayFromZero);
+        return MarketPrices.ValidAmount(buy) && MarketPrices.ValidAmount(sell);
     }
-
-    private static decimal? Normalize(decimal? value, bool metal)
-    {
-        if (value is not > 0) return null;
-        var amount = decimal.Round(metal ? value.Value / GramsPerTroyOunce : value.Value, 2, MidpointRounding.AwayFromZero);
-        return MarketPrices.ValidAmount(amount) ? amount : null;
-    }
-
-    private sealed record Pair(string Path, string Symbol, string Base, bool IsMetal);
-
-    private sealed record Quote([property: JsonPropertyName("metal")] string? Metal,
-        [property: JsonPropertyName("currency")] string? Currency,
-        [property: JsonPropertyName("base")] string? Base,
-        [property: JsonPropertyName("quote")] string? QuoteCurrency,
-        [property: JsonPropertyName("unit")] string? Unit,
-        [property: JsonPropertyName("timestamp")] long Timestamp,
-        [property: JsonPropertyName("bid")] decimal? Bid,
-        [property: JsonPropertyName("ask")] decimal? Ask,
-        [property: JsonPropertyName("price_per_unit")] UnitPrices? PricePerUnit);
-
-    private sealed record UnitPrices([property: JsonPropertyName("gram")] decimal Gram);
 }

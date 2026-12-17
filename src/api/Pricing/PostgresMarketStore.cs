@@ -177,12 +177,11 @@ internal sealed partial class PostgresPriceStore
                 var key = (item.Symbol, direction);
                 var derived = rule?.Derive(item, direction, automatic.GetValueOrDefault((MarketPrices.Gold, direction)));
                 var prerequisite = item.FineGrams.HasValue
-                    ? rule is null ? "Onaylı ziynet alış ve satış kuralı gerekiyor."
-                        : "Geçerli has gram fiyatı ve hesaplanabilir ziynet tutarı gerekiyor."
+                    ? "Trunçgil ziynet fiyatı veya geçerli şube hesaplaması gerekiyor."
                     : item.Symbol == MarketPrices.Gold && direction == MarketPrices.Sell
                         ? "Geçerli XAU/TRY gram gözlemi ve şube satış kuralı gerekiyor."
-                        : "Doğrulanmış, yönlü GoldAPI gözlemi gerekiyor.";
-                prices.Add(MarketPrices.Present(item, direction, derived ?? automatic.GetValueOrDefault(key),
+                        : "Doğrulanmış, yönlü piyasa gözlemi gerekiyor.";
+                prices.Add(MarketPrices.Present(item, direction, automatic.GetValueOrDefault(key) ?? derived,
                     manual.GetValueOrDefault(key), now, prerequisite));
             }
         }
@@ -221,7 +220,7 @@ internal sealed partial class PostgresPriceStore
             var at = reader.GetFieldValue<DateTimeOffset>(4);
             var value = manual
                 ? new MarketValue(amount, "BRANCH_MANUAL", "MANUAL", at, reader.GetFieldValue<DateTimeOffset>(5), version)
-                : MarketValue.Automatic(amount, "GOLDAPI", "PROVIDER", at, version);
+                : MarketValue.Automatic(amount, "TRUNCGIL", "PROVIDER", at, version);
             values.Add((reader.GetString(0), reader.GetString(1)), value);
         }
 

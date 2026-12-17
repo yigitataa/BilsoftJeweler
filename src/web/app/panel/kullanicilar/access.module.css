@@ -22,20 +22,29 @@
   color: inherit;
 }
 
-.tableArea { overflow-x: auto; }
+.table :is(th, td) { vertical-align: top; }
+.table small { display: block; color: var(--muted); }
 
-.table {
-  border-collapse: collapse;
-  width: 100%;
-  min-width: 32rem;
-  text-align: left;
+.status {
+  padding: 0.25rem 0.45rem;
+  border-radius: 0.35rem;
+  background: var(--field);
+  color: var(--muted);
+  white-space: nowrap;
 }
 
-.table th, .table td {
-  vertical-align: top;
-  padding: .7rem .5rem;
-  border-bottom: 1px solid var(--line);
+.status[data-status="active"] { color: var(--ink); }
+.confirm {
+  box-sizing: border-box;
+  width: min(27rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
-
-.table small { display: block; color: var(--muted); }
+.confirm::backdrop { background: rgb(10 8 6 / 72%); }
+.confirm h3 { margin: 0; }
+.confirm p { margin: 0.8rem 0 1rem; }
+.confirm small { display: block; color: var(--muted); }

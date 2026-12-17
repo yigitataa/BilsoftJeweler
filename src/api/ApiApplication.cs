@@ -89,7 +89,7 @@ public static class ApiApplication
         }
 
         var goldApi = builder.Configuration.GetSection("GoldApi");
-        var goldApiRequested = !useTestStore && !string.IsNullOrWhiteSpace(goldApi["ApiKey"]);
+        var goldApiRequested = !useTestStore && !string.IsNullOrWhiteSpace(goldApi["BusinessId"]);
         var goldApiSettings = goldApiRequested && database is not null ? GoldApiSettings.Read(goldApi) : null;
         if (goldApiSettings is not null)
         {
@@ -112,7 +112,7 @@ public static class ApiApplication
 
         if (goldApiRequested && goldApiSettings is null)
         {
-            app.Logger.LogWarning("GoldAPI is inactive. Check the pricing database and GoldApi settings.");
+            app.Logger.LogWarning("Truncgil feed is inactive. Check the pricing database and GoldApi settings.");
         }
 
         // Canlılık süreçle, hazırlık fiyat veritabanına erişim ve izinlerle ilgilidir.

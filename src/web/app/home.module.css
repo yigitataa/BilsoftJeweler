@@ -1,0 +1,63 @@
+@font-face {
+  font-family: "Bilsoft Welcome";
+  src: url("./panel/fonts/InstrumentSans.woff") format("woff");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@media screen {
+  :global(html):has(.home) {
+    background-color: #100d0a;
+    overscroll-behavior-y: none;
+  }
+}
+
+.home {
+  box-sizing: border-box;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  color-scheme: dark;
+  color: #fbf4e8;
+  background: radial-gradient(ellipse at 50% 44%, #2c2116, #100d0a 68%);
+  font-family: "Bilsoft Welcome", "Segoe UI", system-ui, sans-serif;
+}
+
+.welcome {
+  box-sizing: border-box;
+  width: min(100%, 34rem);
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+  padding: clamp(1.65rem, 5vw, 3.25rem);
+  border: 1px solid #705638;
+  border-radius: 1rem;
+  background: #1d1711;
+  text-align: center;
+}
+
+.welcome h1 {
+  margin: 0;
+  font-size: clamp(1.9rem, 5vw, 3rem);
+  font-weight: 550;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.panelLink {
+  box-sizing: border-box;
+  display: inline-grid;
+  min-height: 3rem;
+  place-items: center;
+  padding: 0.6rem 1.2rem;
+  border-radius: 0.35rem;
+  background: #ebca92;
+  color: #21170e;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.panelLink:hover { background: #f4d7a7; }
+.panelLink:focus-visible { outline: 2px solid #f4d397; outline-offset: 4px; }

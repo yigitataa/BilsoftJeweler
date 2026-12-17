@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { freshnessLabels, sourceTime } from "../../price-display/price-presentation";
-import { groupPrices, useMarketPrices } from "../../price-display/use-market-prices";
+import { groupPrices, sourceNames, useMarketPrices } from "../../price-display/use-market-prices";
 import { MarketManagement } from "./market-management";
 import { usePanelBranch } from "../panel-session";
 import { PriceRule } from "./price-rule";
 import styles from "../panel.module.css";
+import market from "./market-management.module.css";
+import { decimalText } from "../decimal-text";
 
 const integerFormat = new Intl.NumberFormat("tr-TR");
 
@@ -16,6 +18,7 @@ export function Prices() {
   const endpoint = `/api/panel/branches/${branch.id}/market-prices`;
   const { prices, management, readStatus } = useMarketPrices(endpoint, revision, expire);
   const publication = prices.find((price) => price.symbol === "XAU_FINE_GRAM" && price.direction === "SELL");
+  const buy = prices.find((price) => price.symbol === "XAU_FINE_GRAM" && price.direction === "BUY");
   const refresh = () => setRevision((current) => current + 1);
   const status = publication?.status ?? "UNAVAILABLE";
   const loading = readStatus === "loading";
@@ -23,7 +26,7 @@ export function Prices() {
 
   return (
     <>
-      <section className={styles.priceBoard} aria-labelledby="quote-title" aria-busy={loading}>
+      <section className={`${styles.priceBoard} ${market.board}`} aria-labelledby="quote-title" aria-busy={loading}>
         <div className={styles.quote}>
           <h2 id="quote-title">Has Gram Altın</h2>
           <p>Satış fiyatı · TL / gram</p>
@@ -31,6 +34,10 @@ export function Prices() {
             {loading ? <span className={styles.skeleton} aria-hidden="true" /> :
               lira ? `${integerFormat.format(BigInt(lira))},${kurus}` : "—"}
           </p>
+          {!loading && <div className={market.buy}><span>Alış fiyatı</span>
+            <b>{buy?.amount ? decimalText(buy.amount, "TL / gram") : "—"}</b>
+            <small>{freshnessLabels[buy?.status ?? "UNAVAILABLE"]}</small>
+          </div>}
         </div>
         <div className={styles.quoteDetails} aria-live="polite">
           <dl className={styles.ledger}>
@@ -41,6 +48,7 @@ export function Prices() {
                 {!loading && <span>{freshnessLabels[status]}</span>}
               </dd>
             </div>
+            <div><dt>Satış kaynağı</dt><dd>{publication?.source ? (sourceNames[publication.source] ?? publication.source) : "—"}</dd></div>
             <div>
               <dt>Kaynak zamanı</dt>
               <dd data-testid="panel-price-observed-at">
@@ -61,7 +69,7 @@ export function Prices() {
         </div>
       </section>
       <PriceRule onSaved={refresh} />
-      {management && (
+      {(management || prices.length > 0) && (
         <MarketManagement rows={groupPrices(prices)} management={management} endpoint={endpoint} refresh={refresh} />
       )}
     </>

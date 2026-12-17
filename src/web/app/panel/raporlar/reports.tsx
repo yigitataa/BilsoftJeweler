@@ -91,8 +91,7 @@ function ReportDesk({ filters, invalid, foreignBranch }: {
   }
 
   return <>
-    <PanelHeading title="Raporlar" description={`${branch.slug} · İstanbul iş günü`}
-      source={report ? `${dateText(report.from)} – ${dateText(report.to)}` : undefined} />
+    <PanelHeading title="Raporlar" description={`${branch.slug} · İstanbul iş günü`} />
     <div className={panel.stack}>
       <nav className={styles.tabs} aria-label="Rapor türü">
         {(Object.keys(reports) as ReportKey[]).map((key) => <Link key={key}
@@ -101,7 +100,7 @@ function ReportDesk({ filters, invalid, foreignBranch }: {
           {reports[key].title}
         </Link>)}
       </nav>
-      {!foreignBranch && <form className={`${panel.surface} ${styles.filters}`} onSubmit={submit}>
+      {!foreignBranch && <form className={`${panel.surface} ${styles.filters}`} aria-label="Rapor filtreleri" onSubmit={submit}>
         <div><label htmlFor="report-period">Dönem</label><select id="report-period" value={period} onChange={(event) => setPeriod(event.target.value as Period)}>
           {(Object.keys(periods) as Period[]).map((key) => <option value={key} key={key}>{periods[key]}</option>)}
         </select></div>
@@ -115,7 +114,10 @@ function ReportDesk({ filters, invalid, foreignBranch }: {
         </select></div>}
         <button className={panel.primaryButton}>Raporu getir</button>
       </form>}
-      <h2 className={styles.title}>{reports[kind].title}</h2>
+      <header className={styles.resultHeading}>
+        <h2 className={styles.title}>{reports[kind].title}</h2>
+        <p>{periods[selectedPeriod]}{report && <> · {dateText(report.from)} – {dateText(report.to)}</>}</p>
+      </header>
       {report && state === "ready" ? <ReportContent report={report} branch={branch.id} /> :
         <section className={`${panel.surface} ${styles.message}`} aria-label="Rapor durumu">
           {state === "loading" ? <p role="status">Rapor yükleniyor…</p> : <p role="alert" className={panel.error}>

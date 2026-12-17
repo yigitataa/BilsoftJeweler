@@ -292,7 +292,7 @@ def panel_fixture(directory, web_server, *, production_api=False, ports=None, ma
                 PanelFixture__ApiUrl=f"http://127.0.0.1:{api_port}",
             )
             if documents:
-                db.env.update(Documents__SyntheticEnabled="true", Documents__SyntheticScenario="timeout-after-send")
+                db.env.update(Documents__SyntheticEnabled="true", Documents__SyntheticScenario=os.environ.get("PANEL_SYNTHETIC_DOCUMENT_SCENARIO", "timeout-after-send"))
             if retail_clock is not None:
                 db.env["PanelFixture__RetailClockFile"] = str(retail_clock)
             if market:

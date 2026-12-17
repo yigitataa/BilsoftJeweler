@@ -182,11 +182,11 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -v business_id='<işletme UUID>'
 
 **Çok parçalı işlemler.** Cari Hesaplar’daki alış belgelerinde parçalar taslak, onay ve teslim adımlarından geçer. Hızlı Satış’ta okutulan barkodlar sepete eklenir. Satış ve tam iade her parçanın stok hareketini ve tek nakit hareketini birlikte kaydeder. [09C manuel kabulü ve doğrulama](docs/verification/panel-09c.md)
 
-## GoldAPI.io canlı kur bağlantısı
+## Trunçgil canlı kur bağlantısı
 
-[GoldAPI.io](https://www.goldapi.io/) anahtarını proje kökündeki yerel `.env` dosyasında `GoldApi__ApiKey` alanına ekle. `GoldApi__BusinessId` ve `GoldApi__BranchId` yayınlanacak şubeyi belirler. `.env.example` içindeki değerler, aşağıdaki sentetik fixture ile oluşturulan `demo` şubesine aittir. `ConnectionStrings__Pricing` bu şubenin yer aldığı yerel PostgreSQL'e `bilsoft_app` rolüyle bağlanmalı. `.env` dosyasını kabuğa yükledikten sonra API'yi yeniden başlat. Anahtar yalnızca API sürecinde kullanılır.
+[Trunçgil Finans](https://finans.truncgil.com/today.json) has gram altın, çeyrek, yarım ve tam altın, gram gümüş, USD ve EUR alış/satış verilerini sağlar; API anahtarı gerekmez. Çeyrek, yarım ve tam altının doğrudan alış/satış fiyatları için mevcut fiyat veritabanına `019_truncgil_jewellery_quotes.sql` geçişini uygulayın. `GoldApi__BusinessId` ve `GoldApi__BranchId` yayınlanacak şubeyi belirler. `ConnectionStrings__Pricing` bu şubenin yer aldığı PostgreSQL'e `bilsoft_app` rolüyle bağlanmalıdır. Yapılandırmayı yükledikten sonra API'yi yeniden başlatın.
 
-API dört çifti açılışta sorgular ve varsayılan olarak her çift için 45 saniyelik aralık uygular. XAU, ardından XAG, USD ve EUR sorgulanır. `GoldApi__MaxRequestsPerRun` (varsayılan 5) bütün çiftlerin toplam HTTP bütçesidir. `GoldApi__EnableAdditionalPairs=false` yalnız XAU akışını açar. Değer 0 süreç sınırını kaldırır. Her yeniden başlatma yeni bir süreç bütçesi açar. Sürekli kullanım için tek bir API örneğini ve sağlayıcı kotasını kullan. Üretimde açık yayın koşullarını sağlayıcı hesabında doğrula. [GoldAPI koşulları](https://www.goldapi.io/kb/tos)
+Tek istek tüm kurları getirir; varsayılan sorgulama aralığı 45 saniyedir. `GoldApi__MaxRequestsPerRun=0` istek sınırını kaldırır, `GoldApi__EnableAdditionalPairs=false` yalnız altını işler. Kaynak zamanı İstanbul saati olarak yorumlanır ve eski veriler yeniymiş gibi sunulmaz.
 
 `GET /api/v1/public/stores/{slug}/prices` mevcut otomatik has gram satış yayınını döndürür. Çok kalemli `GET /api/v2/public/stores/{slug}/prices` sözleşmesi `/tv` ve `/vitrin` ekranlarına seçili şubenin alış ve satış yönlerini taşır. Panel, şube yetkisiyle manuel fiyat süresi ve kamu kalemi seçimini kaydeder. Ziynet katsayıları, kural onayı ve yönlerin kaynağı [ADR-06](docs/adr/0006-cok-kalemli-kur.md) ve [09 doğrulama ve kabul adımlarında](docs/verification/panel-09.md) kayıtlıdır.
 
@@ -215,6 +215,7 @@ psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/015_cash_count_
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/016_stock_movement_reporting.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/017_workshop.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/018_stock_operations.sql
+psql -X -U bilsoft_migration -d bilsoft_pricing -f db/migrations/019_truncgil_jewellery_quotes.sql
 psql -X -U bilsoft_migration -d bilsoft_pricing -f db/fixtures/001_synthetic_branches.sql
 ```
 

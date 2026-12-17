@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { usePanelBranch } from "../panel-session";
 import styles from "../panel.module.css";
+import market from "./market-management.module.css";
 
 type Rule = { ruleVersion: string; spread: string };
 type Mode = "ready" | "changed" | "confirm";
@@ -144,10 +145,10 @@ export function PriceRule({ onSaved }: { onSaved: () => void }) {
             <div><dt>Kural sürümü</dt><dd data-testid="rule-version">{rule.ruleVersion}</dd></div>
           </dl>
           {branch.canManagePriceRule ? (
-            <form className={styles.ruleForm} onSubmit={save}>
+            <form className={`${styles.ruleForm} ${market.ruleForm}`} onSubmit={save}>
               <div className={styles.spreadField}>
                 <label htmlFor="spread">Yeni makas (%)</label>
-                <input id="spread" inputMode="decimal" maxLength={35} value={draft} disabled={busy}
+                <input id="spread" inputMode="decimal" maxLength={35} value={draft} disabled={busy} aria-describedby={error || message ? "rule-feedback" : undefined}
                   onChange={(event) => setDraft(event.target.value)} />
               </div>
               {mode === "changed" ? (
@@ -164,8 +165,8 @@ export function PriceRule({ onSaved }: { onSaved: () => void }) {
           ) : <p className={styles.hint}>Bu şubede makas kuralını görüntüleyebilirsiniz.</p>}
         </>
       )}
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      {message && <p className={styles.hint} role="status">{message}</p>}
+      {error && <p id="rule-feedback" className={market.ruleError} role="alert">{error}</p>}
+      {!error && message && <p id="rule-feedback" className={market.ruleMessage} role="status">{message}</p>}
       {!rule && !busy && (
         <button className={styles.secondaryButton} type="button"
           onClick={() => { if (lifetime.current) void readRule(lifetime.current.signal, mode !== "ready"); }}>

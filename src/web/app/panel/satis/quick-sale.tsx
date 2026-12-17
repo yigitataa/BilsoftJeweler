@@ -165,7 +165,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
   }, [load]);
 
   useEffect(() => {
-    if (permissions?.canSell && !initialReference) barcodeInput.current?.focus();
+    if (permissions?.canSell && !initialReference) barcodeInput.current?.focus({ preventScroll: true });
   }, [initialReference, permissions]);
 
   const loadCustomers = useCallback(async () => {
@@ -358,7 +358,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
                 saleAttempt.current = null;
                 setNotice(undefined);
                 if (quote?.barcode === line.barcode) setQuote(undefined);
-                barcodeInput.current?.focus();
+                barcodeInput.current?.focus({ preventScroll: true });
               }}>Çıkar</button></td>
           </tr>)}</tbody>
         </table>

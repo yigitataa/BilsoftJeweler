@@ -49,7 +49,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
   function closeMenu() {
     if (!menuOpen) return;
     setMenuOpen(false);
-    menuButton.current?.focus();
+    menuButton.current?.focus({ preventScroll: true });
   }
 
   useEffect(() => {

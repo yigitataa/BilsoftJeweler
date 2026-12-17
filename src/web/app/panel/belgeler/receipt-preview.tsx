@@ -63,11 +63,11 @@ export function ReceiptButton({ id, sale = false, kind, label }: {
   const [opened, setOpened] = useState(false);
   return <>
     <button className={styles.secondaryButton} type="button" onClick={() => setOpened(true)}>{label}</button>
-    {opened && <ReceiptDialog path={`/receipts/${kind ?? (sale ? "sale" : "entry")}/${id}`} close={() => setOpened(false)} />}
+    {opened && <ReceiptDialog custody={Boolean(kind)} path={`/receipts/${kind ?? (sale ? "sale" : "entry")}/${id}`} close={() => setOpened(false)} />}
   </>;
 }
 
-function ReceiptDialog({ path, close }: { path: string; close: () => void }) {
+function ReceiptDialog({ path, close, custody }: { path: string; close: () => void; custody: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const request = useDocumentRequest();
   const [loaded, setLoaded] = useState<Printable>();
@@ -86,16 +86,19 @@ function ReceiptDialog({ path, close }: { path: string; close: () => void }) {
   }, [path, request]);
 
   const setting = loaded && paper[loaded.style.paper];
-  return createPortal(<dialog className={local.dialog} ref={ref} onClose={close} aria-label="Fiş yazdırma önizlemesi">
+  return createPortal(<dialog className={`${local.dialog} ${custody ? "" : `${styles.dialogTheme} ${local.panelPreview}`}`} ref={ref} onClose={close} aria-label="Fiş yazdırma önizlemesi">
     <div className={local.toolbar}>
-      <strong>Fiş yazdırma önizlemesi</strong>
+      <div className={local.previewHeading}>
+        <strong>Fiş yazdırma önizlemesi</strong>
+        {loaded && !custody && <small>{loaded.style.paper === "a4" ? "A4" : loaded.style.paper.replace("mm", " mm")}</small>}
+      </div>
       <div className={local.actions}>
         <button className={styles.primaryButton} type="button" disabled={!loaded} onClick={() => window.print()}>Yazdır</button>
-        <button className={styles.secondaryButton} type="button" onClick={close}>Kapat</button>
+        <button className={styles.secondaryButton} type="button" onClick={() => ref.current?.close()}>Kapat</button>
       </div>
     </div>
-    {error && <p role="alert">{error}</p>}
-    {!error && !loaded && <p role="status">Fiş yükleniyor…</p>}
+    {error && <p className={`${styles.error} ${local.dialogMessage}`} role="alert">{error}</p>}
+    {!error && !loaded && <p className={local.dialogMessage} role="status">Fiş yükleniyor…</p>}
     {loaded && setting && <div className={local.preview}>
       <style>{`@media print { @page { ${setting.page} } .${local.sheet} { max-width: ${setting.width}; } }`}</style>
       <article className={local.sheet} style={{
