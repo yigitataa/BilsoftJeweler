@@ -2,7 +2,24 @@
 
 Yerel iskelet ASP.NET Core 10 API'yi ve Next.js App Router ile TypeScript web uygulamasını içerir. Mimari kararlar [docs/adr](docs/adr) altında, doğrulama kayıtları [docs/verification](docs/verification) altındadır.
 
-Kodu okumak ve düzenlemek için [Kod Haritası ve Düzenleme Rehberi](docs/kod-rehberi.md) ile başla. Fiyatın kaynaktan ekrana izlediği yol, dosyaların görevleri, API sözleşmesi ve hangi düzenleme için hangi testlerin çalıştırılacağı bu rehberde yer alır.
+[Kod atlasını](docs/kod-atlasi/index.html) yerel tarayıcıda açarak dosyaları, satır açıklamalarını ve HTTP uçlarını arayabilirsin. [Özellik ve teknoloji rehberi](docs/kod-atlasi/ozellikler.md) işlem akışlarını ve SignalR dahil alternatifleri karşılaştırır. [İlk fiyat akışının eski rehberi](docs/kod-rehberi.md) önceki tasarımı anlatır.
+
+## Ana veritabanıyla paneli açma
+
+Bu bilgisayarda proje kökünde `./baslat` çalıştır. Komut yerel PostgreSQL kümesini gerekirse başlatır ve `bilsoft_export_20261210` veritabanıyla [paneli](http://127.0.0.1:3000/panel) açar. Panel zaten açıksa bağlantıyı denetleyip adresi yazdırır. Paneli başlatan terminalde Ctrl+C web ve API süreçlerini kapatır. PostgreSQL çalışmaya devam eder.
+
+Terminali kapattıysan yeni bir terminalde proje klasörüne geçip `./durdur` çalıştır. Komut 3000 ve 5080 portlarını kontrol eder. İkisi de boşsa başarıyla çıkar. Bir portu kullanan uygulamanın bu projeye ait olduğunu doğrulayamazsa hata verir.
+
+**Yeniden başlatmak** için `./durdur && ./baslat` çalıştır. Açık panelde `./baslat` yalnızca bağlantıyı kontrol eder. Kapalıyken son derlemeyi açar.
+
+**Kaynak kodu güncellediğinde** proje kökünde aşağıdaki adımları uygula. Yalnızca API değiştiyse npm satırını, yalnızca web değiştiyse dotnet satırını atlayabilirsin. Bağımlılıklar değiştiyse ilgili derlemeden önce web için `npm --prefix src/web ci` çalıştır. .NET derlemesi paketleri otomatik geri yükler. Veritabanı değişiklikleri için ilgili sürümün geçiş adımlarını uygula.
+
+```sh
+./durdur &&
+  dotnet build tests/Bilsoft.Kuyumculuk.PriceTests.csproj -c Release &&
+  npm --prefix src/web run build &&
+  ./baslat
+```
 
 ## Gereksinimler
 
@@ -112,7 +129,7 @@ Hızlı Satış’ta müşteri seçip nakit tutarını sıfır girerek tam veres
 
 `/panel/altin` müşteri hurda alımını, barkodlu takası, fiziksel hurda partilerini ve has gram kasa hareketlerini gösterir. Ürün ve hurda bedeli arasındaki TL farkı yönüne göre kasaya, pozitif fark seçimle satışın carisine yazılır. Yetkili iade, asıl takas üzerinden ürünü stoka döndürür ve eldeki hurda partisini müşteriye çıkarır.
 
-`006_accounts.sql` sonrasında `007_gold_trade.sql` uygulanır. `GoldTrade__PurchasePriceTryPerFineGram` alış referans fiyatıdır. İşlemde kullanılan fiyat ve müşteriyle anlaşılan bedel ayrı saklanır. Sentetik manuel ortam referans olarak **800,00 TL / has g** kullanır. [08 manuel kabul ve doğrulama](docs/verification/panel-08.md#manuel-kabul)
+`006_accounts.sql` sonrasında `007_gold_trade.sql` uygulanır. Hurda alımı ve takas, şubenin Fiyatlar ekranındaki güncel Has Gram Altın alış kurunu kullanır. Kur bayatsa yeni işlem için güncel kur veya süreli manuel alış fiyatı gerekir. İşlemde kullanılan fiyat ve müşteriyle anlaşılan bedel ayrı saklanır. Sentetik manuel ortam referans olarak **800,00 TL / has g** kullanır. [08 manuel kabul ve doğrulama](docs/verification/panel-08.md#manuel-kabul)
 
 
 

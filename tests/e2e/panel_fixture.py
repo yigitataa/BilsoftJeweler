@@ -286,7 +286,6 @@ def panel_fixture(directory, web_server, *, production_api=False, ports=None, ma
         with PanelProvider(directory, web_origin, short_lifetime=20 if ports else 8,
                            roles=roles or store_day, store_day=store_day, demo_login=demo_login).serve() as provider:
             db.env.update(
-                GoldTrade__PurchasePriceTryPerFineGram="800.00",
                 PanelFixture__Issuer=provider.issuer,
                 PanelFixture__SigningKey=base64.b64encode(provider.key).decode(),
                 PanelFixture__ApiUrl=f"http://127.0.0.1:{api_port}",
@@ -309,12 +308,24 @@ def panel_fixture(directory, web_server, *, production_api=False, ports=None, ma
             }
             if not store_day:
                 web_env["NODE_EXTRA_CA_CERTS"] = str(provider.cert)
+            if not market:
+                refresh_gold_buy(db)
             with db.api(panel_fixture=not production_api) as (api, _), web_server(
                 directory, api, port=web_port, extra_env=web_env
             ) as web:
                 yield db, provider, api, web
     finally:
         db.control("stop", check=False)
+
+
+def refresh_gold_buy(db):
+    db.sql("""
+        INSERT INTO pricing.market_quote (branch_id, symbol, direction, amount, observed_at, received_at)
+        VALUES (1, 'XAU_FINE_GRAM', 'BUY', 800, now(), now())
+        ON CONFLICT (branch_id, symbol, direction) DO UPDATE
+        SET observed_at = EXCLUDED.observed_at, received_at = EXCLUDED.received_at,
+            version = market_quote.version + 1
+        """, role="bilsoft_migration")
 
 
 def refresh_commerce_rates(db):
@@ -330,6 +341,8 @@ def refresh_commerce_rates(db):
 
 
 def refresh_manual_rates(db, market=False, payments=False):
+    if not market:
+        refresh_gold_buy(db)
     if payments:
         refresh_commerce_rates(db)
     branches = ((BUSINESS_A, 1, 5000), (BUSINESS_B, 2, 6000))

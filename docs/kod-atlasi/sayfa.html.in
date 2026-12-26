@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bilsoft Kuyumculuk · Kod atlası</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#202b2c;background:#fbfaf6;font:16px/1.62 system-ui,sans-serif;--green:#115c50;--line:#dfdfd6;--gold:#965413}a{color:var(--green);text-decoration-thickness:1px;text-underline-offset:3px}a:hover{color:#9c4f0b}h1,h2,h3,p{margin:0 0 16px}h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.16;letter-spacing:-.025em}h1{font-size:clamp(31px,3.5vw,54px)}h2{font-size:28px;margin-top:35px}h3{font-size:17px}small,.meta{font-size:13px;color:#536360}b,strong{font-weight:650}code,.mono{font:13px/1.65 ui-monospace,Menlo,Consolas,monospace}code{background:#edeee8;padding:2px 4px;border-radius:3px}aside{position:fixed;inset:0 auto 0 0;width:286px;overflow:auto;background:#102e2c;color:#faefce;padding:26px 18px}aside a{color:#e1e9e5;display:block;text-decoration:none;border-radius:5px;font-size:14px;line-height:1.35;padding:9px}aside a:hover,aside a.active{color:white;background:#23514b}aside span{font:12px monospace;color:#e1ba76;padding-right:10px}aside nav a{display:flex}aside small{display:block;color:#ebc882;font-size:10px;letter-spacing:2px;text-transform:uppercase;margin:23px 9px 9px}#logo{font:24px Georgia;color:#fff2d3;padding-bottom:15px}#logo i{color:#dfb77b}input,button,select{font:inherit;border:1px solid #c4cfc7;border-radius:6px;padding:9px 11px;background:white;color:inherit;min-width:0}button{cursor:pointer}button:hover{background:#e5f1eb}#q{width:100%;color:#203b35;font-size:14px;margin:8px 0 12px}main{margin-left:286px;padding:44px clamp(22px,4vw,75px);overflow-wrap:anywhere}article{max-width:850px}article p{margin-bottom:21px;line-height:1.78}article strong{color:#105548}.label{color:var(--gold);font-size:11px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;margin-bottom:12px}.lead{max-width:750px;font-size:18px;color:#485a54}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}.chapter{display:flex;align-items:baseline;gap:15px;padding:16px 0;border-top:1px solid var(--line);text-decoration:none;font-weight:600}.chapter span{color:var(--gold);font:14px monospace}.panel{background:#eaf0e9;border-left:3px solid #317564;padding:20px;margin:26px 0}.panel p:last-child{margin:0}.entry{padding:13px 0;border-top:1px solid var(--line)}.entry a{font-weight:600}.entry div{font-size:14px}summary{cursor:pointer;font-weight:600;padding:10px 0}details{border-top:1px solid var(--line)}.controls{display:flex;flex-wrap:wrap;gap:8px;font-size:14px;margin:16px 0;align-items:center}.controls>*{max-width:100%}.controls select{flex:1;min-width:160px}.controls input{width:110px}.tools{position:sticky;top:0;z-index:1;background:#fbfaf6;padding:6px 0;border-bottom:2px solid #155b4e}.tools .controls{margin:6px 0}.row,.head{display:grid;grid-template-columns:48px minmax(0,1.25fr) minmax(0,1fr);font-size:14px}.head{font-size:12px;font-weight:650;color:#516561}.row{border-bottom:1px solid #e8e8de}.row>*{padding:8px}.row pre{margin:0;white-space:pre-wrap;tab-size:2;color:#153e39;background:#f2f4ee}.row .num{text-align:right;font:12px/1.8 monospace;color:#738078;text-decoration:none}.row .note{padding-left:15px}.row:hover>*{background:#ebf3e8}.row.target>*{background:#f9e5b8;color:#403521}.row.empty>*{padding-block:1px;color:#858b81;font-size:11px}.hide .empty{display:none}.row{scroll-margin-top:142px}.section-link{font-size:13px;font-weight:600}.tag{display:inline-block;width:60px;color:#96490a;font:bold 13px monospace}.fileTitle{font:500 clamp(22px,2.65vw,36px)/1.27 ui-monospace,monospace}.tip{font-size:14px;padding:15px 0;color:#546461}#mob{display:none}.search{display:block;border-top:1px solid var(--line);text-decoration:none;padding:11px 0}.search span{display:block;color:#3e4845;font:13px/1.6 monospace}mark{background:#f7da9c}footer{border-top:1px solid var(--line);margin-top:42px;padding:15px 0;color:#69756d;font-size:12px}
+@media(max-width:970px){aside{position:static;width:auto;padding:13px 18px}#mob{display:block;float:right;color:#153e39;padding:5px 10px}#logo{font-size:21px;padding:5px 0}aside:not(.open) #menu{display:none}#q{margin-bottom:0}main{margin:0;padding:24px 16px}.grid{grid-template-columns:1fr}}
+@media(max-width:700px){.row{grid-template-columns:36px minmax(0,1fr);scroll-margin-top:175px}.row .note{grid-column:2;padding:6px 8px 13px}.head{display:none}.row.empty .note{display:none}.tools .controls{font-size:13px}.tools button,.tools input,.tools select{padding:7px}.tools select{max-width:100%}.mono{font-size:12px}}
+@media print{aside,.tools,.controls,footer{display:none}main{margin:0;padding:0}.row{break-inside:avoid}.row pre{font-size:9pt}.row .note{font-size:10pt}a{color:inherit}}
+.row pre a{text-decoration:underline dotted #438777;text-underline-offset:3px}aside nav .chapter{border:0;padding:9px;gap:2px;font-weight:450}aside nav .chapter span{color:#eac286;font-size:12px}
+</style>
+<aside><button id="mob" aria-expanded="false">Menü</button><a id="logo" href="#home">Bilsoft <i>/</i> Kod atlası</a>
+<form id="find"><input id="q" type="search" aria-label="Atlası ara" placeholder="Dosya, kod veya konu ara ↵"></form>
+<div id="menu"><a href="#files">Dosya dizini</a><a href="#api">HTTP uçları</a><a href="#cases">Test senaryoları</a><a href="#c6">SignalR karşılaştırması ↗</a>
+<small>Özellikler</small><nav></nav></div></aside>
+<main><div id="view"></div><footer></footer></main>
+<script id="data" type="application/json">@@DATA@@</script>
+<script>
+const $=s=>document.querySelector(s), {sections:S,files:F,routes:R,cases:C,version:V}=JSON.parse($('#data').textContent)
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const norm=s=>s.toLowerCase().replaceAll('ı','i').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+const num=n=>n.toLocaleString('tr-TR'), label=s=>`<div class="label">${esc(s)}</div>`
+const defs=new Map()
+F.forEach((f,i)=>f.symbols.forEach(([n,key])=>{
+ if(defs.has(key))defs.set(key,null)
+ else if(key.length>4)defs.set(key,[i,n])
+}))
+function annotated(s,i,n){
+ return s.split(/(\b[A-Za-z_]\w{4,}\b)/g).map(t=>{
+  const hit=defs.get(t)
+  return hit&&!(hit[0]===i&&hit[1]===n)?link(hit[0],hit[1],t):esc(t)
+ }).join('')
+}
+const name=f=>f.path.split('/').pop(), count=F.reduce((a,f)=>a+f.code.length,0)
+const chapter=n=>`<a class="section-link" href="#c${n}">${esc(S[n][0])}</a>`
+const link=(i,n=0,t='')=>`<a href="#f${i}${n?'L'+n:''}">${esc(t||F[i].path)}</a>`
+const file=(t,n=0)=>{const i=F.findIndex(f=>name(f)===t);return i<0?`<code>${esc(t)}</code>`:link(i,n,t)}
+const rich=s=>esc(s).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\x60([^\x60]+)\x60/g,(_,t)=>file(t)).replace(/\[([^\]]+)\]\((https:\/\/[^)]+)\)/g,'<a target="_blank" rel="noreferrer" href="$2">$1 ↗</a>')
+const titles=S.map((a,n)=>n?`<a class="chapter" href="#c${n}"><span>${String(n).padStart(2,'0')}</span>${esc(a[0])}</a>`:'').join('')
+const side=$('aside'), view=$('#view'), q=$('#q')
+$('nav').innerHTML=titles
+$('footer').textContent='Bilsoft Kuyumculuk  /  Kaynak sürümü '+V+'  /  Çevrimdışı başvuru'
+function mobile(open){side.classList.toggle('open',open);$('#mob').setAttribute('aria-expanded',open)}
+$('#mob').onclick=()=>mobile(!side.classList.contains('open'))
+function home(){
+view.innerHTML=label('Bilsoft Kuyumculuk   /   Geliştirici rehberi')+`<h1>Kodun izini sür</h1>
+<p class="lead">${F.length} dosya, ${num(count)} satır ve ${S.length-1} özellik bölümü. Önce işlem akışını oku, sonra ilgili dosyada kodla açıklamayı karşılaştır.</p>
+<div class="panel"><h3>İlk okuma için üç rota</h3>
+<p><b>5.001 TL neden 5.055 TL olur?</b><br>${file('PriceCalculator.cs',19)} → ${file('PriceUnitTests.cs',17)} → ${chapter(4)}</p>
+<p><b>Fiyat ne zaman ekrana düşer?</b><br>${file('GoldApiFeed.cs')} → ${file('PostgresMarketStore.cs')} → ${file('use-market-prices.ts')} → ${chapter(6)}</p>
+<p><b>Aynı satış iki defa gönderilirse ne olur?</b><br>${file('quick-sale.tsx')} → ${file('SaleStore.cs',83)} → ${file('postgres_sales.py')} → ${chapter(10)}</p></div>
+<h2>Özellikler ve alternatifler</h2><div class="grid">${titles}</div>
+<h2>Nasıl okunur?</h2><article><p>Arama alanına bir dosya adı, yöntem, hata kodu veya teknoloji yazıp Enter'a bas. Dosyada satır numarası kalıcı bağlantıdır. Tarayıcının yazdır komutu açık bölümü yazdırır.</p>
+<p>Özellik metinleri kod ve mimari kararlar okunarak yazıldı. Gerekçeler, kayıtlarda açıkça belirtilmeyen yerlerde tasarım yorumudur. Teknoloji seçenekleri değerlendirme önerileridir. Test bağlantıları senaryoya götürür, çalışma sonucu bildirmez.</p>
+<p>Satır notları iş kurallarına özel açıklamalar ve dil kalıplarıyla otomatik eşleştirildi. Çok satırlı ifadeleri çevresindeki blokla oku. Bir satırın açıklaması o satırın baskın işlemini özetler. Özellikle iç içe SQL, JSX ve test verilerinde yorum eksik veya hatalı olabilir.</p>
+<p>Git'teki uygulama, test, betik, SQL, örnek CSV ve yapılandırma dosyaları kapsanır. Boş satırlar, yorumlar ve paket kilitleri dahildir. .env.example değerleri maskelidir. Yerel sır dosyaları, bağımlılık dizinleri, derleme çıktıları, fontlar, geçmiş kanıtlar ve rehberin kendi üretim araçları dahil değildir.</p></article>`}
+function entry(f,i){return `<div class="entry">${link(i)} <small>· ${num(f.code.length)} satır</small><div>${esc(f.info)}</div></div>`}
+function entries(filter){return F.map((f,i)=>filter(f)?entry(f,i):'').join('')}
+function cases(filter){
+return C.filter(([i,n,key,t])=>filter(F[i],key,t)).map(([i,n,key,t])=>`<div class="entry">${link(i,n,key)} <small>· ${esc(name(F[i]))} / ${n}</small><div>${esc(t)}</div></div>`).join('')
+}
+function scenarios(){
+view.innerHTML=label('Test dosyalarından  /  '+C.length+' örnek')+`<h1>Test senaryoları</h1><p>Kimlikleri kaynakta açıkça yazılan örneklerden seçildi. Bağlantılar testin beklediği davranışa gider. Çalıştırma sonucu içermez.</p><div class="controls"><input type="search" id="filter" style="width:400px" placeholder="Örneğin U-05 veya sepet" aria-label="Senaryoları süz"></div><div id="list"></div>`
+function show(){let k=norm($('#filter').value);$('#list').innerHTML=cases((f,key,t)=>norm(f.path+' '+key+' '+t).includes(k))||'Eşleşme yok.'}
+$('#filter').oninput=show;show()}
+function section(n){
+const a=S[n], extra={8:['inventory_screens.mjs','postgres_inventory.py'],4:['postgres_market.py'],10:['postgres_trade_documents.py','postgres_commerce_payments.py'],6:['market_screens.mjs'],17:['rehearse.py']}[n]||[]
+view.innerHTML=label('Özellik  /  '+n+'  ·  '+(S.length-1))+`<h1>${esc(a[0])}</h1><article>${a.slice(1).map(t=>'<p>'+rich(t)+'</p>').join('')}</article>
+<h2>İlgili dosyalar</h2>${entries(f=>f.area===n&&!f.path.startsWith('tests/'))}
+<h2>Test ve senaryo dosyaları</h2>
+<details><summary>İlgili testlerde beklenen davranışlar</summary>${cases(f=>f.area===n||extra.includes(name(f)))||'Bu bölümün senaryoları için aşağıdaki test dosyalarını aç.'}</details>${entries(f=>f.path.startsWith('tests/')&&(f.area===n||extra.includes(name(f))))}
+<div class="controls">${n>1?chapter(n-1)+' · ':''}${n<S.length-1?chapter(n+1):''}</div>`}
+function directory(api){
+view.innerHTML=label(api?'ASP.NET Core  /  '+R.length+' kod eşlemesi':'Kaynak ağacı  /  '+F.length+' dosya')+`<h1>${api?'HTTP uçları':'Dosya dizini'}</h1>${api?'<p>Yöntem ve tam yol, kayıt satırına gider. V1 fiyat yolu test ve normal çalışma dallarında ayrı tanımlanır.</p>':''}<div class="controls"><input type="search" id="filter" style="width:350px" placeholder="${api?'Yöntem veya yol':'Dosya yolu veya görev'}" aria-label="Listeyi süz"></div><div id="list"></div>`
+function show(){let term=norm($('#filter').value);$('#list').innerHTML=(api?R.filter(([v,p])=>norm(v+' '+p).includes(term)).map(([v,p,i,n])=>`<div class="entry mono"><span class="tag">${v}</span>${link(i,n,p)} <small>· ${esc(name(F[i]))} ${n}</small></div>`).join(''):entries(f=>norm(f.path+' '+f.info).includes(term)))||'Eşleşme yok.'}
+$('#filter').oninput=show;show()}
+function showFile(i,line){
+const f=F[i], symbols=f.symbols
+view.innerHTML=chapter(f.area)+`<h1 class="fileTitle">${esc(f.path)}</h1><p class="lead">${esc(f.info)}</p>
+<details><summary>Neden böyle çalışıyor? · Alternatifler ve testler</summary><article>${S[f.area].slice(1).map(t=>'<p>'+rich(t)+'</p>').join('')}</article>${chapter(f.area)} · İlgili dosyaları ve testleri aç</details>
+<div class="tip">${num(f.code.length)} satır · ${symbols.length} listelenen bildirim · Altı çizili adlar, dizinde tek bir tanımı olan sözcüklerle eşleşir. Satır notları kural tabanlıdır. Çok satırlı işlemlerde komşu satırları da oku.</div>
+<div class="tools"><form class="controls" id="jump"><select id="symbols" ${symbols.length?'':'hidden'} aria-label="Bildirime git"><option value="">İşlev veya tanım seç</option>${symbols.map(([n,t])=>`<option value="${n}">${n} · ${esc(t)}</option>`).join('')}</select>
+<input type="number" min="1" max="${f.code.length}" required id="ln" placeholder="Satır" aria-label="Satır numarası" value="${line||''}"><button>Git</button><button type="button" id="top">Başa dön</button></form>
+<div class="head"><div>No</div><div>Kaynak kod</div><div>Satır açıklaması</div></div></div>
+<div id="rows">${f.code.map((s,k)=>`<div class="row${s.trim()?'':' empty'}" id="L${k+1}"><a class="num" href="#f${i}L${k+1}">${k+1}</a><pre class="mono" dir="ltr">${annotated(s,i,k+1)}</pre><div class="note">${esc(f.notes[k])}</div></div>`).join('')}</div>`
+function jump(n){let row=$('#L'+n);if(row){row.classList.add('target');row.scrollIntoView({block:'center'})}}
+function go(n){if(n){location.hash='f'+i+'L'+n;jump(n)}}
+$('#symbols').onchange=e=>go(e.target.value)
+$('#top').onclick=()=>{location.hash='f'+i;window.scrollTo(0,0)}
+$('#jump').onsubmit=e=>{e.preventDefault();go(Number($('#ln').value))}
+if(line)jump(line)}
+function search(text){
+q.value=text
+const key=norm(text), has=x=>norm(x).includes(key), matches=[]
+const topics=S.map((a,n)=>n&&has(a.join(' '))?chapter(n):'').filter(Boolean)
+const files=entries(f=>has(f.path+' '+f.info))
+F.forEach((f,i)=>f.code.forEach((s,k)=>{if(has(s)||has(f.notes[k]))matches.push([i,k,has(s)?s:f.notes[k]])}))
+view.innerHTML=label('Atlas genelinde arama')+`<h1>“${esc(text)}”</h1>${topics.join(' · ')}${files?'<h2>Dosyalar</h2>'+files:''}<h2>${num(matches.length)} satır</h2><div id="hits"></div><button id="more">Sonraki sonuçlar</button>`
+let offset=0
+function more(){
+$('#hits').insertAdjacentHTML('beforeend',matches.slice(offset,offset+80).map(([i,k,s])=>`<a class="search" href="#f${i}L${k+1}">${esc(F[i].path)} · ${k+1}<span>${esc(s)}</span></a>`).join(''))
+offset+=80;$('#more').hidden=offset>=matches.length}
+$('#more').onclick=more;more()}
+function render(){
+const h=location.hash.slice(1), f=/^f(\d+)(?:L(\d+))?$/.exec(h), c=/^c(\d+)$/.exec(h)
+mobile(false);window.scrollTo(0,0)
+document.querySelectorAll('aside a').forEach(a=>a.classList.toggle('active',a.hash==='#'+h))
+if(c&&S[+c[1]]&&+c[1])section(+c[1])
+else if(f&&F[+f[1]])showFile(+f[1],+f[2]||0)
+else if(h==='cases')scenarios()
+else if(h==='api'||h==='files')directory(h==='api')
+else if(h.startsWith('search=')){try{search(decodeURIComponent(h.slice(7)))}catch{home()}}
+else home()
+document.title=$('h1').textContent+' · Bilsoft Kod Atlası'
+}
+$('#find').onsubmit=e=>{e.preventDefault();const h=q.value.trim()?'search='+encodeURIComponent(q.value.trim()):'files';if(location.hash==='#'+h)render();else location.hash=h}
+window.addEventListener('hashchange',render);render()
+</script></html>

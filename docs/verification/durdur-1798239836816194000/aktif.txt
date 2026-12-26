@@ -1,0 +1,28 @@
+D[aktif] Geçti beklenen (exit, sinyal)=(0, '101 2\n') gözlenen=(0, '101 2\n') ./durdur aktif 0.082433s Darwin arm64 Python 3.9.6 izole simülasyon /Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/durdur-1798239836816194000/aktif.txt
+3000: önceki Bilsoft başlatıcısı kapatılıyor (PID 101).
+127.0.0.1:3000 boş ve kullanıma hazır.
+127.0.0.1:5080 boş ve kullanıma hazır.
+Panel ve API kapalı.
+python3: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+baslat 93a94905d487d55615ba1d4330c444a00a9f0a7dc2a3b2be652393f53aeb1703
+durdur 8debaff173957c0b5930bb31fa86dd243a0683c0acf1c6ee93b1608422ebbbef
+scripts/local_ports.py 3cf68038c59fc4521acd03771ce18b75b66c9f0c6e09806493985161f7fc33dd
+README.md 78d0f556868886b2093c9ae328dbd6303a7a44828690adc40bcc52f691de2530
+import os, subprocess, sys
+from pathlib import Path
+root=Path.cwd()
+mode=sys.argv[1]
+def run(args, **kwargs):
+    out=''
+    if args[0]=='ps':
+        pid=args[2]
+        out={'ppid=':'101','lstart=':'stable','command=':{'101':'python3 -B ./baslat','102':'next-server (v16)','103':'other' if mode=='yabanci' else f'dotnet {root}/tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll panel-auth-host'}[pid]}[args[-1]]
+    elif '-d' in args:
+        out='n'+str(root/'src/web' if args[3]=='102' else root)
+    elif mode!='kapali' and not (root/'signal').exists():
+        out='102' if '-iTCP:3000' in args else '103'
+    return subprocess.CompletedProcess(args,0,out,'')
+subprocess.run=run
+os.kill=lambda pid,sig: (root/'signal').open('a').write(f'{pid} {int(sig)}\n')
+import socket
+socket.socket.bind=lambda *args: None

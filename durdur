@@ -1,0 +1,15 @@
+#!/usr/bin/env -S python3 -B
+"""Bu projeye ait yerel paneli ve API'yi kapatır."""
+from pathlib import Path
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "scripts"))
+from local_ports import API_PORT, WEB_PORT, PortConflict, prepare_ports
+
+if __name__ == "__main__":
+    try:
+        prepare_ports((WEB_PORT, API_PORT))
+    except (PortConflict, OSError, subprocess.SubprocessError) as error:
+        sys.exit(f"Kapatma tamamlanamadı: {error}")
+    print("Panel ve API kapalı.")

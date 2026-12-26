@@ -1,0 +1,10 @@
+KOD-03[1366x900] · Bloke · Deneme 1
+Beklenen → Çevrimdışı arama, bölüm, dosya, bildirim, satır ve HTTP geçişleri çalışmalı, yatay taşma olmamalı.
+Gözlenen → Tarayıcı başlatma izni engellendi. [pid=89245][err] [1225/150458.751579:FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed: kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.89245: Permission denied (1100) [2m  - [pid=89245][err] [1225/150458.751579:FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed: kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRen
+Komut → node docs/kod-atlasi/tarayici.mjs 1366 artifacts/kod-atlasi/1366-deneme-1.png
+Çıkış kodu → 1
+Süre → 0.645 s
+Zaman → 2026-12-25T15:04:58.967379+03:00
+Ortam → macOS-27.3-arm64-arm-64bit · Python 3.9.6 · Node v22.23.2
+Depo → 5c068d616c2d99ef2e23e80cb3402fdb4eea5739 + docs/kod-atlasi dosya içerikleri SHA256 5d747d5404d41aef2f54d72e491f435e9eb88aa1f2df2c1f61192facd148efd0
+Kanıt → docs/verification/kod-atlasi/KOD-03[1366x900]-deneme-1.log

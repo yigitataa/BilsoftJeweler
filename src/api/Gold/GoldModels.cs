@@ -3,12 +3,6 @@ using Bilsoft.Kuyumculuk.Api.Cash;
 
 namespace Bilsoft.Kuyumculuk.Api.Gold;
 
-internal sealed record GoldPurchasePrice(decimal? PerFineGram)
-{
-    internal static GoldPurchasePrice Read(string? setting) =>
-        new(CashAmounts.TryRead(setting, allowZero: false, out var price) ? price : null);
-}
-
 internal sealed record GoldWeighing(Guid CustomerId, decimal PhysicalGrams, decimal MetalGrams, short Fineness, decimal AgreedAmount)
 {
     public decimal FineGrams => MetalGrams * Fineness / 1000m;

@@ -1,0 +1,220 @@
+# 1
+Program.cs Argümanlara göre HTTP sunucusunu veya pricing operatörünü çalıştırır.
+ApiApplication.cs Ayarlara göre JWT, saat, veri kaynağı ve arka plan hizmetlerini bağlar. Canlılık ve hazırlık uçlarını ayırır.
+DatabaseCommands.cs SQL parametrelerini sırayla ekler ve işlem yerelinde aktör ile şube bağlamını kurar.
+Bilsoft.Kuyumculuk.Api.csproj Web SDK'sını, Npgsql ve JWT bağımlılıklarını seçer. Testlere iç üyeleri açar.
+roles.sql Şema değişikliklerini yapan rolle çalışan API rolünü ayırır.
+001_pricing.sql İlk şube, kur, makas ve güncel yayın ilişkilerini kurar.
+001_synthetic_branches.sql İzolasyon ve kur denemeleri için yapay şubeleri hazırlar.
+.env.example Yerel sunucu, kimlik ve fiyat seçeneklerinin adlarını gösterir. Tüm değerler bu görünümde gizlenir.
+.gitignore Derleme artıkları, yerel ayarlar ve kanıtların kaynak takibine karışmasını önler.
+.nvmrc Web araçlarının beklediği Node sürümünü belirtir.
+.npmrc Node ve npm sürüm uyuşmazlığında kurulumu durdurur.
+global.json Derlemede kullanılacak .NET SDK sürümünü ve sürüm geçişini belirler.
+package.json Next komutlarını, React çalışma zamanı ve test bağımlılıklarını bildirir.
+tsconfig.json Next uygulamasının TypeScript denetim ve modül çözümleme seçeneklerini belirler.
+package-lock.json npm'in çözdüğü sürüm ağacını ve paket bütünlük değerlerini sabitler.
+packages.lock.json NuGet'in proje için seçtiği doğrudan ve dolaylı bağımlılıkları kaydeder.
+live.test.mjs Çalışan API'nin canlılık yanıtını denetler.
+# 2
+panel-session.tsx Oturum, şube seçimi, menü odağı ve sekmeler arası çıkış davranışını koordine eder.
+panel-auth.ts OIDC yönlendirmesini, kod değişimini, çerezleri ve özel API isteklerini sunucu tarafında yürütür.
+panel-nav.tsx İşlem, stok, rapor ve ayar bağlantılarını erişime ve geçerli yola göre sunar.
+panel-brand.tsx Ana sayfa ile panelde kullanılan dekoratif işareti oluşturur.
+panel-sign-in.tsx Giriş, bekleme ve hata hallerini gösterir. Demo biçiminde oturum formu sunar.
+gold-background.tsx Tuval üzerinde ışık şeritleri ve parçacıklar çizer. Çizim yoğunluğunu görünüm boyutuna uyarlar.
+panel-components.tsx Sayfa başlığı, açıklama ve isteğe bağlı işlemleri ortak düzene yerleştirir.
+decimal-text.ts Noktalı tutar metnini büyük tam sayıları koruyarak virgüllü ve birimli gösterime çevirir.
+PanelAuthenticationFixture.cs Kimlik ve oturum testleri için API doğrulama ortamını yapılandırır.
+home.test.mjs Web uygulamasının giriş sayfasını HTTP üzerinden denetler.
+panel_login_screens.mjs Giriş ekranını ve kullanıcı etkileşimlerini farklı görünüm koşullarında sınar.
+panel_access.mjs Panel oturumu ve makas yazımlarında kullanıcı, şube ve hata senaryolarını sınar.
+panel_screens.mjs Tarayıcıda panel görünümünü ve oturum akışını denetler.
+panel_sign_in.mjs Diğer ekran testleri için ortak giriş etkileşimini tanımlar.
+panel_fixture.py Yerel kimlik sağlayıcısı, sentetik roller ve panel test ortamını koordine eder.
+# 3
+bootstrap_business_admin.sql İşletme ve doğrulanmış özneyle ilk yönetici kurulum işlevini çağırır.
+002_branch_authorization.sql Şube üyeliği, fiyat yönetim izni ve kural değişikliği denetimi için zemini kurar.
+009_user_access.sql Tarihsel kullanıcı, davet, şube rolü ve üyelik aktarımı modelini oluşturur. Devamı 010'dadır.
+010_single_business_admin.sql Yönetici atama ve devre dışı bırakmayı yeniden tanımlar. Önceki rol tablosunu kaldırır.
+AccessEndpoints.cs Yetki kapsamı, dizin ve sürümlü erişim değişikliği sonuçlarını HTTP'ye çevirir.
+AccessStore.cs Oturum öznesiyle access_admin işlevlerini çağırıp JSON sonuçlarını okur.
+BranchEndpoints.cs Doğrulanan kullanıcıya açık şubeleri listeler.
+user-directory.tsx İşletme dizinini ve kullanıcı yetkisi değişikliklerini yönetir.
+PriceAuthorizationTests.cs Yönetim istekleri ve yetkisiz erişimin HTTP sonuçlarını karşılaştırır.
+branch_memberships.sql Entegrasyon ortamında kullanıcılarla şube izinlerini eşler.
+role_screens.mjs Erişime göre açılan panel bölümlerini tarayıcıda kontrol eder.
+postgres_access.py PostgreSQL kullanıcı erişimi, yönetici geçişleri ve üyelik etkilerini sınar.
+# 4
+GoldApiFeed.cs Trunçgil'in JSON akışını Türkçe sayı ve kaynak zamanı kurallarıyla işler.
+GoldApiSettings.cs Hedef işletme, şube, yenileme sıklığı, deneme limiti ve ek parite anahtarını doğrular.
+PricingOperator.cs Komut satırındaki rate ve rule girdilerini JSON sonuca ve süreç çıkış koduna dönüştürür.
+DemoPriceStore.cs Testlerde geçerli son yayını ve sürümünü bellekte tutar.
+DemoRateProvider.cs Sentetik gözleme teslim anını ekler ve bellek deposunun kabul sonucunu döndürür.
+PostgresPriceStore.cs Hazırlık, üyelik, kural değişimi ve has gram yayını için SQL işlemlerini yürütür.
+PriceCalculator.cs Birimi ve pozitifliği sınayıp makaslı fiyatı beş TL'nin üst katına tamamlar.
+PricePresentation.cs Kaynak yaşına göre v1 yayın durumunu ve kültürden bağımsız tutarı üretir.
+PriceResponse.cs V1 kamu yanıtının saat ve fiyat alanlarını tanımlar.
+PriceRuleEndpoints.cs Özel makas okuma ve güncelleme isteğini sürüm kontrollü depo çağrısına çevirir.
+price-rule.tsx Makas değerini yükler, düzenler ve çakışma durumunu kullanıcıya bildirir.
+PriceUnitTests.cs Fiyat hesaplama, teslim sırası ve güncellik sınırları için örnekler çalıştırır.
+PriceApiTests.cs Fiyat sözleşmesini HTTP durumu ve JSON alanları üzerinden kontrol eder.
+GoldApiFixture.cs Eski sağlayıcı senaryoları için dış HTTP aktarımını test verisiyle kurar.
+postgres_pricing.py Geçici PostgreSQL kümesini, şema adımlarını, API sürecini ve fiyat testlerini yönetir.
+# 5
+008_market_prices.sql Yönlü kotasyonları, manuel fiyat geçmişini ve kamu seçimlerini saklar.
+019_truncgil_jewellery_quotes.sql Doğrudan ziynet kotasyonlarını izinli sembol ve yön kısıtına ekler.
+MarketEndpoints.cs Kamu v2, özel liste, manuel fiyat ve sembol seçimi yollarını kaydeder.
+MarketPrices.cs Sembol, yön, birim, geçerlilik ve ziynet türetme kurallarını tek yerde tutar.
+PostgresMarketStore.cs Otomatik, türetilmiş ve manuel satırları birleştirir. Şube seçimlerini sürümlü yazar.
+market-management.tsx Manuel fiyat süresini, gerekçesini ve ekranlarda görünen kalem seçimini düzenler.
+prices.tsx Şube fiyatlarını yönetim bilgisiyle yükleyip makas ve yayın bileşenlerine dağıtır.
+MarketProviderFixture.cs Birden çok fiyat için sağlayıcı yanıtlarını test ortamında taklit eder.
+market_screens.mjs Fiyat yönetimi ile kamu ekranı arasındaki etkileşimi sınar.
+postgres_market.py Kalem seçimi ve fiyat kaynağı değişimlerini API ve veritabanında kontrol eder.
+live_market_acceptance.py Canlı fiyat kabulü için yapılandırma ve gelen piyasa verisini denetler.
+# 6
+public-price-proxy.ts Kamu fiyat isteklerini doğru API sürümüne iletir, erişim hatasını web yanıtına çevirir.
+use-market-prices.ts Yanıtı doğrular, eski okuma yarışlarını eler, yerel zamanlayıcıyla fiyatları yaşlandırır ve alış/satışı gruplar.
+price-display.tsx TV fiyat panosu, ürün ilanı ve kayan vitrin şeridini aynı yayından oluşturur.
+gold-art.tsx Sembolün ürün görselini SVG çizimleriyle üretir.
+price-presentation.ts Güncellik kodlarını ve kaynak zamanını Türkçe gösterime taşır.
+price_screens.mjs Ekranda fiyat, bağlantı ve zaman değişimlerini tarayıcıdan gözlemler.
+oled_screens.mjs Sentetik fiyatlarla fiyat ekranlarının görsel davranışını sınar.
+run_price_screens.py Ekran testlerinin hizmetlerini, tarayıcıyı ve kanıt dizinini hazırlar.
+# 7
+003_inventory.sql Kart, fiziksel parça, üretilen has gram ve stok hareketini ilişkilendirir.
+InventoryEndpoints.cs SKU, barkod ve ağırlık girişlerini denetleyip kart ve teslim uçlarını bağlar.
+InventoryStore.cs Şube kapsamında kart oluşturma, tekil parça kabulü ve barkod sorgusu yapar.
+inventory.tsx Stok arama, kart açma, parça teslimi, etiket ve TV düzenleme ekranlarını koordine eder.
+code128.ts Barkodu kontrol simgesi ve sessiz alan dahil çizgi koordinatlarına çevirir.
+stock-label.tsx Fiziksel parçanın kimliğini ve barkodunu yazdırılacak etikete yerleştirir.
+inventory_screens.mjs Kart ve parça işlemlerini panelde uygular, etiket ve görünümü denetler.
+postgres_inventory.py Stok girişleri, izinler ve fiziksel parça kayıtlarını karşılaştırır.
+# 8
+020_tv_products.sql Fotoğrafları sürümlü saklar ve satılabilir ürünleri kamuya açan işlevi tanımlar.
+TvProducts.cs Fotoğraf girişini sınırlar. Yetkili ayar kaydını, kamu listesini ve JPEG cevabını yönetir.
+tv-products.ts TV listesini yeniler ve ürün açıları arasında döner. Ağ hatasında ilanı kaldırır.
+tv-editor.tsx Fotoğrafları tuvalde küçültüp JPEG'e çevirir ve düzenlenen sürümle kaydeder.
+# 9
+004_cash_register.sql İş günü ve hareket kayıtlarının şube ve izin kurallarını oluşturur.
+011_cash_reopening.sql Önceki kapanışın izini tutarak günün yeniden açılmasını sağlar.
+015_cash_count_confirmation.sql Sayılan ve beklenen tutarların farklı olabildiği kapanışı destekler.
+CashAmounts.cs Para metni doğrulaması, biçimleme ve İstanbul iş günü hesabını paylaşır.
+CashEndpoints.cs Açma, hareket, kapanış ve yeniden açılış isteklerini doğrular.
+CashModels.cs Kasa izinleri, gün, hareket, mutabakat ve sonuçların veri biçimini taşır.
+CashStore.cs Şube kilidi içinde hareketleri, nakit ve kart toplamlarını, sayım ve onayı işler.
+cash-register.tsx Açılış, hareket, sayım farkı ve önceki kapanış ekranını yönetir.
+CashCommerceFixture.cs Ticari hareketlerin kasa testlerine bağlanmasını sağlar.
+postgres_cash.py Kasa gününü, tutarları, işlem izinlerini ve kapanış yarışlarını doğrular.
+cash_screens.mjs Kasa işlemlerini ve onay mesajlarını kullanıcı etkileşimiyle sınar.
+# 10
+005_sales.sql Satış başlığı, satır, tam iade ve stok ile kasa bağlantılarını kurar.
+SaleEndpoints.cs Eski tekli ve yeni sepet biçimlerini, tahsilat ve iade onaylarını kontrol eder.
+SaleStore.cs Fiyat, tekrar istek ve stok denetimleriyle satış veya iadenin bağlantılı hareketlerini yazar.
+quick-sale.tsx Barkodları sepete ekler, müşteri ve tahsilat seçimini, satış detayını ve iade akışını yönetir.
+postgres_sales.py Satış ve iadeye bağlı stok, kasa ve kayıt sayılarını kontrol eder.
+sale_screens.mjs Satış formunu ve iade sonucunu tarayıcıda sınar.
+# 11
+006_accounts.sql Müşteri, tedarikçi, alım ve kaynaklı cari hareketlere yer açar.
+012_purchase_documents_and_sale_baskets.sql Birden çok alış satırını ve satış sepetini desteklemek için şemayı genişletir.
+AccountEndpoints.cs Cari kart, ekstre, açılış, alım ve tahsilat girdilerini denetler.
+AccountStore.cs Kaynak alım veya satışa bağlı borç ve kapamayı stok ve kasayla ilişkilendirir.
+PurchaseDocumentEndpoints.cs Alım belgesi taslak, durum geçişi ve satır iadesini API'ye bağlar.
+PurchaseDocumentStore.cs Belge revizyonunu sınar ve teslim edilen satırları tekil parçalarla eşler.
+accounts.tsx Kartları, birime göre bakiye ve ekstreyi, alım ve kapama formlarını sunar.
+purchase-documents.tsx Tedarikçi belgesi satırlarını, teslim ve iade seçeneklerini yönetir.
+postgres_accounts.py Cari ekstre ve ödeme işlemlerini kayıtlı kaynakla karşılaştırır.
+postgres_trade_documents.py Alış belgeleri ve sepetli ticaret kayıtlarının bütünlüğünü sınar.
+account_screens.mjs Cari kart, ekstre ve alım etkileşimlerini tarayıcıda doğrular.
+# 12
+013_commerce_payments.sql Döviz hareketleri, kart kuralları, satış ödeme parçaları ve has kapamalarını ilişkilendirir.
+PaymentEndpoints.cs POS, döviz ve has kapama girişlerini yönetim yollarına bağlar.
+PaymentStore.cs Ödeme izinlerini, kur aramasını ve çakışmayan POS kural aralıklarını yönetir.
+CurrencyStore.cs Döviz alış/satışı, beklenen kur ve kasa bakiyelerini birlikte denetler.
+FineSettlementStore.cs Has gram tedarikçi borcunu TL veya parti çıkışıyla kapatır.
+SalePayments.cs Ödeme teklifi ve özetini hesaplar, bileşenleri kaydeder ve iadede tersine işler.
+payment-api.ts Ödeme istekleri için ortak veri modellerini ve çağrı davranışını paylaşır.
+payment-desk.tsx Döviz kasası ile banka ve taksit kuralları için paneli oluşturur.
+split-payment.tsx Satışta ödeme satırlarını ve taksit seçimlerini girilebilir hale getirir.
+fine-settlement.tsx Tedarikçi borcunu kapatacak has miktarı, ödeme yolu ve onayı alır.
+postgres_commerce_payments.py Karma tahsilat, döviz, kural ve kapama hareketlerinin veritabanı etkisini sınar.
+payment_screens.mjs Ödeme ve POS etkileşimlerini tarayıcı üzerinden kontrol eder.
+# 13
+007_gold_trade.sql Hurda alımı, takas ve altın hareketlerini cari ve kasa kayıtlarıyla bağlar.
+GoldModels.cs Tartım verisini, has gram hesabını, teklif ve parti modellerini tanımlar.
+GoldEndpoints.cs Tartım, işlem, çıkış ve ters kayıt girişlerini doğrular.
+GoldStore.cs Parti kalanını, mutabık bedeli, takas farkını ve ters kayıtları hesaplar.
+gold-desk.tsx Hurda teklifi, takas ve altın hareketlerini seçili şube için gösterir.
+postgres_gold.py Altın partilerinin bakiye ve ticari işlem yansımalarını denetler.
+gold_screens.mjs Tartım, takas ve parti hareketlerini ekrandan sınar.
+# 14
+014_trade_documents.sql Belge ayarları, alıcı bilgileri ve elektronik belge izini saklar.
+DocumentEndpoints.cs Belge ayarları ve işlem belgelerini HTTP uçlarına dönüştürür.
+DocumentModels.cs Belge tarafları, ayarlar, fiş ve belge durumlarının alanlarını tanımlar.
+DocumentProvider.cs Bulma, gönderme ve kapatma sözleşmesi ile sentetik sağlayıcıyı kurar.
+DocumentStore.cs Düzenleyeni, alıcıyı, kaynak işlemi ve sağlayıcı sonucunu denetler.
+ReceiptStore.cs Kayıtlı ticari işlem verilerini yazdırılabilir fiş modelinde birleştirir.
+document-api.ts Belge istekleri, veri şekilleri ve hata karşılıklarını paylaşır.
+billing-fields.tsx Fatura tarafının bilgi alanlarını formda toplar.
+document-settings.tsx Şube fiş görünümünü ve belge düzenleyen bilgilerini düzenler.
+e-documents.tsx Gelen ve giden elektronik belgelerin durumlarını ve eylemlerini sunar.
+receipt-preview.tsx Fiş içeriğini önizleme ve yazıcı görünümüne dönüştürür.
+postgres_e_documents.py Belge üretme ve sağlayıcı hata durumlarındaki kayıt geçişlerini sınar.
+document_samples.py Test belgeleri ve örnek işlem verilerini hazırlar.
+document_screens.mjs Fiş ve belge işlemlerini kullanıcı ekranında doğrular.
+# 15
+016_stock_movement_reporting.sql Stok hareketlerinin raporlarda izlenmesini destekler.
+CashReport.cs Dönemin kasa ve ödeme kırılımlarını hareketlerden derler.
+ReportModels.cs Dönem raporlarının yanıt alanlarını tanımlar.
+ReportRequest.cs Rapor türü, taraf ve tarih filtresini başlangıç ile bitişe dönüştürür.
+StockAndAccountReports.cs Stok hareketleri ve cari ekstre sorgularını rapor satırlarına dönüştürür.
+StoreDayEndpoints.cs Mağaza özeti ve rapor isteklerini doğrular, tekrarlanan filtreyi reddeder.
+StoreDayStore.cs Günlük özeti ve raporları şube kapsamında toplar.
+record-links.ts İlgili kayda giden bağlantıyı kurar. Şube eşleşmeyen parametreleri ayıklar.
+store-day.tsx Günün özet tutarlarını ve ayrıntı raporlarına geçişleri gösterir.
+report-content.tsx Rapor türüne göre sonuç satırlarını ve kaynak işlem bağlantılarını çizer.
+report-links.ts Seçilen dönem ve şubeyi rapor adresine taşır.
+report-models.ts Rapor yanıtlarının TypeScript alanlarını tanımlar.
+reports.tsx Dönem, tür ve taraf seçimine göre raporu getirir.
+postgres_reports.py Rapor toplamlarını kaynak kayıtları ve tarih filtreleriyle sınar.
+store_day_samples.py Mağaza özeti için örnek işlemler hazırlar.
+store_day_screens.mjs Özet, rapor filtresi ve kaynak kayda geçişleri tarayıcıda sınar.
+# 16
+017_workshop.sql İş, teslim olayı, kapora ve metal dönüşümü kayıtlarını ilişkilendirir.
+WorkshopEndpoints.cs İş açma, ilerletme ve dönüşüm yollarındaki istekleri doğrular.
+WorkshopModels.cs Atölye işleri, olay, ödeme ve dönüşüm verilerini tanımlar.
+WorkshopStore.cs İş türü ve duruma göre teslim, tahsilat veya iptali uygular.
+ConversionStore.cs Partiden çıkışı ve dönen parçalardaki has gram ile fire eşitliğini sınar.
+conversion-forms.tsx Dönüşüme çıkacak metal ve dönen parçalarla fireyi toplar.
+customer-orders.tsx Müşteriye bağlı atölye işlerini listeler.
+job-forms.tsx İş açma ve durum değiştirme alanlarını iş türüne uyarlar.
+workshop-api.ts Atölye tiplerini ve istek davranışını paylaşır.
+workshop-desk.tsx Emanet, tamir, sipariş ve dönüşüm ekranlarını koordine eder.
+postgres_workshop.py Atölye geçişlerini ve stok, kasa ve altın sonuçlarını denetler.
+workshop_screens.mjs Atölye işlerini tarayıcıda adım adım uygular.
+# 17
+018_stock_operations.sql Sayım, uyuşmazlık inceleme, şubeler arası aktarım ve açılış izini kurar.
+StockOperationsEndpoints.cs Sayım, transfer ve açılış isteklerini ilgili işlemle eşler.
+StockOperationsStore.cs Şube izinlerini, yazma kilidini ve ortak işlem sınırını kurar.
+CountStore.cs Beklenen stok görüntüsünü taramalarla karşılaştırıp fark kararlarını işler.
+TransferStore.cs Kaynak ile hedefi, parça durumunu, kart eşlemesini ve teslimi yönetir.
+OpeningCsv.cs Dört CSV türünü başlık, satır, ölçü ve tekrar kurallarıyla ayrıştırır.
+OpeningStore.cs Önizlemeyi veritabanıyla eşler ve değişmemiş paketi ilişkili kayıtlara uygular.
+opening.tsx Dosya seçimi, önizleme ve açılış onayını kullanıcıya sunar.
+stock-count.tsx Sayım başlatma, tarama ve fark incelemesini gösterir.
+stock-operations.tsx Şube izinlerini yükleyip sayım, transfer veya aktarım görünümünü seçer.
+stock-ops-api.ts Stok işlemi yanıt tiplerini, hata metinlerini ve çağrıları bir araya getirir.
+transfers.tsx Hedef şube ile gönderilecek parçaları seçtirir ve teslim durumunu gösterir.
+postgres_stock_operations.py Sayım ve aktarımların şubelerdeki kalıcı etkilerini denetler.
+stock_operations_screens.mjs Stok işlemi formlarını ve sonuçlarını tarayıcı üzerinden sınar.
+# 18
+verify.yml GitHub Actions ortamını kurar, sıralı testleri çalıştırır ve kanıtları yükler.
+local_ports.py Standart yerel portları kullanan süreçleri denetler, koşullar uygunsa sonlandırır.
+Bilsoft.Kuyumculuk.PriceTests.csproj Test yürütülebilirinin derleme ayarlarını ve API referansını belirtir.
+PriceTestRunner.cs Komut seçenekleriyle testleri ve sentetik hizmetleri başlatır.
+TrxReport.cs Test kimliği, zaman ve sonuçları TRX raporuna dönüştürür.
+verify.py Yerel ve CI koşularını sıraya koyar, kanıt ile çıkış durumunu toplar.
+retail_samples.py Dolu mağaza senaryosu için birbirine bağlı örnek işlemler hazırlar.
+rehearse.py Geçici ortamda pilot, yedek, geri yükleme ve geçiş provalarını yürütür.
+terminals.mjs Birden çok terminalde eşzamanlı kullanıcı işlemlerini canlandırır.

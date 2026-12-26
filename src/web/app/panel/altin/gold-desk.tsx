@@ -44,7 +44,7 @@ const errors: Record<string, string> = {
   invalid_withdrawal: "Hurda çıkışı için gerekçe girin.",
   price_changed: "Ürün satış fiyatı değişti. Hesabı yenileyin.",
   purchase_price_changed: "Hurda alış referans fiyatı değişti. Hesabı yenileyin.",
-  purchase_price_unavailable: "Has gram alış referans fiyatı yapılandırılmamış.",
+  purchase_price_unavailable: "Bu şubede güncel has gram alış fiyatı yok. Fiyatlar ekranında Has Gram Altın alış kurunu kontrol edin.",
   piece_unavailable: "Barkodlu parça işlem için uygun durumda değil.",
   scrap_unavailable: "Hurda partisi elde değil. Takas iadesi yapılamaz.",
   already_reversed: "Bu takasın iadesi kaydedilmiş.",
@@ -124,6 +124,26 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
     return () => lifetime.abort();
   }, [initialize]);
 
+  useEffect(() => {
+    const lifetime = new AbortController();
+    async function refreshPrice() {
+      if (active.current || document.hidden) return;
+      try {
+        const { pricePerFineGram } = await request<Snapshot>("/gold", lifetime.signal);
+        if (!lifetime.signal.aborted && !active.current) {
+          setSnapshot(current => current && { ...current, pricePerFineGram });
+        }
+      } catch {
+        // Sonraki sorguda yeniden dene. Sunucu onay anında kuru tekrar denetler.
+      }
+    }
+    const timer = window.setInterval(refreshPrice, 15000);
+    return () => {
+      lifetime.abort();
+      window.clearInterval(timer);
+    };
+  }, [request]);
+
   async function run(action: (signal: AbortSignal) => Promise<void>) {
     const signal = controller.current?.signal;
     if (!signal || active.current) return;
@@ -135,7 +155,11 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
     } catch (error) {
       if (!signal.aborted) {
         const status = error instanceof Error ? error.message : "";
-        if (["price_changed", "purchase_price_changed", "piece_unavailable"].includes(status)) setDraft(undefined);
+        if (["price_changed", "piece_unavailable"].includes(status)) setDraft(undefined);
+        if (status === "purchase_price_changed" || status === "purchase_price_unavailable") {
+          setDraft(undefined);
+          await load(signal).catch(() => undefined);
+        }
         if (status === "reversal_changed") setTrade(undefined);
         setNotice({ error: true, message: Object.hasOwn(errors, status) ? errors[status] :
           status === "400" ? "İşlem bilgilerini kontrol edin." :

@@ -1,0 +1,10 @@
+KOD-04 · Geçti · Deneme 1
+Beklenen → README değişikliğinde boşluk hatası bulunmamalı.
+Gözlenen → Komut tanı üretmedi.
+Komut → git diff --check -- README.md
+Çıkış kodu → 0
+Süre → 0.009 s
+Zaman → 2026-12-25T15:04:58.979372+03:00
+Ortam → macOS-27.3-arm64-arm-64bit · Python 3.9.6 · Node v22.23.2
+Depo → 5c068d616c2d99ef2e23e80cb3402fdb4eea5739 + docs/kod-atlasi dosya içerikleri SHA256 5d747d5404d41aef2f54d72e491f435e9eb88aa1f2df2c1f61192facd148efd0
+Kanıt → docs/verification/kod-atlasi/KOD-04-deneme-1.log

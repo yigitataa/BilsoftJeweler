@@ -1,4 +1,6 @@
 using System.Data;
+using System.Globalization;
+using Bilsoft.Kuyumculuk.Api.Pricing;
 using Bilsoft.Kuyumculuk.Api.Accounts;
 using Bilsoft.Kuyumculuk.Api.Cash;
 using Bilsoft.Kuyumculuk.Api.Inventory;
@@ -8,8 +10,21 @@ using static Bilsoft.Kuyumculuk.Api.DatabaseCommands;
 
 namespace Bilsoft.Kuyumculuk.Api.Gold;
 
-internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, CashClock clock, GoldPurchasePrice purchasePrice)
+internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, CashClock clock, PostgresPriceStore prices)
 {
+    private async Task<decimal?> PurchasePriceAsync(NpgsqlTransaction transaction, long branchId, CancellationToken cancel)
+    {
+        if (transaction.IsolationLevel == IsolationLevel.ReadCommitted)
+        {
+            await ExecuteAsync(transaction, cancel, "SELECT pg_advisory_xact_lock_shared($1)", branchId);
+        }
+        var market = await prices.ReadMarketAsync(transaction, branchId, cancel);
+        var buy = market.Prices.Single(row => row.Symbol == MarketPrices.Gold && row.Direction == MarketPrices.Buy);
+        return buy.Status == "FRESH" &&
+            decimal.TryParse(buy.Amount, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount) &&
+            MarketPrices.ValidAmount(amount) ? amount : null;
+    }
+
     internal const string LotExits = """
         SELECT COALESCE(sum(m.fine_grams), 0) AS amount FROM gold.movement m
         WHERE (m.branch_id, m.receipt_id) = (r.branch_id, r.id) AND m.kind <> 'received'
@@ -58,14 +73,14 @@ internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, Cas
                 }
             }
 
-            return new("found", new(permissions, purchasePrice.PerFineGram is { } price ? CashAmounts.Format(price) : null,
+            return new("found", new(permissions, await PurchasePriceAsync(transaction, branchId, cancel) is { } price ? CashAmounts.Format(price) : null,
                 GoldWeighing.Fine(balance), lots, movements));
         }, cancel);
 
     public Task<GoldResult<GoldQuote>> QuoteAsync(string subject, long branchId, GoldWeighing weight, string? barcode, CancellationToken cancel) =>
         InBranchAsync<GoldQuote>(subject, branchId, p => barcode is null ? p.CanBuy : p.CanExchange, write: false, async (transaction, _) =>
         {
-            if (purchasePrice.PerFineGram is not { } unitPrice)
+            if (await PurchasePriceAsync(transaction, branchId, cancel) is not { } unitPrice)
             {
                 return new("purchase_price_unavailable");
             }
@@ -105,7 +120,7 @@ internal sealed class GoldStore(NpgsqlDataSource dataSource, CashStore cash, Cas
                     ? new("replayed", existing.Receipt) : new("receipt_conflict");
             }
 
-            if (purchasePrice.PerFineGram is not { } unitPrice)
+            if (await PurchasePriceAsync(transaction, branchId, cancel) is not { } unitPrice)
             {
                 return new("purchase_price_unavailable");
             }

@@ -1,0 +1,27 @@
+KOD-03[1366x900] · Kaldı · Deneme 2
+Beklenen → Çevrimdışı arama, bölüm, dosya, bildirim, satır ve HTTP geçişleri çalışmalı, yatay taşma olmamalı.
+Gözlenen → node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for locator('#hits') to be visible[22m
+[2m    13 × locator resolved to hidden <div id="hits"></div>[22m
+
+    at /Users/yigitata/Desktop/BilsoftKuyumculuk/docs/kod-atlasi/tarayici.mjs:34:31 {
+  log: [
+    "  - waiting for locator('#hits') to be visible",
+    '    13 × locator resolved to hidden <div id="hits"></div>'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.2
+Komut → node docs/kod-atlasi/tarayici.mjs 1366 artifacts/kod-atlasi/1366-deneme-2.png
+Çıkış kodu → 1
+Süre → 5.779 s
+Zaman → 2026-12-25T15:05:14.956084+03:00
+Ortam → macOS-27.3-arm64-arm-64bit · Python 3.9.6 · Node v22.23.2
+Depo → 5c068d616c2d99ef2e23e80cb3402fdb4eea5739 + docs/kod-atlasi dosya içerikleri SHA256 5d747d5404d41aef2f54d72e491f435e9eb88aa1f2df2c1f61192facd148efd0
+Kanıt → docs/verification/kod-atlasi/KOD-03[1366x900]-deneme-2.log

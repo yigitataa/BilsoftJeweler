@@ -92,7 +92,10 @@ def fixtures(db):
             WHERE subject IN ('fixture-a','fixture-b');
         UPDATE pricing.branch_membership SET can_buy_gold = true, can_exchange_gold = true WHERE subject = 'fixture-cashier';
         """, role=MIGRATION_ROLE)
-    db.env["GoldTrade__PurchasePriceTryPerFineGram"] = "800.00"
+    db.sql("""
+        INSERT INTO pricing.market_quote (branch_id, symbol, direction, amount, observed_at, received_at)
+        VALUES (1, 'XAU_FINE_GRAM', 'BUY', 800, now(), now())
+        """, role=MIGRATION_ROLE)
 
 
 def layout(db):
@@ -152,7 +155,7 @@ def purchase(db, api):
     opening(api, customer, data={"requestId": str(uuid4()), "unit": "FINE_GRAM", "direction": "debit", "amount": "1.000000"})
     data = input_for(customer)
     preview = quote(api, data)
-    equal("Ondalık tartım, sabit referans, anlaşılan tutar", ["1.875000", "800.00", "1500.00", "800.00"],
+    equal("Ondalık tartım, şube alış kuru, anlaşılan tutar", ["1.875000", "800.00", "1500.00", "800.00"],
           [preview[key] for key in ("fineGrams", "pricePerFineGram", "referenceValue", "agreedAmount")])
     saved = record(api, data)
     equal("Alım tekrarı özgün kayıt", saved, record(api, data, 200))
@@ -343,6 +346,23 @@ def rollback(db, api, phase):
     equal("Stok, kasa, altın ve cari kalıcı sayaçları korundu", before, counts(db))
 
 
+def market_buy(db, api):
+    customer, _ = prepare(api)
+    data = input_for(customer)
+    equal("Şube alış kuru", "800.00", quote(api, data)["pricePerFineGram"])
+    db.sql("UPDATE pricing.market_quote SET amount=810, version=version+1 WHERE branch_id=1", role=MIGRATION_ROLE)
+    equal("Yeni alış kuru", "810.00", gold(api)["pricePerFineGram"])
+    equal("Eski onay", "purchase_price_changed", record(api, data, 409)["status"])
+    db.sql("UPDATE pricing.market_quote SET observed_at=now()-interval '91 seconds' WHERE branch_id=1", role=MIGRATION_ROLE)
+    equal("Bayat alış", None, gold(api)["pricePerFineGram"])
+    db.sql("""
+        INSERT INTO pricing.market_manual
+            (branch_id, symbol, direction, version, amount, reason, changed_by, changed_at, expires_at)
+        VALUES (1, 'XAU_FINE_GRAM', 'BUY', 1, 825, 'fixture', 'fixture-a', now(), now()+interval '5 minutes')
+        """, role=MIGRATION_ROLE)
+    equal("Manuel alış önceliği", "825.00", quote(api, data)["pricePerFineGram"])
+
+
 def price(db, api):
     customer, piece = prepare(api)
     data = input_for(customer, piece["barcode"])
@@ -376,6 +396,7 @@ CASES = {
             ("3.0001g", {"physicalGrams": "3.0001"}), ("milyem-0", {"fineness": 0}), ("milyem-1001", {"fineness": 1001}))},
     "G08-CASH[closed]": ("Açık kasa yoksa veya kapalıysa işlem 409, yazım yok.", closed_cash),
     "G08-AUTH": ("Oturumsuz/yetkisiz/şube dışı erişimler 401/403/404. RLS ve manuel kasa uçları ayrıdır.", auth),
+    "G08-MARKET": ("Şube alış kuru değişir, eski onay ve bayat fiyat engellenir.", market_buy),
     "G08-PRICE": ("Eski iki fiyat ve yanlış fark yöntemi reddedilir.", price),
     **{f"G08-RACE[{mode}]": ("Eşzamanlı çağrıda tek satış/alım ve kasa hareketi.",
          lambda db, api, mode=mode: race(db, api, mode)) for mode in ("sale-race", "trade-retry", "purchase-retry")},

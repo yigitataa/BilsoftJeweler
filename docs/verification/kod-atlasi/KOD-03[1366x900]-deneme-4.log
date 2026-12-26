@@ -1,0 +1,10 @@
+KOD-03[1366x900] · Geçti · Deneme 4
+Beklenen → Çevrimdışı arama, bölüm, dosya, bildirim, satır ve HTTP geçişleri çalışmalı, yatay taşma olmamalı.
+Gözlenen → Chromium 159.0.8154.6 · 1366×900 · 18 bölüm, SignalR, kod, bildirim, arama, satır 27, dizin, U-05[90s], 92 uç, ödeme bağlantısı ve yatay taşma kontrolleri tamamlandı.
+Komut → node docs/kod-atlasi/tarayici.mjs 1366 artifacts/kod-atlasi/1366-deneme-4.png
+Çıkış kodu → 0
+Süre → 0.815 s
+Zaman → 2026-12-25T15:06:58.339832+03:00
+Ortam → macOS-27.3-arm64-arm-64bit · Python 3.9.6 · Node v22.23.2
+Depo → 5c068d616c2d99ef2e23e80cb3402fdb4eea5739 + docs/kod-atlasi dosya içerikleri SHA256 70fb2f7208efcc04eced0460ccffa1694eb74817879e09e3625338eb49df8556
+Kanıt → docs/verification/kod-atlasi/KOD-03[1366x900]-deneme-4.log

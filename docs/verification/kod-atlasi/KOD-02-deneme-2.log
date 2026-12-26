@@ -1,0 +1,11 @@
+KOD-02 · Geçti · Deneme 2
+Beklenen → Tüm dosyalar, maskelenmiş örnek, satırlar, notlar, bildirimler ve HTTP bağlantıları uyumlu olmalı.
+Gözlenen → 214 bağlı test senaryosu.
+265 dosya, 34894 satır ve not, 1968 bildirim, 92 HTTP eşlemesi, 18 bölüm. Kaynak ve bağlantı kontrolleri tamamlandı.
+Komut → python3 -B docs/kod-atlasi/dogrula.py
+Çıkış kodu → 0
+Süre → 0.122 s
+Zaman → 2026-12-25T15:06:52.130812+03:00
+Ortam → macOS-27.3-arm64-arm-64bit · Python 3.9.6 · Node v22.23.2
+Depo → 5c068d616c2d99ef2e23e80cb3402fdb4eea5739 + docs/kod-atlasi dosya içerikleri SHA256 70fb2f7208efcc04eced0460ccffa1694eb74817879e09e3625338eb49df8556
+Kanıt → docs/verification/kod-atlasi/KOD-02-deneme-2.log

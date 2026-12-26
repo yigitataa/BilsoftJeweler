@@ -1,0 +1,117 @@
+#!/usr/bin/env -S python3 -B
+"""Bilsoft panelini mevcut yerel mağaza veritabanıyla açar."""
+import base64
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "tests/e2e"))
+from panel_fixture import Cluster, PanelProvider, TESTS
+from local_ports import PortConflict, ensure_bind
+from postgres_pricing import http
+from run_price_screens import web_server
+
+STORAGE = ROOT / "artifacts/local-pricing"
+DATA = STORAGE / "data"
+DATABASE = "bilsoft_export_20261210"
+WEB = "http://127.0.0.1:3000"
+API = "http://127.0.0.1:5080"
+
+
+def ensure_database():
+    if not (DATA / "PG_VERSION").is_file():
+        sys.exit(f"Ana PostgreSQL veri dizini bulunamadı: {DATA}")
+    status = subprocess.run(["pg_ctl", "-D", str(DATA), "status"], stdout=subprocess.DEVNULL)
+    if status.returncode == 3:
+        options = (f"-c listen_addresses='' -c unix_socket_directories='{STORAGE}' "
+                   "-c dynamic_shared_memory_type=mmap -p 55432")
+        subprocess.run(["pg_ctl", "-D", str(DATA), "-l", str(STORAGE / "postgres.log"),
+                        "-o", options, "-w", "start"], check=True)
+    else:
+        status.check_returncode()
+
+
+def panel_connected():
+    query = """SELECT EXISTS (SELECT FROM pg_stat_activity
+               WHERE datname=current_database() AND application_name='bilsoft-export-panel'),
+               EXISTS (SELECT FROM inventory.product)"""
+    result = subprocess.check_output(
+        ["psql", "-XwAtq", "-h", str(STORAGE), "-p", "55432", "-d", DATABASE, "-c", query],
+        text=True,
+    )
+    return result.strip().split("|")[0] == "t"
+
+
+def check_panel():
+    http(API, "/health/ready", 200, {"status": "ready"})
+    with urlopen(WEB + "/panel", timeout=5) as response:
+        if response.status != 200:
+            sys.exit("Panel yanıt vermedi.")
+    if not panel_connected():
+        sys.exit("Ana veritabanına panel bağlantısı doğrulanamadı.")
+    print(f"{WEB}/panel · {DATABASE}", flush=True)
+
+
+def serve(directory):
+    db = Cluster(directory)
+    settings = {
+        "GoldApi__BusinessId",
+        "GoldApi__BranchId",
+        "GoldApi__PollIntervalSeconds",
+        "GoldApi__MaxRequestsPerRun",
+        "GoldApi__EnableAdditionalPairs",
+    }
+    for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
+        key, separator, value = line.partition("=")
+        if separator and key.strip() in settings:
+            db.env[key.strip()] = value.strip().strip("'\"")
+    db.env["ConnectionStrings__Pricing"] = (
+        f"Host={STORAGE};Port=55432;Database={DATABASE};Username=bilsoft_app;"
+        "Timeout=2;Command Timeout=20;Application Name=bilsoft-export-panel"
+    )
+    with PanelProvider(directory, WEB, 20, roles=True, store_day=True, demo_login=True).serve() as provider:
+        db.env.update(PanelFixture__Issuer=provider.issuer,
+                      PanelFixture__SigningKey=base64.b64encode(provider.key).decode(),
+                      PanelFixture__ApiUrl=API)
+        config = {
+            "PANEL_ORIGIN": WEB, "PANEL_OIDC_ISSUER": provider.issuer,
+            "PANEL_OIDC_CLIENT_ID": "bilsoft-panel-fixture", "PANEL_OIDC_CLIENT_SECRET": "",
+            "PANEL_OIDC_SCOPE": "openid", "PANEL_OIDC_RESOURCE": "",
+            "PANEL_FIXTURE_LOOPBACK": "1", "PANEL_FIXTURE_CREDENTIAL_LOGIN": "1",
+        }
+        with db.api(panel_fixture=True) as (api, _), web_server(directory, api, port=3000, extra_env=config):
+            check_panel()
+            print("Durdurmak için Ctrl+C veya başka bir terminalde ./durdur.", flush=True)
+            threading.Event().wait()
+
+
+def main():
+    os.chdir(ROOT)
+    ensure_database()
+    try:
+        ensure_bind(3000)
+        ensure_bind(5080)
+    except PortConflict:
+        if not panel_connected():
+            raise
+        check_panel()
+        return
+    panel_connected()
+    if not TESTS.is_file() or not (ROOT / "src/web/.next/BUILD_ID").is_file():
+        sys.exit("Panel derlemesi eksik. README'deki derleme adımlarını çalıştırın.")
+    with tempfile.TemporaryDirectory(prefix="bilsoft-panel-") as directory:
+        serve(directory)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("Panel durduruldu.")
+    except (OSError, subprocess.CalledProcessError, PortConflict, AssertionError) as error:
+        sys.exit(f"Panel başlatılamadı: {error}")

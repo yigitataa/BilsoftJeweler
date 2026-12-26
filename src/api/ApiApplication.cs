@@ -72,7 +72,6 @@ public static class ApiApplication
             builder.Services.AddSingleton(new DocumentProviderOptions(synthetic
                 ? new SyntheticDocumentProvider(builder.Configuration["Documents:SyntheticScenario"]) : null));
             builder.Services.AddSingleton<DocumentStore>();
-            builder.Services.AddSingleton(GoldPurchasePrice.Read(builder.Configuration["GoldTrade:PurchasePriceTryPerFineGram"]));
             builder.Services.AddSingleton<GoldStore>();
             builder.Services.AddSingleton<WorkshopStore>();
             builder.Services.AddSingleton<StockOperationsStore>();

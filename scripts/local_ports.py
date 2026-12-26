@@ -70,6 +70,11 @@ def manual_supervisor(pid):
     if identity is None:
         return None
     cwd, argv, _ = identity
+    launcher = re.escape(str(ROOT / "baslat"))
+    if cwd == ROOT and re.fullmatch(
+        rf"(?:\S*/)?[Pp]ython[0-9.]*\s+(?:-B\s+)?(?:{launcher}|\./baslat)", argv
+    ):
+        return parent_pid, identity
     fixture = re.escape(str(ROOT / "tests/e2e/panel_fixture.py"))
     fixture_mode = r"(?:--manual(?:\s+--(?:market|roles|store-day|payments|documents|pilot))*|--retail-demo|--demo-login)"
     if cwd == ROOT and re.fullmatch(rf"(?:\S*/)?[Pp]ython\S*\s+(?:-B\s+)?(?:{fixture}|(?:\./)?tests/e2e/panel_fixture\.py)\s+{fixture_mode}", argv):
