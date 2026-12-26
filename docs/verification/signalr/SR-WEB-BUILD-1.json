@@ -1,0 +1,15 @@
+{
+  "test": "SR-WEB-BUILD",
+  "attempt": 1,
+  "expected": "İzole web kopyası Next.js üretim derlemesi ve TypeScript denetimini tamamlar.",
+  "command": "NEXT_TELEMETRY_DISABLED=1 npm --prefix artifacts/signalr/web run build",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "2da718bdcec9cca29330df0a8ad5a51b5bb1d72bace8beede0666a0eacb0af1c",
+  "proof": "docs/verification/signalr/SR-WEB-BUILD-1.json",
+  "time": "2026-12-26T09:31:54.861011+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 6.024,
+  "observed": "> bilsoft-kuyumculuk-web@0.1.0 build\n> next build\n\n▲ Next.js 16.4.6 (Turbopack)\n✓ Running next.config took 6ms\n\n  Creating an optimized production build ...\n✓ Compiled successfully in 1525ms\n  Running TypeScript ...\n  Finished TypeScript in 2.2s ...\n  Collecting page data using 9 workers ...\n  Generating static pages using 9 workers (0/16) ...\n  Generating static pages using 9 workers (4/16) \n  Generating static pages using 9 workers (8/16) \n  Generating static pages using 9 workers (12/16) \n✓ Generating static pages using 9 workers (16/16) in 152ms\n  Finalizing page optimization ...\n\nRoute (app)\n┌ ○ /\n├ ○ /_not-found\n├ ƒ /[screen]/[[...store]]\n├ ƒ /api/panel/[action]\n├ ƒ /api/panel/access/[[...resource]]\n├ ƒ /api/panel/branches/[branchId]/accounts/[[...resource]]\n├ ƒ /api/panel/branches/[branchId]/cash/[[...resource]]\n├ ƒ /api/panel/branches/[branchId]/documents/[[...resource]]\n├ ƒ /api/panel/branches/[branchId]/gold/[[...resource]]\n├ ƒ /api/panel/branches/[branchId]/inventory/[[...resource]]\n├ ƒ /api/panel/branches/[branchId]/market-prices/[[...resource]]\n├ ƒ /api/panel/branches/[branchId]/payments/[action]\n├ ƒ /api/panel/branches/[branchId]/price-rule\n├ ƒ /api/panel/branches/[branchId]/reports/[kind]\n├ ƒ /api/panel/branches/[branchId]/sales/[[...resource]]\n├ ƒ /api/panel/branches/[branchId]/stock-operations/[[...resource]]\n├ ƒ /api/panel/branches/[branchId]/store-day\n├ ƒ /api/panel/branches/[branchId]/workshop/[[...resource]]\n├ ƒ /api/v1/public/stores/[slug]/prices\n├ ƒ /api/v2/public/stores/[slug]/prices\n├ ƒ /api/v2/public/stores/[slug]/tv/[[...photo]]\n├ ○ /panel\n├ ƒ /panel/altin\n├ ƒ /panel/atolye\n├ ○ /panel/belgeler\n├ ƒ /panel/cari\n├ ○ /panel/fiyatlar\n├ ƒ /panel/kasa\n├ ○ /panel/kullanicilar\n├ ƒ /panel/odemeler\n├ ƒ /panel/raporlar\n├ ƒ /panel/satis\n├ ƒ /panel/stok\n└ ƒ /panel/stok-islemleri\n\n\n○  (Static)   prerendered as static content\nƒ  (Dynamic)  server-rendered on demand"
+}

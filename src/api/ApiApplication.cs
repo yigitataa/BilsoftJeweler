@@ -53,10 +53,12 @@ public static class ApiApplication
         var connectionString = builder.Configuration.GetConnectionString("Pricing");
         // Bağlantı ayarı doğrulanırsa uygulama rolü için ortak bir Npgsql bağlantı havuzu oluşturulur.
         var database = ApplicationDatabaseSettings(connectionString);
+        var stream = new MarketStreamOptions(database is not null && builder.Configuration.GetValue("PriceStream:Enabled", true));
         if (database is not null)
         {
             builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(database.ConnectionString));
             builder.Services.AddSingleton(new JewelleryPriceRules(builder.Configuration));
+            builder.Services.AddSingleton(stream);
             builder.Services.AddSingleton<PostgresPriceStore>();
             builder.Services.AddSingleton<AccessStore>();
             builder.Services.AddSingleton<InventoryStore>();
@@ -85,6 +87,13 @@ public static class ApiApplication
             builder.Services.AddSingleton(services => new DemoPriceStore(
                 services.GetRequiredService<TimeProvider>(), demo.GetValue("Spread", 0.01m)));
             builder.Services.AddSingleton<DemoRateProvider>();
+        }
+
+        if (stream.Enabled && !useTestStore)
+        {
+            builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 4096);
+            builder.Services.AddSingleton<MarketListener>();
+            builder.Services.AddHostedService(services => services.GetRequiredService<MarketListener>());
         }
 
         var goldApi = builder.Configuration.GetSection("GoldApi");
@@ -117,6 +126,11 @@ public static class ApiApplication
         // Canlılık süreçle, hazırlık fiyat veritabanına erişim ve izinlerle ilgilidir.
         app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
         app.MapGet("/health/ready", (Delegate)CheckReadinessAsync);
+        if (stream.Enabled && !useTestStore)
+        {
+            app.MapHub<MarketHub>("/hubs/prices", options =>
+                options.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.WebSockets);
+        }
         app.MapBranchEndpoints();
         app.MapAccessEndpoints();
         app.MapPriceRuleEndpoints();

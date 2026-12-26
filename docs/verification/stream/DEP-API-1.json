@@ -1,0 +1,15 @@
+{
+  "test": "DEP-API",
+  "attempt": 1,
+  "expected": "Başlatıcının kullandığı API ve panel sunucusu Release derlenir.",
+  "command": "dotnet build tests/Bilsoft.Kuyumculuk.PriceTests.csproj -c Release --no-restore --nologo",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "e61ff56c7da02856b45d831807df9fe93a0643b0402338962358d1d8372e672f",
+  "proof": "docs/verification/stream/DEP-API-1.json",
+  "time": "2026-12-26T10:59:25.685018+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 0.628,
+  "observed": "/Users/yigitata/Desktop/BilsoftKuyumculuk/tests/Bilsoft.Kuyumculuk.PriceTests.csproj : warning NU1900: Paket güvenlik açığı verileri alınırken hata oluştu: https://api.nuget.org/v3/index.json kaynağı için hizmet dizini yüklenemiyor.\n/Users/yigitata/Desktop/BilsoftKuyumculuk/src/api/Bilsoft.Kuyumculuk.Api.csproj : warning NU1903: 'Microsoft.Bcl.Cryptography' 10.0.2 paketinde önem derecesi yüksek olan bilinen bir https://github.com/advisories/GHSA-jhxf-6qff-p2jg güvenlik açığı var\n  Bilsoft.Kuyumculuk.Api -> /Users/yigitata/Desktop/BilsoftKuyumculuk/src/api/bin/Release/net10.0/Bilsoft.Kuyumculuk.Api.dll\n  Bilsoft.Kuyumculuk.PriceTests -> /Users/yigitata/Desktop/BilsoftKuyumculuk/tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll\n\nOluşturma başarılı oldu.\n\n/Users/yigitata/Desktop/BilsoftKuyumculuk/tests/Bilsoft.Kuyumculuk.PriceTests.csproj : warning NU1900: Paket güvenlik açığı verileri alınırken hata oluştu: https://api.nuget.org/v3/index.json kaynağı için hizmet dizini yüklenemiyor.\n/Users/yigitata/Desktop/BilsoftKuyumculuk/src/api/Bilsoft.Kuyumculuk.Api.csproj : warning NU1903: 'Microsoft.Bcl.Cryptography' 10.0.2 paketinde önem derecesi yüksek olan bilinen bir https://github.com/advisories/GHSA-jhxf-6qff-p2jg güvenlik açığı var\n    2 Uyarı\n    0 Hata\n\nGeçen Süre 00:00:00.48"
+}

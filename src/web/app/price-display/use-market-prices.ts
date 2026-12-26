@@ -39,7 +39,7 @@ export const sourceNames: Record<string, string> = {
   BRANCH_MANUAL: "Manuel",
 };
 
-type Market = Partial<PrivateMarket> & { serverTime: string; prices: MarketPrice[] };
+type Market = Partial<PrivateMarket> & { streamVersion?: number; serverTime: string; prices: MarketPrice[] };
 type TimedPrice = MarketPrice & { deadline: number };
 
 function parseMarket(value: unknown, started: number, privateRead: boolean) {
@@ -65,7 +65,9 @@ function parseMarket(value: unknown, started: number, privateRead: boolean) {
     prices.push({ ...price, deadline: started + (price.status === "STALE" ? 0 : remaining) });
   }
 
-  return { prices, serverTime, management: privateRead ? payload as PrivateMarket : null };
+  const version = payload.streamVersion ?? 0;
+  if (!Number.isSafeInteger(version) || version < 0) return null;
+  return { prices, serverTime, version, management: privateRead ? payload as PrivateMarket : null };
 }
 
 function displayAt(prices: TimedPrice[], now: number): TimedPrice[] {
@@ -78,8 +80,12 @@ function displayAt(prices: TimedPrice[], now: number): TimedPrice[] {
   });
 }
 
-export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () => void) {
+export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () => void,
+  hubUrl?: string, slug?: string) {
   const [snapshot, setSnapshot] = useState<ReturnType<typeof parseMarket>>(null);
+  const [liveStream, setLiveStream] = useState(false);
+  const [recoveries, setRecoveries] = useState(0);
+  const [checkedAt, setCheckedAt] = useState<number>();
   const [now, setNow] = useState(0);
   const [readStatus, setReadStatus] = useState<"loading" | "ready" | "error">("loading");
 
@@ -88,6 +94,82 @@ export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () =
     let started = 0;
     let completed = 0;
     let newestServerTime = -Infinity;
+    let applied = -1;
+    let expected = -1;
+    let repairing = false;
+    let missed = false;
+    let pendingVersion = -1;
+    let repairTimer: number | undefined;
+    setLiveStream(false);
+    setCheckedAt(undefined);
+
+    let clockOffset: number | undefined;
+    let live = false;
+    let disconnect: (() => void) | undefined;
+    let manualExpiry: number | undefined;
+
+    function accept(next: NonNullable<ReturnType<typeof parseMarket>>) {
+      if (next.version < applied || (next.version === applied && next.serverTime < newestServerTime)) return;
+      if (missed && next.version >= expected) {
+        setRecoveries(count => count + 1);
+        missed = false;
+      }
+      applied = next.version;
+      newestServerTime = next.serverTime;
+      setSnapshot((current) => {
+        const previous = new Map(current?.prices.map((p) => [`${p.symbol}:${p.direction}`, p]));
+        return { ...next, prices: next.prices.map((price) => {
+          const last = previous.get(`${price.symbol}:${price.direction}`);
+          return last && last.source === price.source && last.freshUntil === price.freshUntil
+            ? { ...price, deadline: Math.min(last.deadline, price.deadline) }
+            : price;
+        }) };
+      });
+      // Süre dolması yeni veritabanı yazımı üretmez. Manuel satırın altındaki otomatik fiyatı tekrar oku.
+      window.clearTimeout(manualExpiry);
+      const expires = Math.min(...next.prices.filter(row => row.sourceKind === "MANUAL").map(row => row.deadline));
+      if (hubUrl && Number.isFinite(expires)) {
+        manualExpiry = window.setTimeout(refresh, Math.max(250, expires - performance.now() + 100));
+      }
+      setNow(performance.now());
+      setReadStatus("ready");
+    }
+
+    // Kontrol iletisi, fiyat mesajını 60 ms'lik birleştirme penceresinde geçebilir.
+    function verifyVersion(version: number) {
+      if (lifetime.signal.aborted || version <= applied) return;
+      expected = Math.max(expected, version);
+      if (repairTimer !== undefined || repairing) return;
+      repairTimer = window.setTimeout(async () => {
+        repairTimer = undefined;
+        if (lifetime.signal.aborted || applied >= expected) return;
+        missed = applied >= 0 && pendingVersion < expected;
+        repairing = true;
+        try { await refresh(); } finally { repairing = false; }
+      }, 150);
+    }
+
+    function receive(value: unknown) {
+      if (!navigator.onLine || lifetime.signal.aborted) return;
+      const now = performance.now();
+      const server = (value as { serverTime?: string } | null)?.serverTime;
+      const timestamp = Date.parse(server ?? "");
+      // HTTP isteğiyle eşlenen monoton saat, gecikmiş bir mesajın ömrünü uzatmaz.
+      const origin = clockOffset === undefined ? now : Math.min(now, timestamp + clockOffset);
+      const next = parseMarket(value, origin, false);
+      if (!next) { void refresh(); return; }
+      if (next.version < applied || (next.version === applied && next.serverTime < newestServerTime)) return;
+      if (onUnauthorized) {
+        // Özel seçim ve manuel sürümler yalnız oturumlu uçtan okunur.
+        if (next.version > applied) {
+          pendingVersion = next.version;
+          verifyVersion(next.version);
+        }
+        return;
+      }
+      completed = ++started;
+      accept(next);
+    }
 
     async function refresh() {
       const sequence = ++started;
@@ -106,20 +188,10 @@ export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () =
         const next = parseMarket(await response.json(), startedAt, Boolean(onUnauthorized));
         if (lifetime.signal.aborted || sequence < completed) return;
         if (!next) throw new Error("Market payload");
-        if (next.serverTime < newestServerTime) return;
-        newestServerTime = next.serverTime;
+        if (next.version < applied || (next.version === applied && next.serverTime < newestServerTime)) return;
+        clockOffset = startedAt - next.serverTime;
         completed = sequence;
-        setSnapshot((current) => {
-          const previous = new Map(current?.prices.map((p) => [`${p.symbol}:${p.direction}`, p]));
-          return { ...next, prices: next.prices.map((price) => {
-            const last = previous.get(`${price.symbol}:${price.direction}`);
-            return last && last.source === price.source && last.freshUntil === price.freshUntil
-              ? { ...price, deadline: Math.min(last.deadline, price.deadline) }
-              : price;
-          }) };
-        });
-        setNow(performance.now());
-        setReadStatus("ready");
+        accept(next);
       } catch {
         if (lifetime.signal.aborted || sequence < completed) return;
         setReadStatus("error");
@@ -127,14 +199,34 @@ export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () =
     }
 
     void refresh();
-    const poll = window.setInterval(refresh, 5_000);
+    let poll = window.setInterval(refresh, 5_000);
+    if (hubUrl && slug) {
+      void import("./market-connection").then(({ connectMarket }) => {
+        if (lifetime.signal.aborted) return;
+        disconnect = connectMarket(hubUrl, slug, receive, (ready) => {
+          if (lifetime.signal.aborted || live === ready) return;
+          live = ready;
+          setLiveStream(ready);
+          window.clearInterval(poll);
+          poll = window.setInterval(refresh, ready ? 30_000 : 5_000);
+          // Abonelik kurulurken veya bağlantı kopukken kaçırılan sürümleri REST ile al.
+          void refresh();
+        }, version => {
+          setCheckedAt(Date.now());
+          verifyVersion(version);
+        });
+      }).catch(() => { /* Dinamik paket yüklenemediğinde REST zamanlayıcısı sürer. */ });
+    }
     window.addEventListener("online", refresh);
     return () => {
       lifetime.abort();
+      disconnect?.();
+      window.clearTimeout(repairTimer);
+      window.clearTimeout(manualExpiry);
       window.clearInterval(poll);
       window.removeEventListener("online", refresh);
     };
-  }, [url, revision, onUnauthorized]);
+  }, [url, revision, onUnauthorized, hubUrl, slug]);
 
   useEffect(() => {
     if (!snapshot) return;
@@ -146,7 +238,8 @@ export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () =
     return () => window.clearTimeout(timer);
   }, [snapshot, now]);
 
-  return { prices: displayAt(snapshot?.prices ?? [], now), management: snapshot?.management ?? null, readStatus };
+  return { prices: displayAt(snapshot?.prices ?? [], now), management: snapshot?.management ?? null, readStatus,
+    liveStream, recoveries, checkedAt, streamVersion: snapshot?.version, serverTime: snapshot?.serverTime };
 }
 
 export function groupPrices(prices: MarketPrice[]) {

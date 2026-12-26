@@ -77,6 +77,25 @@ async function prices(page) {
     await release.promise;
     await route.continue();
   }, { times: 1 });
+  let drop = true;
+  let dropped = 0;
+  let checks = 0;
+  let reads = 0;
+  page.on("request", request => { if (request.url() === panelEndpoint) reads++; });
+  await page.routeWebSocket("**/hubs/prices", socket => {
+    const server = socket.connectToServer();
+    server.onMessage(data => {
+      if (String(data).includes('"Prices"') && drop) {
+        dropped++;
+        return;
+      }
+      if (String(data).includes('"MarketVersion"')) {
+        if (drop && dropped) checks++;
+        if (!drop) return;
+      }
+      socket.send(data);
+    });
+  });
   await open(page, "/panel/fiyatlar", "Fiyatlar");
   assert.equal(await page.getByText("Kamu fiyat yayını", { exact: true }).count(), 1);
   await intercepted.promise;
@@ -87,6 +106,10 @@ async function prices(page) {
   assert.equal(await status.innerText(), "Yükleniyor");
   release.resolve();
   await status.getByText("UNAVAILABLE", { exact: true }).waitFor();
+  await page.getByTestId("stream-mode").getByText("SignalR + REST", {exact:true}).waitFor({timeout:6000});
+  await page.waitForFunction(() => document.querySelector('[data-testid="stream-check"]').textContent.trim() !== "—");
+  const baseline = reads;
+  const firstVersion = Number((await page.getByTestId("stream-version").innerText()).slice(1));
   assert.deepEqual([await amount.innerText(), await version.innerText(), await observed.innerText()], ["—", "—", "—"]);
   const initial = await readPrice(WEB_API_URL);
   assert.equal(initial.status, "UNAVAILABLE");
@@ -99,6 +122,14 @@ async function prices(page) {
   ]);
   assert.deepEqual(JSON.parse(stdout), { status: "published", ruleVersion: 1, publicationVersion: 1 });
   await status.getByText("FRESH", { exact: true }).waitFor({ timeout: 8_000 });
+  const elapsed = Date.now() - Date.parse(observedAt) - 77000;
+  assert.equal(dropped, 1);
+  assert(checks >= 1 && elapsed < 4000);
+  assert.equal(reads, baseline + 1);
+  assert.equal(await page.getByTestId("stream-recovered").innerText(), "1");
+  assert.equal(await page.getByTestId("stream-version").innerText(), "v" + (firstVersion + 1));
+  console.log("Kayıp yayın telafisi", elapsed, "ms. Tek ek özel GET, şube sürümü", firstVersion + 1, "oldu.");
+  drop = false;
   const api = await readPrice(WEB_API_URL);
   assert.deepEqual(await readPrice(WEB_BASE_URL), api);
   assert.deepEqual([api.status, api.amount, api.publicationVersion], ["FRESH", "5050.00", 1]);
@@ -108,12 +139,15 @@ async function prices(page) {
   assert.equal(await amount.innerText(), "5.050,00");
   assert.equal(await version.innerText(), "1");
   await capture(page, "fresh", amount, status, observed, version);
+  await page.getByTestId("stream-mode").getByText("REST · 5 sn",{exact:true}).waitFor({timeout:6500});
+  console.log("Kontrol mesajları durdu. REST 5 sn etkin.");
   await status.getByText("STALE", { exact: true }).waitFor({ timeout: 16_000 });
   assert.equal(await amount.innerText(), "5.050,00");
   assert.equal(await version.innerText(), "1");
   assert.equal(await observed.locator("time").getAttribute("datetime"), api.observedAt);
   await capture(page, "stale", amount, status, observed, version);
 
+  await page.routeWebSocket("**/hubs/prices", socket => socket.close());
   await page.route(panelEndpoint, (route) => route.fulfill({ status: 503 }), { times: 1 });
   await page.reload();
   await page.getByText("Şube fiyatlarına ulaşılamadı. Yeniden denenecek.").waitFor();

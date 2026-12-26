@@ -21,6 +21,8 @@ from postgres_pricing import (
 )
 
 
+WEB_BUILD = Path(os.environ.get("PRICE_BENCH_WEB", ROOT / "src/web")).resolve()
+
 # Katalog kimlikleri ve beklenen tarayıcı davranışları.
 CASES = {
     "WEB-01": "TV ve vitrin aynı 5050.00 / v1 yayınını okur; REST aralığı yaklaşık 5 sn",
@@ -106,7 +108,7 @@ def web_server(directory, api_url, *, port=None, extra_env=None):
         port_selector.bind(("127.0.0.1", port or 0))
         port = port_selector.getsockname()[1]
 
-    web = ROOT / "src/web"
+    web = WEB_BUILD
     url = f"http://127.0.0.1:{port}"
     with (Path(directory) / "web.log").open("w+") as log:
         env = os.environ | {"PRICING_API_URL": api_url, "NEXT_TELEMETRY_DISABLED": "1"} | (extra_env or {})
@@ -143,7 +145,7 @@ def web_server(directory, api_url, *, port=None, extra_env=None):
 def run_case(case, evidence):
     if case.startswith(("PANEL-", "P03-", "I04-", "C05-")):
         return run_panel_case(case, evidence)
-    if not API.is_file() or not (ROOT / "src/web/.next/BUILD_ID").is_file():
+    if not API.is_file() or not (WEB_BUILD / ".next/BUILD_ID").is_file():
         raise Blocked("Release API ve Next.js üretim derlemeleri gerekli.")
     gold_fixture = {"WEB-GOLD[refresh]": "refresh", "WEB-GOLD[retention]": "retention"}.get(case)
     if gold_fixture and not TESTS.is_file():
@@ -157,7 +159,9 @@ def run_case(case, evidence):
             db.create_database()
             db.migrate()
             db.seed_branches()
-            with db.api(gold_fixture=gold_fixture) as (api, _), web_server(directory, api) as web:
+            # REST zamanlayıcısını ve gecikmiş GET davranışını kendi taşıma yolunda sınamayı sürdür.
+            web_env = {"PRICE_HUB_URL": "off"} if case in ("WEB-01", "WEB-04[older-http]") else {}
+            with db.api(gold_fixture=gold_fixture) as (api, _), web_server(directory, api, extra_env=web_env) as web:
                 http(api, "/health/ready", 200, {"status": "ready"})
                 # Kursuz örnekte snapshot ekleme. Çevrimdışı güncellik örneklerinde kaynak zamanını 90 saniye eşiğine yakın seç.
                 if gold_fixture:

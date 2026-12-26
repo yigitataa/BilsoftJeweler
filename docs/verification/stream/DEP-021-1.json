@@ -1,0 +1,15 @@
+{
+  "test": "DEP-021",
+  "attempt": 1,
+  "expected": "Geçiş tamamlanır, dört tetikleyici etkin ve uygulama rolünde sürüm okuma var, doğrudan yazma yok.",
+  "command": "PGOPTIONS='-c lock_timeout=5s -c statement_timeout=30s' psql -XwAtq -v ON_ERROR_STOP=1 -h \"$PWD/artifacts/local-pricing\" -p 55432 -d bilsoft_export_20261210 -U bilsoft_migration -f db/migrations/021_price_stream.sql -c \"SELECT count(*)=4 AND bool_and(tgenabled='O') AS triggers_ok FROM pg_trigger WHERE tgfoid='pricing.bump_stream_version()'::regprocedure; SELECT has_column_privilege('bilsoft_app','pricing.branch','stream_version','SELECT'),NOT has_column_privilege('bilsoft_app','pricing.branch','stream_version','UPDATE');\"",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "e61ff56c7da02856b45d831807df9fe93a0643b0402338962358d1d8372e672f",
+  "proof": "docs/verification/stream/DEP-021-1.json",
+  "time": "2026-12-26T10:59:18.697546+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 0.033,
+  "observed": "t\nt|t"
+}

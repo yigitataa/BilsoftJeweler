@@ -1,0 +1,15 @@
+{
+  "test": "HY-CHANGES",
+  "attempt": 4,
+  "expected": "Makas, manuel, döviz, seçim yayınları REST ile aynı, çakışmada ve tekrarda ek yayın yok.",
+  "command": "python3 -B tests/signalr/run.py changes",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "38285bc57a91597025a7030d0811f6eb8eec8de49e293bf5680b4c185deea96c",
+  "proof": "docs/verification/stream/HY-CHANGES-4.json",
+  "time": "2026-12-26T10:50:49.281577+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 2.736,
+  "observed": "PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\nMakas, manuel, döviz ve seçim kamu verisiyle eşit. Çakışma ve yinelenen gözlemde yeni yayın yok."
+}

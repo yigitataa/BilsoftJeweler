@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 const require = createRequire(new URL('../../src/web/package.json', import.meta.url))
 const { chromium } = require('playwright')
 const width = Number(process.argv[2])
@@ -25,7 +26,8 @@ try {
   await fits()
   await page.locator('article a').filter({hasText:'use-market-prices.ts'}).first().click()
   await page.locator('#rows').waitFor()
-  assert.equal(await page.locator('.row').count(),159)
+  const source = readFileSync(new URL('../../src/web/app/price-display/use-market-prices.ts', import.meta.url),'utf8')
+  assert.equal(await page.locator('.row').count(),source.trimEnd().split('\n').length)
   await fits()
   await page.locator('#symbols').selectOption({index:1})
   await page.locator('.target').waitFor()

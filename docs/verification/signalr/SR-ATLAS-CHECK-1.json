@@ -1,0 +1,15 @@
+{
+  "test": "SR-ATLAS-CHECK",
+  "attempt": 1,
+  "expected": "Kaynak, satır açıklamaları, bildirimler, bölüm ve HTTP bağlantıları eşleşir.",
+  "command": "python3 -B docs/kod-atlasi/dogrula.py",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "32399d50fc28c24dc45e45a0f500ac08b87368048621788b0865609e008099b4",
+  "proof": "docs/verification/signalr/SR-ATLAS-CHECK-1.json",
+  "time": "2026-12-26T09:40:49.141656+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 0.14,
+  "observed": "215 bağlı test senaryosu.\n271 dosya, 35945 satır ve not, 2009 bildirim, 92 HTTP eşlemesi, 18 bölüm. Kaynak ve bağlantı kontrolleri tamamlandı."
+}

@@ -1,0 +1,15 @@
+{
+  "test": "SR-ATLAS-UI[1366x900]",
+  "attempt": 1,
+  "expected": "Chromium 1366×900 görünümünde SignalR bölümü, arama, dosya satırları ve bağlantılar yatay taşma olmadan açılır.",
+  "command": "node docs/kod-atlasi/tarayici.mjs 1366",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "32399d50fc28c24dc45e45a0f500ac08b87368048621788b0865609e008099b4",
+  "proof": "docs/verification/signalr/SR-ATLAS-UI[1366x900]-1.json",
+  "time": "2026-12-26T09:41:00.251629+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 0.777,
+  "observed": "Chromium 159.0.8154.6 · 1366×900 · 18 bölüm, SignalR, kod, bildirim, arama, satır 27, dizin, U-05[90s], 92 uç, ödeme bağlantısı ve yatay taşma kontrolleri tamamlandı."
+}

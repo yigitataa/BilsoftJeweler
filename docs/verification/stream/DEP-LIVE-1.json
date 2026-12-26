@@ -1,0 +1,15 @@
+{
+  "test": "DEP-LIVE",
+  "attempt": 1,
+  "expected": "Mağaza paneli 200, Chromium vitrinde 2 veya daha fazla sürüm mesajı ve REST ile eşit sürüm alır.",
+  "command": "psql -XwAtq -v ON_ERROR_STOP=1 -h \"$PWD/artifacts/local-pricing\" -p 55432 -d bilsoft_export_20261210 -c \"select slug from pricing.branch order by slug limit 1\" | node -e '\nconst {chromium}=require(\"./src/web/node_modules/playwright\");\nconst assert=require(\"node:assert/strict\");\n(async()=>{\nconst slug=require(\"fs\").readFileSync(0,\"utf8\").trim();\nassert(slug);\nconst root=\"http://127.0.0.1:3000\";\nconst browser=await chromium.launch();\ntry {\nconst page=await browser.newPage();\nconst response=await page.goto(root+\"/panel/fiyatlar\");\nassert.equal(response.status(),200);\nconsole.log(\"Panel HTTP 200, yönlendirme\",new URL(page.url()).pathname);\nconst ticks=[];\npage.on(\"websocket\",ws=>ws.on(\"framereceived\",({payload})=>{\nfor(const item of String(payload).split(String.fromCharCode(30)).filter(Boolean)){\nconst data=JSON.parse(item);\nif(data.target===\"MarketVersion\")ticks.push([Date.now(),data.arguments[0]]);\n}\n}));\nawait page.goto(root+\"/vitrin/\"+encodeURIComponent(slug));\nawait page.waitForTimeout(6600);\nconst snap=await (await page.request.get(root+\"/api/v2/public/stores/\"+encodeURIComponent(slug)+\"/prices\")).json();\nassert(ticks.length>=2);\nassert(Number.isSafeInteger(snap.streamVersion));\nassert.equal(ticks.at(-1)[1],snap.streamVersion);\nconsole.log(\"SignalR kontrol sayısı\",ticks.length,\"son aralık ms\",ticks.at(-1)[0]-ticks.at(-2)[0],\"REST ve SignalR sürümü\",snap.streamVersion);\n} finally {await browser.close()}\n})().catch(e=>{console.error(e.name,e.code);process.exitCode=1})'",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "e61ff56c7da02856b45d831807df9fe93a0643b0402338962358d1d8372e672f",
+  "proof": "docs/verification/stream/DEP-LIVE-1.json",
+  "time": "2026-12-26T10:59:59.276616+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 7.415,
+  "observed": "Panel HTTP 200, yönlendirme /panel/fiyatlar\nSignalR kontrol sayısı 3 son aralık ms 1999 REST ve SignalR sürümü 0"
+}

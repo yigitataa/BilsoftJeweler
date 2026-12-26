@@ -18,7 +18,7 @@ internal sealed partial class PostgresPriceStore
 
         await SetBranchScopeAsync(transaction, branchId, cancellationToken);
         var market = await ReadMarketAsync(transaction, branchId, cancellationToken);
-        return new(market.ServerTime, market.Prices.Where(price => market.PublishedSymbols.Contains(price.Symbol)).ToArray());
+        return new(market.ServerTime, market.Prices.Where(price => market.PublishedSymbols.Contains(price.Symbol)).ToArray(), market.StreamVersion);
     }
 
     public async Task<PrivateMarket?> ReadMarketAsync(string subject, long branchId, CancellationToken cancellationToken)
@@ -73,7 +73,7 @@ internal sealed partial class PostgresPriceStore
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
             """, branchId, item.Symbol, change.Direction, next, amount, reason, subject, now,
             now.AddSeconds(change.ValidForSeconds.Value));
-        await transaction.CommitAsync(cancellationToken);
+        await CommitMarketAsync(transaction, branchId, cancellationToken);
         return new("updated", next);
     }
 
@@ -112,7 +112,7 @@ internal sealed partial class PostgresPriceStore
             INSERT INTO pricing.market_selection (branch_id, version, symbols) VALUES ($1, $2, $3)
             ON CONFLICT (branch_id) DO UPDATE SET version = EXCLUDED.version, symbols = EXCLUDED.symbols
             """, branchId, next, ordered);
-        await transaction.CommitAsync(cancellationToken);
+        await CommitMarketAsync(transaction, branchId, cancellationToken);
         return new("updated", next);
     }
 
@@ -134,18 +134,20 @@ internal sealed partial class PostgresPriceStore
             return false;
         }
 
+        var changed = false;
         foreach (var quote in quotes)
         {
-            await WriteQuoteAsync(transaction, branchId, quote, observedAt, receivedAt, cancellationToken);
+            changed |= await WriteQuoteAsync(transaction, branchId, quote, observedAt, receivedAt, cancellationToken);
         }
 
-        await transaction.CommitAsync(cancellationToken);
+        await CommitMarketAsync(transaction, branchId, cancellationToken, changed);
         return true;
     }
 
-    private static Task WriteQuoteAsync(NpgsqlTransaction transaction, long branchId, DirectionalQuote quote,
-        DateTimeOffset observedAt, DateTimeOffset receivedAt, CancellationToken cancellationToken) =>
-        ExecuteAsync(transaction, cancellationToken, """
+    private static async Task<bool> WriteQuoteAsync(NpgsqlTransaction transaction, long branchId, DirectionalQuote quote,
+        DateTimeOffset observedAt, DateTimeOffset receivedAt, CancellationToken cancellationToken)
+    {
+        await using var command = Command(transaction, """
             INSERT INTO pricing.market_quote (branch_id, symbol, direction, amount, observed_at, received_at)
             VALUES ($1, $2, $3, $4, $5, $6)
             ON CONFLICT (branch_id, symbol, direction) DO UPDATE
@@ -153,6 +155,8 @@ internal sealed partial class PostgresPriceStore
                 version = market_quote.version + 1
             WHERE market_quote.observed_at < EXCLUDED.observed_at
             """, branchId, quote.Symbol, quote.Direction, quote.Amount, observedAt, receivedAt);
+        return await command.ExecuteNonQueryAsync(cancellationToken) != 0;
+    }
 
     internal async Task<PrivateMarket> ReadMarketAsync(NpgsqlTransaction transaction, long branchId,
         CancellationToken cancellationToken)
@@ -186,8 +190,12 @@ internal sealed partial class PostgresPriceStore
             }
         }
 
+        // Sürüm ve fiyat satırları aynı RepeatableRead görüntüsünden okunur.
+        await using var version = Command(transaction,
+            "SELECT stream_version FROM pricing.branch b WHERE id = $1", branchId);
+        var streamVersion = await version.ExecuteScalarAsync(cancellationToken) as long? ?? 0;
         return new(now, prices, selection.Version, selection.Symbols, manual.Select(entry =>
-            new ManualRevision(entry.Key.Symbol, entry.Key.Direction, entry.Value.Version)).ToArray());
+            new ManualRevision(entry.Key.Symbol, entry.Key.Direction, entry.Value.Version)).ToArray(), streamVersion);
     }
 
     private static async Task<(long Version, string[] Symbols)> ReadSelectionAsync(NpgsqlTransaction transaction,

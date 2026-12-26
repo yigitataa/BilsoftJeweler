@@ -20,9 +20,15 @@ AREAS = {
 }
 
 
+def declared_files():
+    # Git'e henüz eklenmemiş dosyalardan yalnız katalogda tam yoluyla belirtilenleri al.
+    return {p for p in catalog() if p.startswith(('src/', 'tests/')) and '..' not in Path(p).parts
+            and (ROOT / p).is_file() and not (ROOT / p).is_symlink()}
+
+
 def sources():
     tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')
-    return [p for p in tracked if p in EXTRA or p == 'global.json' or
+    return [p for p in sorted(set(tracked) | declared_files()) if p in EXTRA or p == 'global.json' or
             (p.startswith(('src/', 'tests/', 'db/', 'scripts/', '.github/')) and Path(p).suffix in EXT)]
 
 
@@ -38,6 +44,8 @@ def catalog():
 
 
 def role(p, index, titles):
+    if p in index:
+        return index[p]
     name = Path(p).name
     if name in index:
         return index[name]

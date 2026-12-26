@@ -1,0 +1,15 @@
+{
+  "test": "DB-05",
+  "attempt": 1,
+  "expected": "Hata halinde kural ve yayın geri alınır, denetim sayısı korunur.",
+  "command": "python3 -B tests/integration/postgres_pricing.py 'DB-05'",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "c48ffbaa2aa8dce4afc7bdc87248de354836970af7fc217456fa4cc2929b5184",
+  "proof": "docs/verification/signalr/DB-05-1.json",
+  "time": "2026-12-26T09:34:48.774334+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 3.033,
+  "observed": "DB-05 | Beklenen: Denetim öncesi hata kural ve yayını geri alır, denetim adedi korunur\nPostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\nŞube 1 kur teslimi çıkış = 0\nŞube 1 kur teslimi = {\"publicationVersion\": 1, \"ruleVersion\": 1, \"status\": \"published\"}\nÖnceki başarılı kural çıkış = 0\nÖnceki başarılı kural = {\"publicationVersion\": 2, \"ruleVersion\": 2, \"status\": \"updated\"}\nPostgreSQL SQLSTATE 23514\nKontrollü hata çıkış = 1\nKontrollü hata = {\"publicationVersion\": null, \"ruleVersion\": null, \"status\": \"database_error\"}\nKural ve yayın yazıldıktan sonra denetim tetikleyicisi SQLSTATE = \"PostgreSQL SQLSTATE 23514\"\nHata sonrası beş tablonun kalıcı satırları = {\"audits\": [{\"branch_id\": 1, \"changed_at\": \"2026-12-26T09:34:50.485313+03:00\", \"previous_rule_version\": 1, \"publication_version\": 2, \"rule_version\": 2}], \"branches\": [{\"business_id\": \"a0000000-0000-4000-8000-000000000001\", \"id\": 1, \"slug\": \"demo\"}, {\"business_id\": \"b0000000-0000-4000-8000-000000000002\", \"id\": 2, \"slug\": \"demo-b\"}], \"publications\": [{\"amount\": 5100.0, \"branch_id\": 1, \"rule_version\": 2, \"snapshot_observed_at\": \"2026-12-26T09:34:48.999+03:00\", \"version\": 2}], \"rates\": [{\"branch_id\": 1, \"observed_at\": \"2026-12-26T09:34:48.999+03:00\", \"raw_amount\": 5000, \"received_at\": \"2026-12-26T09:34:50.188446+03:00\"}], \"rules\": [{\"branch_id\": 1, \"spread\": 0.01, \"version\": 1}, {\"branch_id\": 1, \"spread\": 0.02, \"version\": 2}, {\"branch_id\": 2, \"spread\": 0.02, \"version\": 1}]}\nHata sonrası satır adetleri = \"2|1|3|1|1\"\nGET /api/v1/public/stores/demo/prices HTTP = 200\nHata sonrası HTTP yayını = [\"5100.00\", 2]\nHata kaldırıldıktan sonra aynı sürümle tekrar çıkış = 0\nHata kaldırıldıktan sonra aynı sürümle tekrar = {\"publicationVersion\": 3, \"ruleVersion\": 3, \"status\": \"updated\"}\nTekrar sonrası satır adetleri = \"2|1|4|1|2\"\nTekrar sonrası denetim geçmişi = \"1|2|2\\n2|3|3\"\nDB-05 | Geçti"
+}

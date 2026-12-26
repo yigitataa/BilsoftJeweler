@@ -1,0 +1,15 @@
+{
+  "test": "SR-HYBRID[10x20s]",
+  "attempt": 1,
+  "expected": "Tüm istemciler her sürümü doğru tutarla 6 saniyeden önce alır. GET ve ileti sayıları takvimle eşleşir.",
+  "command": "python3 -B tests/signalr/run.py hybrid 10 20",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "ac9c92a136c95b04c8e8545a0655d9a2d748e84e4a450f8c98c3631d256528e8",
+  "proof": "docs/verification/signalr/SR-HYBRID[10x20s]-1.json",
+  "time": "2026-12-26T09:29:01.545149+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 22.366,
+  "observed": "PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n{\"mode\":\"hybrid\",\"size\":10,\"seconds\":20,\"elapsedMs\":20001,\"setupBytes\":51397,\"setupGets\":10,\"tcpBytes\":127260,\"gets\":0,\"pushes\":30,\"cpuMs\":873,\"cpuPct\":4.37,\"peakRssMiB\":147.9,\"latency\":{\"n\":30,\"p50\":66,\"p95\":71,\"max\":72},\"events\":[{\"n\":10,\"p50\":66,\"p95\":66,\"max\":66},{\"n\":10,\"p50\":71,\"p95\":72,\"max\":72},{\"n\":10,\"p50\":63,\"p95\":64,\"max\":64}]}"
+}

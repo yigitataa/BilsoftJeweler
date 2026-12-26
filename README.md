@@ -165,7 +165,9 @@ Tasarım ve rapor kabulü için `python3 -B tests/e2e/panel_fixture.py --retail-
 
 `/tv` ve `/vitrin` varsayılan olarak `demo` şubesini gösterir. Başka bir şube için `/tv/<slug>` veya `/vitrin/<slug>` kullan. Web sunucusu aynı kamu REST adresini API'ye iletir. API farklı bir adreste çalışıyorsa web sürecini başlatırken `PRICING_API_URL` değerini ayarla. Varsayılan değer `http://127.0.0.1:5080`'dir.
 
-Her iki ekran açılır açılmaz fiyatı okur ve 5 saniyede bir sorgular. Ekranlar API'nin gönderdiği satış tutarını, kaynak zamanını (TSİ), yayın sürümünü ve güncelliği gösterir. Bağlantı kesilirse son fiyat kaynak süresi dolunca `STALE` olur. Bağlantı geri geldiğinde ekran yeniden okur. Geçerli bir yayın alınmadığında `UNAVAILABLE` görünür.
+TV ve vitrin açılışta fiyatları REST ile okur. SignalR üzerinden kendi şubelerine abone olur ve abonelik tamamlanınca REST ile tekrar eşitlenirler. Fiyat değiştiğinde sunucu güncel kamu fiyatlarını iletir. Ekranlar bağlantı sağlıklıyken 30 saniyede bir, kesintide 5 saniyede bir REST kontrolü yapar. Otomatik fiyat süresi dolunca `STALE` olur. Manuel fiyatın süresi dolunca tutar kaldırılır ve otomatik fiyat tekrar okunur. Geçerli yayın yoksa `UNAVAILABLE` görünür. Yönetim, satış ve ödeme işlemleri REST üzerinden devam eder.
+
+Yerel kullanımda WebSocket doğrudan API'ye bağlanır. Farklı bir cihazdan erişimde `/hubs/prices` yolunu WebSocket yükseltmesiyle API'ye yönlendir veya web sürecinde tarayıcıdan ulaşılabilen `PRICE_HUB_URL` adresini ayarla. HTTPS ekranlarda güvenli bağlantı kullan. Yalnız REST için web sürecinde `PRICE_HUB_URL=off`, API ve fiyat yazan süreçlerde `PriceStream__Enabled=false` ayarla. Şema geçişi gerekmiyor. [Mimari, ölçümler ve doğrulama kayıtları](docs/verification/signalr/README.md)
 
 ## Panel oturumu ve makas
 

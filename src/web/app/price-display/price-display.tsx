@@ -15,10 +15,10 @@ const featured = [
 type Row = ReturnType<typeof groupPrices>[number];
 const currency = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export default function PriceDisplay({ screen, slug }: {
-  screen: "tv" | "vitrin"; slug: string;
+export default function PriceDisplay({ screen, slug, hubUrl }: {
+  screen: "tv" | "vitrin"; slug: string; hubUrl?: string;
 }) {
-  const { prices, readStatus } = useMarketPrices(`/api/v2/public/stores/${encodeURIComponent(slug)}/prices`);
+  const { prices, readStatus } = useMarketPrices(`/api/v2/public/stores/${encodeURIComponent(slug)}/prices`, 0, undefined, hubUrl, slug);
   const rows = groupPrices(prices);
   const message = readStatus === "error" ? "Bağlantı kesildi · Yeniden deneniyor" :
     readStatus === "loading" ? "Fiyatlar yükleniyor" : !rows.length ? "Bu şube için seçili yayın kalemi yok." : "";

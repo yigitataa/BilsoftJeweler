@@ -66,9 +66,9 @@ internal sealed record MarketPrice(string Symbol, string Name, string Unit, stri
     string? Amount, string? Source, string? SourceKind, DateTimeOffset? ObservedAt, DateTimeOffset? FreshUntil,
     long? PublicationVersion, string? Prerequisite);
 
-internal sealed record MarketPublication(DateTimeOffset ServerTime, IReadOnlyList<MarketPrice> Prices);
+internal sealed record MarketPublication(DateTimeOffset ServerTime, IReadOnlyList<MarketPrice> Prices, long StreamVersion = 0);
 internal sealed record PrivateMarket(DateTimeOffset ServerTime, IReadOnlyList<MarketPrice> Prices,
-    long SelectionVersion, string[] PublishedSymbols, IReadOnlyList<ManualRevision> ManualVersions);
+    long SelectionVersion, string[] PublishedSymbols, IReadOnlyList<ManualRevision> ManualVersions, long StreamVersion);
 internal sealed record ManualRevision(string Symbol, string Direction, long Version);
 internal sealed record ManualPriceChange(string? Symbol, string? Direction, string? Unit, decimal? Amount,
     string? Reason, int? ValidForSeconds, long? ExpectedVersion);

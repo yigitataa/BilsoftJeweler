@@ -1,0 +1,15 @@
+{
+  "test": "HY-CHANGES",
+  "attempt": 2,
+  "expected": "Makas, manuel, döviz, seçim yayınları REST ile aynı, çakışmada ve tekrarda ek yayın yok.",
+  "command": "python3 -B tests/signalr/run.py changes",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "b1678482ea4d91bb3f0f65ebabc197853822961c905c70d7d0f5f2b9f068391f",
+  "proof": "docs/verification/stream/HY-CHANGES-2.json",
+  "time": "2026-12-26T10:50:10.463592+03:00",
+  "status": "Kaldı",
+  "exit": 1,
+  "seconds": 1.599,
+  "observed": "PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n\n<anonymous_script>:1\ninfo: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[62]\n^\n\nSyntaxError: Unexpected token 'i', \"info: Micr\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at request (file:///Users/yigitata/Desktop/BilsoftKuyumculuk/tests/signalr/client.mjs:27:15)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async file:///Users/yigitata/Desktop/BilsoftKuyumculuk/tests/signalr/client.mjs:237:9\n\nNode.js v22.23.2"
+}

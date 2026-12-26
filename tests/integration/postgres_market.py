@@ -136,7 +136,7 @@ def feed(db, api, mode, at):
 
 def assert_public_fields(api, status):
     snapshot = market(api)
-    equal("v2 kamu üst alanları", ["prices", "serverTime"], sorted(snapshot))
+    equal("v2 kamu üst alanları", ["prices", "serverTime", "streamVersion"], sorted(snapshot))
     equal("Yedi seçili kalem, iki yön", 14, len(snapshot["prices"]))
     equal("Kamu satırı alanları", sorted(["symbol", "name", "unit", "direction", "status", "amount", "source",
           "sourceKind", "observedAt", "freshUntil", "publicationVersion", "prerequisite"]), sorted(snapshot["prices"][0]))
@@ -216,14 +216,17 @@ def commerce(db, api):
     trade = record(api, input_for(customer, another["barcode"]), 201)
     sale_id = completed_sale["id"]
     trade_id = trade["id"]
-    def snapshot():
-        return [sales(api, f"/{sale_id}", subject=MANAGER), gold(api), gold(api, f"/trades/{trade_id}"),
+    def snapshot(expected_live_price):
+        # Üst seviyedeki alış önerisi değişir. Fişlerdeki fiyatlar ve stok geçmişi sabit kalır.
+        summary = gold(api)
+        equal("Güncel has gram alış önerisi", expected_live_price, summary.pop("pricePerFineGram"))
+        return [sales(api, f"/{sale_id}", subject=MANAGER), summary, gold(api, f"/trades/{trade_id}"),
                 db.sql(f"SELECT agreed_amount FROM gold.receipt WHERE id = '{purchase['id']}'")]
-    before = snapshot()
+    before = snapshot("800.00")
     db.seed_rate(amount=9200)
     admin(api, "/manual", body=manual(amount="8000.01"))
     admin(api, "/manual", body=manual(direction="BUY", amount="7000.01"))
-    after = snapshot()
+    after = snapshot("7000.01")
     equal("Tamamlanmış satış, hurda ve takas yanıtları aynı", before, after)
 
 

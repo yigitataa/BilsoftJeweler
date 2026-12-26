@@ -1,0 +1,15 @@
+{
+  "test": "DEP-OPEN",
+  "attempt": 1,
+  "expected": "macOS varsayılan tarayıcıya yerel Fiyatlar panelini açma isteğini iletir.",
+  "command": "open http://127.0.0.1:3000/panel/fiyatlar",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "e61ff56c7da02856b45d831807df9fe93a0643b0402338962358d1d8372e672f",
+  "proof": "docs/verification/stream/DEP-OPEN-1.json",
+  "time": "2026-12-26T11:00:13.092306+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 0.092,
+  "observed": "Tanı yok."
+}

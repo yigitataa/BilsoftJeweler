@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { freshnessLabels, sourceTime } from "../../price-display/price-presentation";
 import { groupPrices, sourceNames, useMarketPrices } from "../../price-display/use-market-prices";
 import { MarketManagement } from "./market-management";
@@ -12,11 +12,24 @@ import { decimalText } from "../decimal-text";
 
 const integerFormat = new Intl.NumberFormat("tr-TR");
 
-export function Prices() {
+function PriceAge({ observedAt, deadline }: { observedAt: string | null; deadline: number }) {
+  const [now, setNow] = useState<number>();
+  useEffect(() => {
+    setNow(performance.now());
+    const timer = window.setInterval(() => setNow(performance.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  if (!observedAt || now === undefined || !Number.isFinite(deadline)) return <>—</>;
+  const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
+  return <>{remaining ? remaining + " sn kaldı" : "Süre doldu"}</>;
+}
+
+export function Prices({ hubUrl }: { hubUrl?: string }) {
   const { branch, expire } = usePanelBranch();
   const [revision, setRevision] = useState(0);
   const endpoint = `/api/panel/branches/${branch.id}/market-prices`;
-  const { prices, management, readStatus } = useMarketPrices(endpoint, revision, expire);
+  const { prices, management, readStatus, liveStream, checkedAt, recoveries, streamVersion } =
+    useMarketPrices(endpoint, revision, expire, hubUrl, branch.slug);
   const publication = prices.find((price) => price.symbol === "XAU_FINE_GRAM" && price.direction === "SELL");
   const buy = prices.find((price) => price.symbol === "XAU_FINE_GRAM" && price.direction === "BUY");
   const refresh = () => setRevision((current) => current + 1);
@@ -67,6 +80,21 @@ export function Prices() {
           </dl>
           {readStatus === "error" && <p className={styles.error}>Şube fiyatlarına ulaşılamadı. Yeniden denenecek.</p>}
         </div>
+      </section>
+      <section className={market.stream} aria-label="Fiyat akışı" data-testid="market-stream">
+        <div><small>Fiyat akışı</small><strong data-testid="stream-mode">
+          {liveStream ? "SignalR + REST" : "REST · 5 sn"}
+        </strong></div>
+        <div><small>Şube sürümü</small><strong data-testid="stream-version">
+          {streamVersion == null ? "—" : "v" + streamVersion}
+        </strong></div>
+        <div><small>Son sürüm kontrolü</small><strong data-testid="stream-check">
+          {checkedAt && liveStream ? sourceTime.format(new Date(checkedAt)) : "—"}
+        </strong></div>
+        <div><small>Has gram satış süresi</small><strong>
+          <PriceAge observedAt={publication?.observedAt ?? null} deadline={publication?.deadline ?? Infinity} />
+        </strong></div>
+        <div><small>REST ile telafi</small><strong data-testid="stream-recovered">{recoveries}</strong></div>
       </section>
       <PriceRule onSaved={refresh} />
       {(management || prices.length > 0) && (

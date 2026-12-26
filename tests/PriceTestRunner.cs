@@ -9,6 +9,11 @@ internal static class PriceTestRunner
     // Test hostu ve havuz denetimi için özel modları, normal çalışmada test seçimini ve TRX çıktısını yönetir.
     public static async Task<int> Main(string[] args)
     {
+        if (args is ["price-benchmark", var transport])
+        {
+            return await PriceBenchmark.RunAsync(transport);
+        }
+
         if (args is ["auth-host"])
         {
             return await PriceAuthorizationTests.RunHostAsync();

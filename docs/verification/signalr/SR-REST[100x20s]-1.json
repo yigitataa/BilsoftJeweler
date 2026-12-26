@@ -1,0 +1,15 @@
+{
+  "test": "SR-REST[100x20s]",
+  "attempt": 1,
+  "expected": "Tüm istemciler her sürümü doğru tutarla 6 saniyeden önce alır. GET ve ileti sayıları takvimle eşleşir.",
+  "command": "python3 -B tests/signalr/run.py rest 100 20",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "0d9f2373fbd3b846675800dca142302fdd971003efee06a5d0a7dfbbf1cb97d1",
+  "proof": "docs/verification/signalr/SR-REST[100x20s]-1.json",
+  "time": "2026-12-26T09:29:52.848288+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 22.462,
+  "observed": "PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n{\"mode\":\"rest\",\"size\":100,\"seconds\":20,\"elapsedMs\":19999,\"setupBytes\":446796,\"setupGets\":100,\"tcpBytes\":1787143,\"gets\":400,\"pushes\":0,\"cpuMs\":2260,\"cpuPct\":11.3,\"peakRssMiB\":151.5,\"latency\":{\"n\":300,\"p50\":2476,\"p95\":4726,\"max\":4977},\"events\":[{\"n\":100,\"p50\":2475,\"p95\":4726,\"max\":4977},{\"n\":100,\"p50\":2469,\"p95\":4722,\"max\":4971},{\"n\":100,\"p50\":2476,\"p95\":4725,\"max\":4973}]}"
+}

@@ -169,6 +169,8 @@ class Cluster:
                     self.file("db/migrations/020_tv_products.sql", MIGRATION_ROLE)
         if sales and accounts and gold and market:
             self.file("db/migrations/019_truncgil_jewellery_quotes.sql", MIGRATION_ROLE)
+        if market:
+            self.file("db/migrations/021_price_stream.sql", MIGRATION_ROLE)
 
     # Sentetik şubeleri ve başlangıç makaslarını yükler.
     def seed_branches(self):

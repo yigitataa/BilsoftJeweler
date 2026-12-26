@@ -3,6 +3,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
+from uret import declared_files
 
 page = Path(__file__).with_name('index.html').read_text()
 data = json.loads(page.split('type="application/json">', 1)[1].split('</script>', 1)[0])
@@ -10,6 +11,7 @@ paths = subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
 wanted = {p for p in paths if p in ('.nvmrc','.env.example','.gitignore','src/web/.npmrc') or
           (not p.startswith(('docs/','output/')) and re.search(r'\.(cs|csproj|css|csv|json|mjs|py|sql|tsx?|yml)$',p))}
 files = data['files']
+wanted.update(declared_files())
 assert len(files) == len(wanted) and {f['path'] for f in files} == wanted, 'Kapsam hatası'
 assert data['version'] == subprocess.check_output(['git','rev-parse','HEAD']).decode().strip()
 lines = symbols = 0

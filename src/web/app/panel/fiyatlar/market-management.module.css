@@ -81,3 +81,14 @@
   .board dl > div { gap: .6rem; }
   .board dd { overflow-wrap: anywhere; min-width: 0; }
 }
+
+.stream {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 1rem;
+  padding: 1rem;
+  border-block: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.stream small { display: block; color: var(--muted); margin-bottom: .35rem; }
+.stream strong { overflow-wrap: anywhere; }

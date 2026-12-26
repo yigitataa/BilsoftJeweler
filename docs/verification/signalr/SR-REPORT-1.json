@@ -1,0 +1,15 @@
+{
+  "test": "SR-REPORT",
+  "attempt": 1,
+  "expected": "Rapordaki tüm yerel bağlantılar, koşu kanıtları ve sekiz gecikme satırı kaynaklarıyla eşleşir.",
+  "command": "python3 -B - <<'PY'\nimport json,re\nfrom pathlib import Path\nfrom urllib.parse import unquote,quote\nroot=Path('docs/verification/signalr')\ns=(root/'README.md').read_text()\nfor url in re.findall(r'\\]\\(([^)]+)\\)',s):\n    if not url.startswith(('https:','#')):\n        assert (root/unquote(url.split('#')[0])).is_file(),url\nloads=0\nlast={}\nfor p in sorted(root.glob('*.json')):\n    r=json.loads(p.read_text())\n    assert quote(p.name) in s and r['proof']==str(p)\n    assert r['command'] and r['observed'] and r['expected'] and r['seconds']>0 and r['environment'] and r['source_sha256']\n    assert (r['exit']==0)==(r['status']=='Geçti')\n    last[r['test']]=r['status']\n    if r['test'].startswith(('SR-REST','SR-HYBRID')):\n        m=json.loads(r['observed'].splitlines()[-1])\n        t=m['latency']\n        assert f\"| {t['n']} | {t['p50']} / {t['p95']} / {t['max']} | {m['gets']} / {m['pushes']} |\" in s\n        loads+=1\nassert loads==8 and set(last.values())=={'Geçti'}\nprint(len(last),'son durum, 8 yük satırı ve yerel bağlantılar doğrulandı.')\nPY",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "32399d50fc28c24dc45e45a0f500ac08b87368048621788b0865609e008099b4",
+  "proof": "docs/verification/signalr/SR-REPORT-1.json",
+  "time": "2026-12-26T09:43:21.292555+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 0.025,
+  "observed": "27 son durum, 8 yük satırı ve yerel bağlantılar doğrulandı."
+}

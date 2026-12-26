@@ -1,0 +1,15 @@
+{
+  "test": "SR-DIFF",
+  "attempt": 1,
+  "expected": "İzlenen dosyalarda Git boşluk veya çakışma hatası bulmaz.",
+  "command": "git diff --check",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "32399d50fc28c24dc45e45a0f500ac08b87368048621788b0865609e008099b4",
+  "proof": "docs/verification/signalr/SR-DIFF-1.json",
+  "time": "2026-12-26T09:41:05.515100+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 0.026,
+  "observed": "Tanı yok."
+}

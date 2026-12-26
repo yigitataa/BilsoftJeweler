@@ -48,7 +48,19 @@ const sequence = ++started|Her okumaya sıra numarası verir. Önce başlatılan
 sequence < completed|Ömrü sona ermiş bileşenin veya daha eski isteğin yeni ekran durumunu ezmesini önler.
 next.serverTime < newestServerTime|Sunucu zamanı geriye giden görüntüyü atar.
 Math.min(last.deadline|Kaynak ve son tarih değişmediyse eski ve yeni süreden kısa olanı tutar.
-setInterval(refresh, 5_000)|Fiyatları beş saniyede bir yeniden ister. SignalR deneyinde karşılaştırılacak zamanlayıcı budur.
+setInterval(refresh, 5_000)|Açılışta ve SignalR yokken fiyatları beş saniyede bir okur.
+ready ? 30_000 : 5_000|Abonelik ve sunucu dinleyicisi hazırken yarım dakikada bir, kesintide beş saniyede bir REST kontrolü yapar.
+pg_notify('bilsoft_prices'|İşlem kalıcılaşırsa dinleyen API örneklerine yalnız şubenin adresini gönderir.
+LISTEN bilsoft_prices|Bu PostgreSQL oturumunu şube değişikliklerine abone eder.
+Environment.TickCount64 + 60|Aynı şube için art arda gelen bildirimleri 60 milisaniye boyunca toplar.
+hub.Clients.Group(slug)|Yalnız ilgili şubenin ekranlarına ortak kamu fiyatlarını gönderir.
+Groups.AddToGroupAsync|Bağlantıyı seçilen şubenin SignalR grubuna katar.
+link.onreconnected(subscribe)|Bağlantı kimliği değiştiğinden yeniden şube grubuna katılır.
+link.onreconnecting(offline)|Bağlantı kurulana kadar kısa aralıklı REST sorgularına döner.
+link.on("StreamState"|WebSocket açıkken bile PostgreSQL bildirimlerindeki kesintiyi algılar.
+completed = ++started|Bu yayından önce başlatılmış REST yanıtlarının fiyatı geri almasını önler.
+manualExpiry = window.setTimeout|Manuel fiyat geçerliliğini kaybedince alttaki otomatik fiyatı yeniden sorgular.
+Math.ceil(sorted.length*.95)|Sıralı gecikmelerde teslimatların en az yüzde 95’ini kapsayan ilk değeri seçer.
 addEventListener("online", refresh)|Bağlantı geri gelince periyodik okumayı beklemeden fiyatı yeniler.
 const deadline = Math.min(...snapshot|Gelecekteki en yakın fiyat bitişini bulur. Bütün satırlar için tek sayaç yeter.
 const length = 5 + products|Fiyatlara ayrılan beş adımla bütün ürünlerin kare sayılarını toplar.

@@ -1,5 +1,8 @@
 import { PanelHeading } from "../panel-components";
+import { publicHub } from "../../../lib/public-hub";
 import { Prices } from "./prices";
+
+export const dynamic = "force-dynamic";
 
 export default function PricesPage() {
   return (
@@ -9,7 +12,7 @@ export default function PricesPage() {
         description="Seçili şubenin alış ve satış fiyatları, güncelliği ve yayın ayarları."
         source="Kamu fiyat yayını"
       />
-      <Prices />
+      <Prices hubUrl={publicHub()} />
     </>
   );
 }

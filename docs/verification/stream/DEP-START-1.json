@@ -1,0 +1,15 @@
+{
+  "test": "DEP-START",
+  "attempt": 1,
+  "expected": "Proje süreçleri yenilenir, API ve panel 200 yanıtı verir.",
+  "command": "./durdur && mv src/web/.next artifacts/stream-release/previous-next && mv artifacts/stream-release/web/.next src/web/.next && python3 -B - <<'PY'\nimport subprocess as s,time,urllib.request as u\np=s.Popen(['./baslat'],start_new_session=True,stdin=s.DEVNULL,stdout=s.DEVNULL,stderr=s.DEVNULL)\nfor i in range(75):\n if p.poll() is not None: raise SystemExit('Başlatıcı erken kapandı. Kod '+str(p.returncode))\n try:\n  with u.urlopen('http://127.0.0.1:5080/health/ready',timeout=2) as a, u.urlopen('http://127.0.0.1:3000/panel/fiyatlar',timeout=3) as b:\n   assert a.status==b.status==200\n   print('Başlatıcı PID',p.pid,'API',a.status,'Fiyatlar',b.status)\n   break\n except OSError: time.sleep(.3)\nelse: raise SystemExit('Hazırlık süresi aşıldı')\nPY",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "e61ff56c7da02856b45d831807df9fe93a0643b0402338962358d1d8372e672f",
+  "proof": "docs/verification/stream/DEP-START-1.json",
+  "time": "2026-12-26T10:59:39.157222+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 1.178,
+  "observed": "3000: önceki Bilsoft başlatıcısı kapatılıyor (PID 98132).\n127.0.0.1:3000 boş ve kullanıma hazır.\n127.0.0.1:5080 boş ve kullanıma hazır.\nPanel ve API kapalı.\nBaşlatıcı PID 7807 API 200 Fiyatlar 200"
+}

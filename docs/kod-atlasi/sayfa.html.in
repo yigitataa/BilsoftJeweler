@@ -34,7 +34,7 @@ const name=f=>f.path.split('/').pop(), count=F.reduce((a,f)=>a+f.code.length,0)
 const chapter=n=>`<a class="section-link" href="#c${n}">${esc(S[n][0])}</a>`
 const link=(i,n=0,t='')=>`<a href="#f${i}${n?'L'+n:''}">${esc(t||F[i].path)}</a>`
 const file=(t,n=0)=>{const i=F.findIndex(f=>name(f)===t);return i<0?`<code>${esc(t)}</code>`:link(i,n,t)}
-const rich=s=>esc(s).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\x60([^\x60]+)\x60/g,(_,t)=>file(t)).replace(/\[([^\]]+)\]\((https:\/\/[^)]+)\)/g,'<a target="_blank" rel="noreferrer" href="$2">$1 ↗</a>')
+const rich=s=>esc(s).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\x60([^\x60]+)\x60/g,(_,t)=>file(t)).replace(/\[([^\]]+)\]\(((?:https:\/\/|\.\.\/verification\/)[^)]+)\)/g,'<a target="_blank" rel="noreferrer" href="$2">$1 ↗</a>')
 const titles=S.map((a,n)=>n?`<a class="chapter" href="#c${n}"><span>${String(n).padStart(2,'0')}</span>${esc(a[0])}</a>`:'').join('')
 const side=$('aside'), view=$('#view'), q=$('#q')
 $('nav').innerHTML=titles

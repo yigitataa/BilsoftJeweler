@@ -6,7 +6,8 @@ using static Bilsoft.Kuyumculuk.Api.DatabaseCommands;
 namespace Bilsoft.Kuyumculuk.Api.Pricing;
 
 // Şube fiyatlarını PostgreSQL'den okur. Kur ve makas değişikliklerini şube başına sıralı ve atomik yazar.
-internal sealed partial class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvider clock, JewelleryPriceRules jewelleryRules)
+internal sealed partial class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvider clock, JewelleryPriceRules jewelleryRules,
+    MarketStreamOptions stream)
 {
     // Uygulama rolünün yazabilir bağlantı, gerekli tablo/işlev izinleri ve etkin satır güvenliğiyle çalıştığını denetler.
     public async Task<bool> IsReadyAsync(CancellationToken cancellationToken)
@@ -193,7 +194,7 @@ internal sealed partial class PostgresPriceStore(NpgsqlDataSource dataSource, Ti
             INSERT INTO pricing.rule_audit (branch_id, previous_rule_version, rule_version, publication_version)
             VALUES ($1, $2, $3, $4)
             """, branchId, expectedVersion, ruleVersion, publicationVersion);
-        await transaction.CommitAsync(cancellationToken);
+        await CommitMarketAsync(transaction, branchId, cancellationToken);
         return new("updated", ruleVersion, publicationVersion);
     }
 
@@ -241,7 +242,7 @@ internal sealed partial class PostgresPriceStore(NpgsqlDataSource dataSource, Ti
         {
             await WriteQuoteAsync(transaction, branchId, buy, observedAt, receivedAt, cancellationToken);
         }
-        await transaction.CommitAsync(cancellationToken);
+        await CommitMarketAsync(transaction, branchId, cancellationToken);
         return new("published", state.RuleVersion, publicationVersion);
     }
 

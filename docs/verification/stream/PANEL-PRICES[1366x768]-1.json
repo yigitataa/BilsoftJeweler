@@ -1,0 +1,15 @@
+{
+  "test": "PANEL-PRICES[1366x768]",
+  "attempt": 1,
+  "expected": "Tek Prices kaybında 4 sn altında tek GET ile v1, kontrol kaybında 5 sn REST, FRESH → STALE ve 503 doğrulanır.",
+  "command": "PRICE_BENCH_WEB=artifacts/signalr/web python3 -B tests/e2e/run_price_screens.py 'PANEL-PRICES[1366x768]' --evidence artifacts/signalr/panel-hybrid-2",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "9ad4d8b199de4ff4334e6b269583acf2b204f9884f5571dccdd706bf670987b3",
+  "proof": "docs/verification/stream/PANEL-PRICES[1366x768]-1.json",
+  "time": "2026-12-26T10:49:02.626475+03:00",
+  "status": "Kaldı",
+  "exit": 1,
+  "seconds": 33.581,
+  "observed": "PANEL-PRICES[1366x768] | Beklenen: Özel şube API'siyle boş, taze ve eski yayın; ilk HTTP hatasında UNAVAILABLE\nPostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\nGET /health/ready HTTP = 200\n/health/ready = {\"status\": \"ready\"}\nNext.js: production; Kestrel: Testing/JWT; PostgreSQL ve HTTPS OIDC sentetik.\nPANEL-PRICES[1366x768] | Playwright 1.65.1 | Chromium 159.0.8154.6\n▲ Next.js 16.4.6\n- Local:         http://127.0.0.1:55373\n- Network:       http://127.0.0.1:55373\n✓ Ready in 68ms\n✓ Running next.config took 5ms\nPANEL-PRICES[1366x768] | Kaldı\n\nnode:internal/modules/run_main:123\n    triggerUncaughtException(\n    ^\n\npage.waitForFunction: Timeout 30000ms exceeded.\n    at prices (/Users/yigitata/Desktop/BilsoftKuyumculuk/tests/e2e/panel_screens.mjs:110:14)\n    at async file:///Users/yigitata/Desktop/BilsoftKuyumculuk/tests/e2e/panel_screens.mjs:182:5 {\n  log: [],\n  name: 'TimeoutError'\n}\n\nNode.js v22.23.2"
+}

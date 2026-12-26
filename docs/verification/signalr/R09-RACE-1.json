@@ -1,0 +1,15 @@
+{
+  "test": "R09-RACE",
+  "attempt": 1,
+  "expected": "Eşzamanlı manuel yazımda bir 200, bir 409 ve tek denetim kaydı.",
+  "command": "python3 -B tests/integration/postgres_market.py 'R09-RACE'",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "c48ffbaa2aa8dce4afc7bdc87248de354836970af7fc217456fa4cc2929b5184",
+  "proof": "docs/verification/signalr/R09-RACE-1.json",
+  "time": "2026-12-26T09:34:41.682740+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 2.138,
+  "observed": "R09-RACE | Beklenen Aynı sürümle iki manuel yazımda 200/409 ve tek denetim kaydı.\nPostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\nİki yazarın HTTP kodları = [200, 409]\nTek denetim sürümü = \"1\"\nR09-RACE | Geçti"
+}

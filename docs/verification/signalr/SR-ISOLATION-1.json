@@ -1,0 +1,15 @@
+{
+  "test": "SR-ISOLATION",
+  "attempt": 1,
+  "expected": "İki şube yalnız kendi kamu fiyatlarını alır. Bilinmeyen ve ikinci abonelik reddedilir.",
+  "command": "python3 -B tests/signalr/run.py isolation",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "ac9c92a136c95b04c8e8545a0655d9a2d748e84e4a450f8c98c3631d256528e8",
+  "proof": "docs/verification/signalr/SR-ISOLATION-1.json",
+  "time": "2026-12-26T09:28:18.197523+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 2.538,
+  "observed": "PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\ndemo=5155.00, demo-b=6325.00. Tekil teslim, kamu REST alanları eşit. Bilinmeyen ve ikinci abonelik reddedildi."
+}

@@ -1,0 +1,15 @@
+{
+  "test": "HY-CHANGES",
+  "attempt": 1,
+  "expected": "Makas, manuel, döviz, seçim yayınları REST ile aynı, çakışmada ve tekrarda ek yayın yok.",
+  "command": "python3 -B tests/signalr/run.py changes",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "9ad4d8b199de4ff4334e6b269583acf2b204f9884f5571dccdd706bf670987b3",
+  "proof": "docs/verification/stream/HY-CHANGES-1.json",
+  "time": "2026-12-26T10:49:20.735113+03:00",
+  "status": "Kaldı",
+  "exit": 1,
+  "seconds": 2.121,
+  "observed": "PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n\nnode:internal/modules/run_main:123\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\nfalse !== true\n\n    at connect (file:///Users/yigitata/Desktop/BilsoftKuyumculuk/tests/signalr/client.mjs:98:10)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async verifyChanges (file:///Users/yigitata/Desktop/BilsoftKuyumculuk/tests/signalr/client.mjs:125:3)\n    at async file:///Users/yigitata/Desktop/BilsoftKuyumculuk/tests/signalr/client.mjs:243:30 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v22.23.2"
+}

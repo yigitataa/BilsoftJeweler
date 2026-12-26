@@ -1,0 +1,15 @@
+{
+  "test": "SR-BROWSER",
+  "attempt": 3,
+  "expected": "TV ve vitrin REST ile açılır. WebSocket veya LISTEN kesilince REST telafi eder, SignalR geri gelir. Manuel fiyat sona erer. Sağlıklı bağlantıda 30 sn kontrolünden gelen eski v6 HTTP yanıtı SignalR v7’yi geri alamaz.",
+  "command": "PRICE_BENCH_WEB=artifacts/signalr/web python3 -B tests/signalr/run.py browser",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "89c5f9e182c3a56b7c7bd933ecc0987a5da26cf8635183cc2b5c30a42a8194a5",
+  "proof": "docs/verification/signalr/SR-BROWSER-3.json",
+  "time": "2026-12-26T09:37:08.237567+03:00",
+  "status": "Kaldı",
+  "exit": 1,
+  "seconds": 98.483,
+  "observed": "PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n\nnode:internal/process/promises:394\n    triggerUncaughtException(err, true /* fromPromise */);\n    ^\n\npage.waitForEvent: Target page, context or browser has been closed\n=========================== logs ===========================\nwaiting for event \"requestfinished\"\n============================================================\n    at Module.verify (/Users/yigitata/Desktop/BilsoftKuyumculuk/tests/signalr/browser.mjs:111:28)\n    at async file:///Users/yigitata/Desktop/BilsoftKuyumculuk/tests/signalr/client.mjs:244:30 {\n  log: []\n}\n\nNode.js v22.23.2"
+}

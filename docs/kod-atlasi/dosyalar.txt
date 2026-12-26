@@ -74,6 +74,12 @@ market_screens.mjs Fiyat yönetimi ile kamu ekranı arasındaki etkileşimi sın
 postgres_market.py Kalem seçimi ve fiyat kaynağı değişimlerini API ve veritabanında kontrol eder.
 live_market_acceptance.py Canlı fiyat kabulü için yapılandırma ve gelen piyasa verisini denetler.
 # 6
+src/api/Pricing/MarketStream.cs Aboneliği tek şubeyle sınırlar. Kalıcılaşan değişikliklerin kamu fiyatlarını SignalR ile gönderir.
+src/web/app/price-display/market-connection.ts WebSocket'i açar, şubeye katılır ve kesintide REST zamanlayıcısına haber verir.
+tests/signalr/PriceBenchmark.cs Yalıtılmış API'yi çalıştırır. Sentetik fiyat, işlem zamanı ve kaynak kullanımını standart akışlardan yönetir.
+tests/signalr/client.mjs REST ve SignalR istemcilerini çalıştırır. Teslimatı, şube ayrımını, gecikmeyi ve trafiği ölçer.
+tests/signalr/browser.mjs TV ve vitrinde gerçek fiyat alanlarını, kopan bağlantıları ve yanıt sıralamasını Chromium ile doğrular.
+tests/signalr/run.py Her koşu için geçici bir PostgreSQL kümesi oluşturur, senaryoyu çalıştırır ve kümeyi kapatır.
 public-price-proxy.ts Kamu fiyat isteklerini doğru API sürümüne iletir, erişim hatasını web yanıtına çevirir.
 use-market-prices.ts Yanıtı doğrular, eski okuma yarışlarını eler, yerel zamanlayıcıyla fiyatları yaşlandırır ve alış/satışı gruplar.
 price-display.tsx TV fiyat panosu, ürün ilanı ve kayan vitrin şeridini aynı yayından oluşturur.

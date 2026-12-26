@@ -1,0 +1,15 @@
+{
+  "test": "SR-BROWSER",
+  "attempt": 4,
+  "expected": "WebSocket ve LISTEN kopmaları, manuel süre sonu, 5 sn yedek ve 30 sn kontrol çalışır. v6 HTTP sonrası v7 tutarı 5660.00 kalır.",
+  "command": "PRICE_BENCH_WEB=artifacts/signalr/web python3 -B tests/signalr/run.py browser",
+  "environment": "macOS-27.3-arm64-arm-64bit | .NET 10.0.404 | Node v22.23.2 | PostgreSQL 18.6 (Homebrew) | Python 3.9.6",
+  "commit": "261b54fef3872bd7b4e8a4ef540bb51950abf586",
+  "source_sha256": "32399d50fc28c24dc45e45a0f500ac08b87368048621788b0865609e008099b4",
+  "proof": "docs/verification/signalr/SR-BROWSER-4.json",
+  "time": "2026-12-26T09:39:07.563546+03:00",
+  "status": "Geçti",
+  "exit": 0,
+  "seconds": 74.209,
+  "observed": "PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n{\"browser\":\"159.0.8154.6\",\"delay\":76,\"interval\":4996,\"boot\":[2,2],\"subscriptions\":2,\"syncMs\":30001,\"ordering\":\"v7 SignalR ile geldi. Gecikmiş REST v6 görünümü geri almadı.\",\"listener\":\"LISTEN kesildi. WebSocket açık kaldı. v5 REST, v6 SignalR ile geldi.\",\"result\":\"TV ve vitrin v2 ek GET olmadan geldi. WebSocket engelliyken REST çalıştı. Kesinti sonrası v3 REST, v4 SignalR. Manuel süre bitince otomatik fiyat geri geldi.\"}"
+}
