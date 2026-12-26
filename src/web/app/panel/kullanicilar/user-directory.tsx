@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState } from "react";
 import { usePanelBranch } from "../panel-session";
@@ -27,7 +28,7 @@ type Action = "grant" | "disable";
 
 export function UserDirectory() {
   const { manageableBusinesses } = usePanelBranch();
-  const [selected, select] = useState("");
+  const [selected, select] = useDraftState("user-directory.selected", "");
   const business = manageableBusinesses.find((scope) => scope.id === selected) ?? manageableBusinesses[0];
   if (!business) return <p>Bu ekran İşletme Yöneticisi rolüyle açılır.</p>;
   return (

@@ -1,0 +1,18 @@
+{
+  "name": "PANEL-13[1366x768]",
+  "expected": "Tek yöneticiyle emanet kabul ve teslim fişleri, müşteri detayında sipariş ve kasa bağlantısı.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 7.513,
+  "attachments": [
+    "job-3/emanet-kabul-fisi.pdf",
+    "job-3/emanet-kabul-fisi.png",
+    "job-3/emanet-teslim-fisi.pdf",
+    "job-3/emanet-teslim-fisi.png",
+    "job-3/hurda-donusumu.png",
+    "job-3/siparis-iptal-onayi.png",
+    "job-3/siparis-kasa.png",
+    "job-3/siparis-teslim-onayi.png",
+    "job-3/tamir-detayi.png"
+  ]
+}

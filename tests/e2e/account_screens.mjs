@@ -96,7 +96,8 @@ try {
   await field("Alış maliyeti (TL)").fill("800,00");
   await post("/accounts/purchases", () => button("Alımı kaydet").click());
   const { purchases: [purchase] } = await read(`/accounts/parties/${supplier.id}`);
-  await text(`Alım kaydedildi · ${purchase.barcode}`).waitFor();
+  const notice = page.getByRole("status").filter({ hasText: `Alım kaydedildi · ${purchase.barcode}` });
+  await notice.getByRole("link", { name: "Parçayı stokta aç" }).waitFor();
   await balances("Vadeli alım", supplier, customer, [1, "2000.00", "800.00", "0.00"]);
   await field("Cari kart").selectOption(supplier.id);
   await field("Açık alım").selectOption(purchase.id);
@@ -115,6 +116,10 @@ try {
   await field("Müşteri").selectOption(customer.id);
   await field("Alınan nakit (TL)").fill("500,00");
   await text("750,00 TL").waitFor();
+  await page.reload();
+  await field("Müşteri").locator("option:checked").filter({ hasText: "Sentetik Müşteri" }).waitFor({ state: "attached" });
+  assert.equal(await field("Alınan nakit (TL)").inputValue(), "500,00");
+  console.log("Seçili müşteri ve kısmi ödeme yenilemede geri geldi.");
   await capture("kismi-nakit");
   await post("/sales", () => button("Satışı onayla").click());
   const sale = { id: await field("Satış referansı").inputValue() };

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState, DraftForm } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { decimalText } from "../decimal-text";
@@ -47,10 +48,12 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [loadState, setLoadState] = useState<"loading" | "ready" | "denied" | "error">("loading");
   const [active, setActive] = useState<Action>();
-  const [draftForm, setDraftForm] = useState<"product" | "receipt" | undefined>(newProduct ? "product" : undefined);
-  const [productId, setProductId] = useState("");
-  const [query, setQuery] = useState(barcode ?? "");
-  const [linkedPiece, setLinkedPiece] = useState(barcode);
+  const [draftForm, setDraftForm] = useDraftState<"product" | "receipt" | undefined>(`inventory.draftForm.${newProduct}`, newProduct ? "product" : undefined,
+    v => !!v && ["product", "receipt"].includes(v));
+  const [productId, setProductId] = useDraftState("inventory.productId", "");
+  const [query, setQuery] = useDraftState(`inventory.query.${barcode}`, barcode ?? "");
+  const [linkedPiece, setLinkedPiece] = useDraftState<string | undefined>(`inventory.result.${barcode}`, barcode,
+    v => typeof v === "string" && stockBarcode.test(v));
   const [found, setFound] = useState<Piece>();
   const [label, setLabel] = useState<Piece>();
   const labelTrigger = useRef<HTMLButtonElement>(null);
@@ -134,7 +137,8 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
 
   async function createProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const element = event.currentTarget;
+    const form = new FormData(element);
     const product = await perform<Product>("product", "/products", {
       sku: formText(form, "sku"), name: formText(form, "name"), category: formText(form, "category"),
       fineness: Number(formText(form, "fineness")), salePriceTry: decimalInput(form, "salePrice"),
@@ -142,13 +146,15 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
     if (!product) return;
     setSnapshot((current) => current && { ...current, products: [...current.products, product] });
     setProductId(product.id);
+    element.reset();
     setDraftForm(undefined);
     setNotice({ text: `${product.sku} kartı açıldı. Stok adedi 0.` });
   }
 
   async function receiveStock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const element = event.currentTarget;
+    const form = new FormData(element);
     const body = { productId: formText(form, "productId"),
       physicalGrams: decimalInput(form, "physical"), metalGrams: decimalInput(form, "metal") };
     const key = JSON.stringify(body);
@@ -160,8 +166,10 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
     setSnapshot((current) => current && {
       ...current, pieces: [piece, ...current.pieces.filter(({ barcode }) => barcode !== piece.barcode)],
     });
+    element.reset();
     setDraftForm(undefined);
     setFound(undefined);
+    setLinkedPiece(undefined);
     setQuery("");
     setSearchMessage("");
     setNotice({ text: `${piece.barcode} stok girişi kaydedildi.` });
@@ -180,6 +188,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
 
     const piece = await perform<Piece>("search", `/pieces/${barcode}`);
     if (!piece) return;
+    setLinkedPiece(piece.barcode);
     setFound(piece);
     setSearchMessage("Barkodla eşleşen 1 parça bulundu.");
     if (!snapshot?.products.some(({ id }) => id === piece.productId) && lifetime.current) {
@@ -213,8 +222,8 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
     if (piece.available) counts.set(piece.productId, (counts.get(piece.productId) ?? 0) + 1);
   }
   const availableCount = pieces.filter((piece) => piece.available).length;
-  const visiblePieces = linkedPiece ? pieces.filter((piece) => piece.barcode === linkedPiece) :
-    found ? [found] : searchMessage ? [] : pieces;
+  const visiblePieces = found ? [found] : linkedPiece ? pieces.filter((piece) => piece.barcode === linkedPiece) :
+    searchMessage ? [] : pieces;
   const toggle = (form: "product" | "receipt") => {
     setNotice(undefined);
     setDraftForm((current) => current === form ? undefined : form);
@@ -253,7 +262,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
         {!permissions.canWriteCatalog && !permissions.canReceiveStock &&
           <p className={styles.state}>Bu şubede ürün ve stok bilgilerini görüntüleyebilirsiniz.</p>}
         {draftForm === "product" && permissions.canWriteCatalog && (
-          <form className={styles.form} aria-label="Ürün kartı" onSubmit={createProduct}>
+          <DraftForm draftKey="inventory.product" fields="sku name category fineness salePrice" className={styles.form} aria-label="Ürün kartı" onSubmit={createProduct}>
             <label>SKU<input name="sku" required maxLength={40} autoFocus /></label>
             <label>Ürün adı<input name="name" required maxLength={120} /></label>
             <label>Kategori<input name="category" required maxLength={60} /></label>
@@ -262,10 +271,10 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
             <button className={panel.primaryButton} type="submit" disabled={Boolean(active)}>
               {active === "product" ? "Kaydediliyor…" : "Kartı kaydet"}
             </button>
-          </form>
+          </DraftForm>
         )}
         {draftForm === "receipt" && permissions.canReceiveStock && (
-          <form className={styles.form} aria-label="Tekil stok girişi" onSubmit={receiveStock}>
+          <DraftForm draftKey="inventory.receipt" fields="physical metal" className={styles.form} aria-label="Tekil stok girişi" onSubmit={receiveStock}>
             <label>Ürün kartı<select name="productId" required value={productId} onChange={(event) => setProductId(event.target.value)}>
               <option value="">Kart seçin</option>
               {products.map(({ id, sku, name }) => <option key={id} value={id}>{sku} · {name}</option>)}
@@ -275,7 +284,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
             <button className={panel.primaryButton} type="submit" disabled={Boolean(active)}>
               {active === "receipt" ? "Kaydediliyor…" : "Parçayı stoka al"}
             </button>
-          </form>
+          </DraftForm>
         )}
         {notice && <PanelNotice guidance="Parça kartındaki barkodu ve stok durumunu kontrol edin." className={`${styles.message} ${notice.error ? panel.error : ""}`}
           occurrence={notice} role={notice.error ? "alert" : "status"}>{notice.text}</PanelNotice>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState, DraftForm } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,7 +24,11 @@ function field(query: PanelQuery, key: string) {
   return typeof value === "string" ? value : undefined;
 }
 
-export function Reports({ query }: { query: PanelQuery }) {
+export function Reports({ query: incoming }: { query: PanelQuery }) {
+  const [last, remember] = useDraftState<PanelQuery>("reports.applied", {},
+    v => !!v && typeof v === "object" && Object.values(v).every(x => typeof x === "string"));
+  const explicit = Object.keys(incoming).some(k => k !== "sube");
+  const query = explicit ? incoming : { ...last, ...incoming };
   const { branch } = usePanelBranch();
   const rawKind = field(query, "rapor") ?? "satis";
   const rawPeriod = field(query, "donem") ?? "daily";
@@ -36,6 +41,12 @@ export function Reports({ query }: { query: PanelQuery }) {
     from: field(query, "baslangic"), to: field(query, "bitis"), party: validParty ? party as Party | undefined : undefined };
   const foreignBranch = query.sube !== undefined && query.sube !== branch.id;
   const invalid = !validKind || !validPeriod || !validParty || Object.values(query).some(Array.isArray);
+  useEffect(() => {
+    if (explicit && !invalid && !foreignBranch) {
+      const keys = ["rapor", "donem", "cari", "baslangic", "bitis"];
+      remember(Object.fromEntries(keys.filter(k => typeof incoming[k] === "string").map(k => [k, incoming[k]])));
+    }
+  }, [incoming, explicit, invalid, foreignBranch, remember]);
   return <ReportDesk key={JSON.stringify([branch.id, filters, invalid, foreignBranch])}
     filters={filters} invalid={invalid} foreignBranch={foreignBranch} />;
 }
@@ -45,7 +56,8 @@ function ReportDesk({ filters, invalid, foreignBranch }: {
 }) {
   const { branch, expire } = usePanelBranch();
   const router = useRouter();
-  const [period, setPeriod] = useState(filters.period);
+  const [period, setPeriod] = useDraftState(`reports.period.${JSON.stringify(filters)}`, filters.period,
+    v => Object.hasOwn(periods, v));
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [revision, setRevision] = useState(0);
   const { kind, period: selectedPeriod, from, to, party } = filters;
@@ -101,7 +113,7 @@ function ReportDesk({ filters, invalid, foreignBranch }: {
           {reports[key].title}
         </Link>)}
       </nav>
-      {!foreignBranch && <form className={`${panel.surface} ${styles.filters}`} aria-label="Rapor filtreleri" onSubmit={submit}>
+      {!foreignBranch && <DraftForm draftKey={`reports.filters.${JSON.stringify(filters)}`} fields="from to party" className={`${panel.surface} ${styles.filters}`} aria-label="Rapor filtreleri" onSubmit={submit}>
         <div><label htmlFor="report-period">Dönem</label><select id="report-period" value={period} onChange={(event) => setPeriod(event.target.value as Period)}>
           {(Object.keys(periods) as Period[]).map((key) => <option value={key} key={key}>{periods[key]}</option>)}
         </select></div>
@@ -114,7 +126,7 @@ function ReportDesk({ filters, invalid, foreignBranch }: {
           <option value="">Tümü</option><option value="customer">Müşteri</option><option value="supplier">Tedarikçi</option>
         </select></div>}
         <button className={panel.primaryButton}>Raporu getir</button>
-      </form>}
+      </DraftForm>}
       <header className={styles.resultHeading}>
         <h2 className={styles.title}>{reports[kind].title}</h2>
         <p>{periods[selectedPeriod]}{report && <> · {dateText(report.from)} – {dateText(report.to)}</>}</p>

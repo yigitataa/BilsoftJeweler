@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState, DraftForm } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -35,8 +36,10 @@ function Desk({ focusId }: { focusId?: string }) {
   const exchangeAttempt = useRef<{ body: string; id: string } | null>(null);
   const [currency, setCurrency] = useState<Currency>();
   const [settings, setSettings] = useState<PaymentSettings>();
-  const [unit, setUnit] = useState<"USD" | "EUR">("USD");
-  const [direction, setDirection] = useState<"buy" | "sell">("buy");
+  const [unit, setUnit] = useDraftState<"USD" | "EUR">("payment-desk.unit", "USD",
+    v => !!v && ["USD", "EUR"].includes(v));
+  const [direction, setDirection] = useDraftState<"buy" | "sell">("payment-desk.direction", "buy",
+    v => !!v && ["buy", "sell"].includes(v));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ error: boolean; text: string; kind?: "currency" | "pos-rules" }>();
 
@@ -125,7 +128,7 @@ function Desk({ focusId }: { focusId?: string }) {
             <div><dt>USD bakiye</dt><dd>{decimalText(currency.balances.USD, "USD")}</dd></div>
             <div><dt>EUR bakiye</dt><dd>{decimalText(currency.balances.EUR, "EUR")}</dd></div>
           </dl>
-          {currency.canExchange && <form onSubmit={(event) => void save(event, "currency")}>
+          {currency.canExchange && <DraftForm draftKey="payment-desk.fx" fields="quantity" onSubmit={(event) => void save(event, "currency")}>
             <fieldset disabled={busy} className={`${formStyles.fields} ${payment.fields}`}>
               <legend>Döviz alım ve satımı</legend>
               <div className={payment.direction}>
@@ -152,7 +155,7 @@ function Desk({ focusId }: { focusId?: string }) {
               <button className={styles.primaryButton} aria-describedby="fx-rate" disabled={rate?.status !== "FRESH"}>Döviz işlemini kaydet</button>
               {feedback("currency")}
             </fieldset>
-          </form>}
+          </DraftForm>}
           <div className={styles.tableArea} role="region" aria-label="Döviz hareketleri tablosu" tabIndex={0}>
             <table className={`${styles.table} ${payment.history}`} aria-label="Son 100 döviz hareketi">
               <thead><tr><th>İşlem</th><th className={styles.numeric}>Döviz</th><th className={styles.numeric}>TL karşılığı</th><th>Kur ve kaynak zamanı</th><th>Referans</th></tr></thead>
@@ -173,7 +176,7 @@ function Desk({ focusId }: { focusId?: string }) {
     {settings && <section className={styles.surface} aria-labelledby="pos-title">
       <header className={styles.sectionBar}><h2 id="pos-title">POS komisyon kuralları</h2></header>
       <div className={formStyles.body}>
-        {settings.canManagePos && <form onSubmit={(event) => void save(event, "pos-rules")}>
+        {settings.canManagePos && <DraftForm draftKey="payment-desk.pos" fields="bank min max percent" onSubmit={(event) => void save(event, "pos-rules")}>
           <fieldset disabled={busy} className={`${formStyles.fields} ${payment.fields}`}>
             <legend>Banka/POS kuralı</legend>
             <label>Banka/POS adı<input name="bank" required maxLength={100} /></label>
@@ -183,7 +186,7 @@ function Desk({ focusId }: { focusId?: string }) {
             <button className={styles.primaryButton}>Komisyon kuralını kaydet</button>
             {feedback("pos-rules")}
           </fieldset>
-        </form>}
+        </DraftForm>}
         <div className={styles.tableArea} role="region" aria-label="POS kuralları tablosu" tabIndex={0}>
         <table className={styles.table} aria-label="POS kuralları">
           <thead><tr><th>Banka/POS</th><th className={styles.numeric}>Taksit aralığı</th><th className={styles.numeric}>Komisyon</th><th className={styles.numeric}>Sürüm</th></tr></thead>

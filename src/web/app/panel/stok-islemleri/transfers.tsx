@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState, DraftForm } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState } from "react";
 import { decimalText } from "../decimal-text";
@@ -12,10 +13,13 @@ export function TransferDesk({ access, branch, initial }: { access: Access; bran
   const { request, run, busy, notice, setNotice } = useStockOperation();
   const [items, setItems] = useState<TransferHeader[]>();
   const [targets, setTargets] = useState<Branch[]>([]);
-  const [codes, setCodes] = useState<string[]>([]);
-  const [target, setTarget] = useState("");
+  const [codes, setCodes] = useDraftState<string[]>("transfers.codes", [],
+    v => Array.isArray(v) && v.every(x => typeof x === "string"));
+  const [target, setTarget] = useDraftState("transfers.target", "");
   const [view, setView] = useState<TransferView>();
   const draftRequest = useRef<{ key: string; id: string } | undefined>(undefined);
+  const [last, remember] = useDraftState("transfers.selected", "");
+  const [restored] = useState(last);
   const initialSource = initial?.source;
   const initialId = initial?.id;
   useEffect(() => {
@@ -26,15 +30,16 @@ export function TransferDesk({ access, branch, initial }: { access: Access; bran
       if (signal.aborted) return;
       setItems(headers);
       setTargets(available);
+      const selected = headers.find(h => `${h.source.id}/${h.id}` === restored) ?? headers[0];
       const preferred = initialSource && initialId ? { source: initialSource, id: initialId } :
-        headers[0] && { source: headers[0].source.id, id: headers[0].id };
+        selected && { source: selected.source.id, id: selected.id };
       if (preferred) {
         const record = await request<TransferView>(`/transfers/${preferred.source}/${preferred.id}`, signal);
         if (!signal.aborted) setView(record);
       }
     }).catch(error => { if (!signal.aborted) setNotice({ text: problem(error), error: true }); });
     return () => controller.abort();
-  }, [request, access.canManageStock, initialSource, initialId, setNotice]);
+  }, [request, access.canManageStock, initialSource, initialId, restored, setNotice]);
 
   function save(next: TransferView) {
     setView(next);
@@ -42,6 +47,9 @@ export function TransferDesk({ access, branch, initial }: { access: Access; bran
   }
 
   const transfer = view?.header;
+  useEffect(() => {
+    if (transfer && !initialId) remember(`${transfer.source.id}/${transfer.id}`);
+  }, [transfer, initialId, remember]);
   const isSource = transfer?.source.id === branch;
   const canSend = access.canManageStock && isSource && transfer?.status === "draft";
   const canReceive = access.canManageStock && !isSource && transfer?.status === "sent";
@@ -56,7 +64,7 @@ export function TransferDesk({ access, branch, initial }: { access: Access; bran
           <div className={styles.form}><label>Hedef şube<select value={target} onChange={event => setTarget(event.target.value)} disabled={busy}>
             <option value="">Hedef seçin</option>{targets.map(item => <option key={item.id} value={item.id}>{item.slug}</option>)}
           </select></label></div>
-          <form aria-label="Transfer barkodu ekle" className={styles.form} onSubmit={event => {
+          <DraftForm draftKey="transfers.barcode" fields="barcode" aria-label="Transfer barkodu ekle" className={styles.form} onSubmit={event => {
             event.preventDefault();
             const code = field(new FormData(event.currentTarget), "barcode").toUpperCase();
             if (!/^BK-D[0-9]{6}(?:[0-9]{2}){0,3}$/.test(code)) { setNotice({ text: "Barkod biçimi geçersiz.", error: true }); return; }
@@ -67,7 +75,7 @@ export function TransferDesk({ access, branch, initial }: { access: Access; bran
           }}>
             <label>Kaynak parça barkodu<input name="barcode" autoComplete="off" required maxLength={16} disabled={busy} /></label>
             <button className={panel.secondaryButton} disabled={busy || codes.length >= 100}>Barkodu ekle</button>
-          </form>
+          </DraftForm>
           {codes.length > 0 && <ul className={styles.queue}>{codes.map(code => <li key={code}>
             {code} <button type="button" className={panel.textButton} disabled={busy}
               onClick={() => setCodes(codes.filter(item => item !== code))}>Kaldır</button>

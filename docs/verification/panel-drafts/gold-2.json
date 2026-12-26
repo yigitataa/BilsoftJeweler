@@ -1,0 +1,12 @@
+{
+  "name": "PANEL-GOLD-TRADE[1366x768]",
+  "expected": "Takas önizlemesi, cari fark, tahsilat sonrası fiziki teyitli iade.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 5.238,
+  "attachments": [
+    "gold-2/iade-onayi.png",
+    "gold-2/iade-sonucu.png",
+    "gold-2/takas-onayi.png"
+  ]
+}

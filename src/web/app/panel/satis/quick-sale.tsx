@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -20,6 +21,12 @@ type Quote = {
   barcode: string; productName: string; fineness: number; physicalGrams: string;
   fineGrams: string; salePriceTry: string; available: boolean; supplierReturned?: boolean;
 };
+function validLine(line: Quote) {
+  return line && typeof line.barcode === "string" && stockBarcode.test(line.barcode) &&
+    typeof line.productName === "string" && Number.isInteger(line.fineness) && line.available === true &&
+    [line.salePriceTry, line.physicalGrams, line.fineGrams].every(n => typeof n === "string" && /^\d+(\.\d+)?$/.test(n));
+}
+
 type Sale = {
   id: string; barcode: string; productName: string; amount: string; cashAmount: string;
   customerId: string | null; businessDate: string; cashDayId: string;
@@ -74,10 +81,12 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
   const base = `/api/panel/branches/${branch.id}`;
   const [permissions, setPermissions] = useState<Permissions>();
   const [customers, setCustomers] = useState<AccountParty[]>();
-  const [customerId, setCustomerId] = useState("");
-  const [cashAmount, setCashAmount] = useState("0");
-  const [split, setSplit] = useState(false);
-  const [tenders, setTenders] = useState<Tender[]>([]);
+  const [customerId, setCustomerId] = useDraftState("quick-sale.customerId", "");
+  const [cashAmount, setCashAmount] = useDraftState("quick-sale.cashAmount", "0");
+  const [split, setSplit] = useDraftState("quick-sale.split", false);
+  const [tenders, setTenders] = useDraftState<Tender[]>("quick-sale.tenders", [],
+    v => Array.isArray(v) && v.every(t => t && ["fx", "cash", "card"].includes(t.method) && [t.quantity, t.unit, t.bank, t.key].every(x => typeof x === "string") && Number.isInteger(t.installments)));
+  const [restoreSplit] = useState(split);
   const [posRules, setPosRules] = useState<PaymentSettings["rules"]>([]);
   const [creditApproved, setCreditApproved] = useState(false);
   const [paymentQuote, setPaymentQuote] = useState<{ draftKey: string; quote: SplitQuote }>();
@@ -85,17 +94,20 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
   const [posRefundApproved, setPosRefundApproved] = useState(false);
   const [customerLoadFailed, setCustomerLoadFailed] = useState(false);
   const [active, setActive] = useState<Action>();
-  const [barcode, setBarcode] = useState("");
+  const [barcode, setBarcode] = useDraftState("quick-sale.barcode", "");
   const [quote, setQuote] = useState<Quote>();
-  const [basket, setBasket] = useState<Quote[]>([]);
+  const [basket, setBasket] = useDraftState<Quote[]>("quick-sale.basket", [],
+    v => Array.isArray(v) && v.every(validLine));
   const [receipt, setReceipt] = useState<Sale>();
-  const [reference, setReference] = useState(initialReference ?? "");
+  const [reference, setReference] = useDraftState(`quick-sale.reference.${initialReference}`, initialReference ?? "");
   const [details, setDetails] = useState<SaleDetails>();
   const [notice, setNotice] = useState<Notice>();
   const [saleUncertain, setSaleUncertain] = useState(false);
   const barcodeInput = useRef<HTMLInputElement>(null);
   const lifetime = useRef<AbortController | null>(null);
   const pending = useRef(false);
+  const [retry, saveRetry] = useDraftState<{ id: string; key: string } | undefined>("quick-sale.retry", undefined,
+    v => !!v && recordId.test(v.id) && typeof v.key === "string");
   const saleAttempt = useRef<string | null>(null);
 
   const perform = useCallback(async function request<T>(action: Action, path: string, body?: object) {
@@ -139,6 +151,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
       if (action === "sell" && ["price_changed", "piece_unavailable", "sale_conflict"].includes(status)) {
         setQuote(undefined);
         saleAttempt.current = null;
+        saveRetry(undefined);
       }
       if (action === "sell" && ["payment_quote_changed", "rate_stale", "rate_unavailable", "pos_rule_missing"].includes(status)) {
         setPaymentQuote(undefined);
@@ -162,17 +175,21 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
         setActive(undefined);
       }
     }
-  }, [base, expire, refreshSession]);
+  }, [base, expire, refreshSession, saveRetry]);
 
   const load = useCallback(async () => {
     const result = await perform<Permissions>("permissions", "/sales");
     if (!result) return;
     setPermissions(result);
+    if (restoreSplit && result.canSell) {
+      const settings = await perform<PaymentSettings>("pos-rules", "/payments/pos-rules");
+      if (settings) setPosRules(settings.rules);
+    }
     if (result.canReturn && initialReference) {
       const sale = await perform<SaleDetails>("find", `/sales/${initialReference}`);
       if (sale) setDetails(sale);
     }
-  }, [initialReference, perform]);
+  }, [initialReference, perform, restoreSplit]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -271,8 +288,11 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
     }
     if (split && (!confirmedQuote || (hasCard && posResult !== "approved"))) return;
     setReceipt(undefined);
-    saleAttempt.current ??= crypto.randomUUID();
     const lines = basket.map(({ barcode, salePriceTry }) => ({ barcode, expectedAmount: salePriceTry }));
+    // A lost cash-sale response can be retried after navigation with the same idempotency key.
+    const key = JSON.stringify([lines, customerId, cashAmount]);
+    saleAttempt.current ??= !split && retry?.key === key ? retry.id : crypto.randomUUID();
+    if (!split) saveRetry({ id: saleAttempt.current, key });
     const result = await perform<Sale>("sell", "/sales", {
       ...(lines.length === 1 ? lines[0] : { lines }), requestId: saleAttempt.current,
       ...(split ? { payments: draft.payments, customerId: draft.customerId, creditApproved,
@@ -280,6 +300,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
         customerId ? { customerId, cashAmount: decimalInput(cashAmount) } : {}),
     });
     if (!result) return;
+    saveRetry(undefined);
     setReceipt(result);
     setQuote(undefined);
     setBasket([]);
@@ -445,7 +466,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
           <dl className={`${styles.total} ${saleStyles.paymentTotal}`}><div><dt>Ödeme toplamı</dt>
             <dd data-testid="sale-total">{basket.length ? decimalText(total, "TL") : "—"}</dd></div></dl>
           <div className={saleStyles.paymentAction}>
-            <button className={styles.primaryButton} type="button" disabled={Boolean(active) || !basket.length || (split && (!confirmedQuote || Boolean(hasCard && posResult !== "approved")))} onClick={sell}>
+            <button className={styles.primaryButton} type="button" disabled={Boolean(active) || !basket.length || Boolean(customerId && !customers?.some(c => c.id === customerId)) || (split && (!confirmedQuote || Boolean(hasCard && posResult !== "approved")))} onClick={sell}>
               {active === "sell" ? "Kaydediliyor…" : "Satışı onayla"}
             </button>
             {active === "sell" && <p className={styles.hint} role="status">Satış kaydediliyor…</p>}

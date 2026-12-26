@@ -1,0 +1,12 @@
+{
+  "name": "PANEL-SALE[1366x768]",
+  "expected": "Klavye barkodu, sabit fiyat, nakit satış, aynı anahtarla tekrar, tam iade ve kapalı kasada ret",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 9.379,
+  "attachments": [
+    "sale-1/barkod-ve-odeme.png",
+    "sale-1/kasa-kapali.png",
+    "sale-1/tam-iade.png"
+  ]
+}

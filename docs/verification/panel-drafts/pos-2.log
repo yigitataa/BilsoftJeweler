@@ -1,0 +1,24 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-10[POS]' --evidence docs/verification/panel-drafts/pos-2 --report docs/verification/panel-drafts/pos-2.json
+macOS-27.3-arm64-arm-64bit
+arm64
+ee4b8c8 + panel-drafts
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/panel-drafts/pos-2.log
+Beklenen: PANEL-10[POS] ekran doğrulamaları
+Geçti 0 7.454 sn
+PANEL-10[POS] | Beklenen: Kart, taksit ve komisyon önizlemesi ile POS onayı ve fiziksel kasa ayrımı.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Şube 1 kur teslimi çıkış = 0
+Şube 1 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve loopback HTTP OIDC sentetik.
+PANEL-10[POS] | Chromium 159.0.8154.6 | Playwright 1.65.1
+Banka ve taksit geldi, POS onayı yenilemeden sonra yeniden istendi.
+3 taksit, 1000 TL satış, 20 TL komisyon ve 1000 TL POS. Fiziksel TL 2000 olarak kaldı.
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:60193
+- Network:       http://127.0.0.1:60193
+✓ Ready in 110ms
+✓ Running next.config took 5ms
+PANEL-10[POS] | Geçti
+

@@ -99,6 +99,10 @@ async function mixed() {
   await button("Ödeme bileşeni ekle").click();
   const second = page.getByRole("group", { name: "2. ödeme bileşeni" });
   await field("Ödeme miktarı (TL)", second).fill("1650");
+  await page.reload();
+  assert.equal(await field("Ödeme miktarı (USD)", first).inputValue(), "25");
+  assert.equal(await field("Ödeme miktarı (TL)", second).inputValue(), "1650");
+  console.log("İki ödeme satırı yenilemede korundu.");
   await button("Ödemeleri hesapla").click();
   await breakdown.getByText(/25,00 USD.*34,00 TL \/ USD.*850,00 TL/).waitFor();
   await button("Satışı onayla").click();
@@ -140,6 +144,15 @@ async function pos() {
   await page.getByRole("alert").filter({ hasText: "POS ödemesi reddedildi" }).waitFor();
   assert.equal(await button("Satışı onayla").isDisabled(), true);
   await field("POS işlem sonucu").selectOption("approved");
+  await page.reload();
+  await field("Banka/POS").locator("option:checked").filter({ hasText: "Sentetik Banka" }).waitFor({ state: "attached" });
+  assert.equal(await field("Taksit sayısı").inputValue(), "3");
+  assert.equal(await field("POS işlem sonucu").count(), 0);
+  assert.equal(await button("Satışı onayla").isDisabled(), true);
+  await button("Ödemeleri hesapla").click();
+  assert.equal(await field("POS işlem sonucu").inputValue(), "");
+  await field("POS işlem sonucu").selectOption("approved");
+  console.log("Banka ve taksit geldi, POS onayı yenilemeden sonra yeniden istendi.");
   await button("Satışı onayla").click();
   await text("Satış kaydedildi · 1.000,00 TL").waitFor();
   const id = await field("Satış referansı").inputValue();

@@ -264,6 +264,11 @@ def run_panel_case(case, evidence):
             elif case.startswith("PANEL-14"):
                 script = "stock_operations_screens"
             elif case.startswith("PANEL-13"):
+                # Extended workshop transactions use branch 3, not the default fixture branch.
+                db.sql("""
+                    INSERT INTO pricing.market_quote (branch_id, symbol, direction, amount, observed_at, received_at)
+                    VALUES (3, 'XAU_FINE_GRAM', 'BUY', 800, now(), now())
+                    """, role="bilsoft_migration")
                 script = "workshop_screens"
             elif case.startswith("PANEL-10"):
                 script = "payment_screens"

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState, DraftForm } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -69,14 +70,16 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
     }
   }, [movementId, snapshot]);
   const [customers, setCustomers] = useState<AccountParty[]>([]);
-  const [operation, setOperation] = useState<Operation>("purchase");
+  const [operation, setOperation] = useDraftState<Operation>("gold-desk.operation", "purchase",
+    v => !!v && ["purchase", "trade"].includes(v));
   const [draft, setDraft] = useState<Draft>();
-  const [settlement, setSettlement] = useState<Settlement>("cash");
+  const [settlement, setSettlement] = useDraftState<Settlement>("gold-desk.settlement", "cash",
+    v => !!v && ["cash", "account", "none"].includes(v));
   const [notice, setNotice] = useState<Notice>();
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<Receipt>();
   const [trade, setTrade] = useState<Trade>();
-  const [tradeReference, setTradeReference] = useState("");
+  const [tradeReference, setTradeReference] = useDraftState("gold-desk.tradeReference", "");
   const [confirmedProduct, setConfirmedProduct] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const controller = useRef<AbortController | null>(null);
@@ -110,13 +113,13 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
         const { parties } = await request<{ parties: AccountParty[] }>("/accounts", signal);
         if (!signal.aborted) {
           setCustomers(parties.filter(({ kind }) => kind === "customer"));
-          setOperation(data.permissions.canBuy ? "purchase" : "trade");
+          if (!data.permissions.canBuy || !data.permissions.canExchange) setOperation(data.permissions.canBuy ? "purchase" : "trade");
         }
       }
     } catch {
       if (!signal.aborted) setNotice({ message: "Altın kasası veya müşteri listesi yüklenemedi.", error: true });
     }
-  }, [load, request]);
+  }, [load, request, setOperation]);
 
   useEffect(() => {
     const lifetime = new AbortController();
@@ -195,7 +198,8 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
       const result = await request<Quote>("/gold/quote", signal, { weighing, barcode });
       if (signal.aborted) return;
       setDraft({ weighing, barcode, quote: result });
-      setSettlement(result.difference === "0.00" ? "none" : "cash");
+      setSettlement(result.difference === "0.00" ? "none" :
+        result.difference && !result.difference.startsWith("-") && settlement === "account" ? "account" : "cash");
     });
   }
 
@@ -210,6 +214,7 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
       setReceipt(saved);
       setDraft(undefined);
       form.current?.reset();
+      setSettlement("cash");
       setNotice({ message: saved.barcode ? "Takas kaydedildi." : "Hurda alımı kaydedildi." });
       await load(signal);
     });
@@ -303,7 +308,7 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
               {permissions.canBuy && <option value="purchase">Nakit hurda alımı</option>}
               {permissions.canExchange && <option value="trade">Takas</option>}
             </select></div>
-          <form ref={form} onSubmit={quote} onChange={() => setDraft(undefined)}>
+          <DraftForm draftKey="gold-desk.weigh" fields="customer barcode physical metal fineness agreed" ref={form} onSubmit={quote} onChange={() => setDraft(undefined)}>
             <fieldset className={layout.fields} disabled={busy || !snapshot.pricePerFineGram || !customers.length}>
               <div className={layout.field}><label htmlFor="gold-customer">Müşteri</label>
                 <select id="gold-customer" name="customer" defaultValue="" required>
@@ -319,7 +324,7 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
               </div>
               <button className={styles.secondaryButton}>Hesabı göster</button>
             </fieldset>
-          </form>
+          </DraftForm>
           {draft && <div className={layout.preview} aria-live="polite">
             <h3>İşlem önizlemesi</h3>
             <dl className={styles.ledger}>
@@ -408,7 +413,7 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
           </tr>) : <tr><td colSpan={8}>Hurda partisi bulunamadı.</td></tr>}</tbody>
         </table>
       </div>
-      {permissions.canWithdraw && currentLots.length > 0 && <form className={layout.body} onSubmit={withdraw}>
+      {permissions.canWithdraw && currentLots.length > 0 && <DraftForm draftKey="gold-desk.withdraw" fields="lot reason" className={layout.body} onSubmit={withdraw}>
         <fieldset className={layout.fields} disabled={busy}>
           <legend>Hurda çıkışı</legend>
           <div className={layout.field}><label htmlFor="gold-withdraw-lot">Elden çıkan hurda partisi</label>
@@ -420,7 +425,7 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
           <label>Çıkış gerekçesi<input name="reason" maxLength={240} required /></label>
           <button className={styles.secondaryButton}>Hurda çıkışını kaydet</button>
         </fieldset>
-      </form>}
+      </DraftForm>}
     </section>
 
     <section className={styles.surface} aria-labelledby="gold-movements">

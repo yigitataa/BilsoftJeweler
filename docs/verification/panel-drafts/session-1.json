@@ -1,0 +1,8 @@
+{
+  "name": "P03-SESSION",
+  "expected": "Oturumsuz özel erişim, geçersiz geri dönüş ve yanlış JWT hedef kitlesi reddedilir. İki sekmede çıkış.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 6.105,
+  "attachments": []
+}

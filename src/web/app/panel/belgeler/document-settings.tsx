@@ -1,5 +1,6 @@
 "use client";
 
+import { usePrivateDraft } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useEffect, useState, type FormEvent } from "react";
 import { PanelHeading } from "../panel-components";
@@ -19,7 +20,9 @@ export function DocumentSettings() {
 
 function SettingsForm() {
   const request = useDocumentRequest();
-  const [value, setValue] = useState<Settings>();
+  const [loaded, setValue] = useState<Settings>();
+  const [edit, change] = usePrivateDraft<Settings>("documents.settings");
+  const value = loaded && (edit ?? loaded);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState(false);
@@ -32,7 +35,7 @@ function SettingsForm() {
     return () => controller.abort();
   }, [request]);
 
-  const updateReceipt = (patch: Partial<ReceiptStyle>) => setValue((old) => old && ({ ...old, receipt: { ...old.receipt, ...patch } }));
+  const updateReceipt = (patch: Partial<ReceiptStyle>) => value && change({ ...value, receipt: { ...value.receipt, ...patch } });
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -41,6 +44,7 @@ function SettingsForm() {
     setFeedback("");
     try {
       setValue(await request<Settings>("/settings", AbortSignal.timeout(12_000), value));
+      change(undefined);
       setError(false);
       setFeedback("Şubenin belge ayarları kaydedildi.");
     } catch (problem) {
@@ -88,7 +92,7 @@ function SettingsForm() {
         <fieldset className={styles.stack} disabled={busy}>
           <legend>Test belgesini düzenleyen taraf</legend>
           <p>Sentetik belge için örnek kimlik ve adres bilgileri kullanın.</p>
-          <BillingFields value={value.issuer ?? newParty()} change={(issuer) => setValue({ ...value, issuer })} />
+          <BillingFields value={value.issuer ?? newParty()} change={(issuer) => change({ ...value, issuer })} />
         </fieldset>
         <button className={styles.primaryButton} disabled={busy}>{busy ? "Ayarlar kaydediliyor…" : "Ayarları kaydet"}</button>
       </form>}
@@ -100,7 +104,9 @@ function SettingsForm() {
 
 export function CustomerBilling({ id }: { id: string }) {
   const request = useDocumentRequest();
-  const [value, setValue] = useState<BillingParty>();
+  const [loaded, setValue] = useState<BillingParty>();
+  const [edit, change] = usePrivateDraft<BillingParty>(`documents.customer.${id}`);
+  const value = loaded && (edit ?? loaded);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState(false);
@@ -121,6 +127,7 @@ export function CustomerBilling({ id }: { id: string }) {
     setFeedback("");
     try {
       setValue(await request<BillingParty>(path, AbortSignal.timeout(12_000), value));
+      change(undefined);
       setError(false);
       setFeedback("Müşteri belge bilgileri kaydedildi.");
     } catch (problem) {
@@ -131,7 +138,7 @@ export function CustomerBilling({ id }: { id: string }) {
   return <div className={styles.stack}>
     {value && <form className={styles.stack} aria-label="Müşteri belge bilgileri" onSubmit={save}>
       <fieldset disabled={busy} className={styles.stack}>
-        <BillingFields value={value} change={setValue} />
+        <BillingFields value={value} change={change} />
         <button className={styles.secondaryButton}>Belge bilgilerini kaydet</button>
       </fieldset>
     </form>}

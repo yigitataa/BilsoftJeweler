@@ -1,5 +1,6 @@
 "use client";
 
+import { DraftScope } from "./panel-drafts";
 import { PanelNotice } from "./panel-notice";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -13,7 +14,7 @@ import styles from "./panel.module.css";
 
 type Branch = { id: string; slug: string; canManagePriceRule: boolean };
 export type ManageableBusiness = { id: string; label: string };
-type ActiveSession = { kind: "active"; branches: Branch[]; manageableBusinesses: ManageableBusiness[]; deadline: number };
+type ActiveSession = { kind: "active"; draftOwner: string; branches: Branch[]; manageableBusinesses: ManageableBusiness[]; deadline: number };
 type Session = ActiveSession | { kind: "loading" | "signedOut" | "expired" | "error" };
 
 const BranchContext = createContext<{
@@ -27,6 +28,12 @@ export function usePanelBranch() {
 }
 
 const branchStorage = "bilsoft-panel-branch";
+function rememberBranch(id?: string) {
+  try {
+    if (id) sessionStorage.setItem(branchStorage, id);
+    else sessionStorage.removeItem(branchStorage);
+  } catch { /* The active selection is also held in React state. */ }
+}
 
 export function PanelSession({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -66,7 +73,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
 
   const clear = useCallback((kind: "signedOut" | "expired") => {
     request.current?.abort();
-    sessionStorage.removeItem(branchStorage);
+    rememberBranch();
     select("");
     setMenuOpen(false);
     setSession({ kind });
@@ -84,13 +91,13 @@ export function PanelSession({ children }: { children: ReactNode }) {
         cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
       });
       if (!response.ok && response.status !== 401) throw new Error("Session unavailable");
-      const { demoCredentials, branches, manageableBusinesses, expiresInMs } = await response.json() as {
-        demoCredentials?: boolean; branches: Branch[]; manageableBusinesses: ManageableBusiness[]; expiresInMs: number;
+      const { demoCredentials, draftOwner, branches, manageableBusinesses, expiresInMs } = await response.json() as {
+        demoCredentials?: boolean; draftOwner: string; branches: Branch[]; manageableBusinesses: ManageableBusiness[]; expiresInMs: number;
       };
       if (controller.signal.aborted) return;
       setDemoCredentials(demoCredentials === true);
       if (response.status === 401) {
-        sessionStorage.removeItem(branchStorage);
+        rememberBranch();
         select("");
         setSession((current) => ({ kind: current.kind === "active" || current.kind === "expired" ? "expired" : "signedOut" }));
         return;
@@ -100,14 +107,14 @@ export function PanelSession({ children }: { children: ReactNode }) {
         expire();
         return;
       }
-      setSession({ kind: "active", branches, manageableBusinesses, deadline });
+      setSession({ kind: "active", draftOwner, branches, manageableBusinesses, deadline });
     } catch {
       if (!controller.signal.aborted) setSession({ kind: "error" });
     }
   }, [expire]);
 
   useEffect(() => {
-    select(sessionStorage.getItem(branchStorage) ?? "");
+    try { select(sessionStorage.getItem(branchStorage) ?? ""); } catch { select(""); }
     void refreshSession();
     function restore(event: PageTransitionEvent) {
       if (event.persisted) {
@@ -178,7 +185,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
   const linkedBranchId = linkedBranch?.id;
   useEffect(() => {
     if (linkedBranchId) {
-      sessionStorage.setItem(branchStorage, linkedBranchId);
+      rememberBranch(linkedBranchId);
       select(linkedBranchId);
     }
   }, [linkedBranchId]);
@@ -241,7 +248,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
                 <select id="panel-branch" ref={branchField} value={branch.id} onChange={(event) => {
                   const id = event.target.value;
                   if (!session.branches.some((allowed) => allowed.id === id)) return;
-                  sessionStorage.setItem(branchStorage, id);
+                  rememberBranch(id);
                   select(id);
                   if (requestedBranch) setLeavingQuery(locationKey);
                   if (window.location.search || window.location.hash) router.replace(pathname, { scroll: false });
@@ -260,8 +267,8 @@ export function PanelSession({ children }: { children: ReactNode }) {
       </div>
       <main className={styles.main} data-pilot={pilot || undefined} id="panel-content" tabIndex={-1}>
         {branch ? (
-          <BranchContext.Provider key={branch.id} value={{ branch, manageableBusinesses: session.manageableBusinesses, expire, refreshSession }}>
-            {children}
+          <BranchContext.Provider key={session.draftOwner + branch.id} value={{ branch, manageableBusinesses: session.manageableBusinesses, expire, refreshSession }}>
+            <DraftScope owner={session.draftOwner} branch={branch.id}>{children}</DraftScope>
           </BranchContext.Provider>
         ) : (
           <>

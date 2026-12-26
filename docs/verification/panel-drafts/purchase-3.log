@@ -1,0 +1,23 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-09C-DAY[1366x768]' --evidence docs/verification/panel-drafts/purchase-3 --report docs/verification/panel-drafts/purchase-3.json
+macOS-27.3-arm64-arm-64bit
+arm64
+ee4b8c8 + panel-drafts
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/panel-drafts/purchase-3.log
+Beklenen: PANEL-09C-DAY[1366x768] ekran doğrulamaları
+Geçti 0 8.061 sn
+PANEL-09C-DAY[1366x768] | Beklenen: Dört parçalı alış, yinelenen barkod ve iki satırlı satış ile tam iade.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve loopback HTTP OIDC sentetik.
+PANEL-09C-DAY[1366x768] | Chromium 159.0.8154.6 | Playwright 1.65.1 | başsız
+Dört satırlı yerel alış taslağı kaydetmeden yenilendi.
+Kaydedilen alış belgesi sunucudan yeniden seçildi.
+4 barkod ve 3.200,00 TL tedarikçi borcu. Çift barkodda 2 satır ve 2.500,00 TL. Bir satış, iki satır, 4.500,00 TL kasa. Tam iadede stok 4, kasa 2.000,00 TL.
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:60196
+- Network:       http://127.0.0.1:60196
+✓ Ready in 131ms
+✓ Running next.config took 10ms
+PANEL-09C-DAY[1366x768] | Geçti
+

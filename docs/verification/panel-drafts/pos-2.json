@@ -1,0 +1,10 @@
+{
+  "name": "PANEL-10[POS]",
+  "expected": "Kart, taksit ve komisyon önizlemesi ile POS onayı ve fiziksel kasa ayrımı.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 7.375,
+  "attachments": [
+    "pos-2/pos-onizleme.png"
+  ]
+}

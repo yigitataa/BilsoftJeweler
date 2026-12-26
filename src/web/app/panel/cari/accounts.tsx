@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState, DraftForm } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -70,7 +71,7 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
   const base = `/api/panel/branches/${branch.id}`;
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [products, setProducts] = useState<Product[]>([]);
-  const [partyId, setPartyId] = useState(initialParty ?? "");
+  const [partyId, setPartyId] = useDraftState(`accounts.partyId.${initialParty}`, initialParty ?? "", id => typeof id === "string" && recordId.test(id));
   const [loadedStatement, setStatement] = useState<Statement>();
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -214,7 +215,7 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
     <div className={accountStyles.forms}>
       {permissions.canManageAccounts && <section className={styles.surface} aria-labelledby="new-party">
         <header className={styles.sectionBar}><h2 id="new-party">Yeni cari kart</h2></header>
-        <form className={accountStyles.body} onSubmit={(event) => {
+        <DraftForm draftKey="accounts.party" fields="kind name" className={accountStyles.body} onSubmit={(event) => {
           const read = values(event);
           void submit(event, "/parties", { name: read("name"), kind: read("kind") }, ({ id }) => {
             setPartyId(id);
@@ -227,11 +228,11 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
             <label>Kart adı<input name="name" maxLength={120} required /></label>
             <button className={styles.primaryButton}>Cari kartı kaydet</button>
           </fieldset>
-        </form>
+        </DraftForm>
       </section>}
       {permissions.canPurchase && <section className={styles.surface} id="supplier-purchase" aria-labelledby="purchase-title">
         <header className={styles.sectionBar}><h2 id="purchase-title">Tekil parça alımı</h2></header>
-        <form className={accountStyles.body} onSubmit={(event) => {
+        <DraftForm draftKey="accounts.purchase" fields="supplier product physical metal cost cash" className={accountStyles.body} onSubmit={(event) => {
           const read = values(event);
           void submit(event, "/purchases", {
             supplierId: read("supplier"), productId: read("product"), physicalGrams: read("physical"),
@@ -256,7 +257,7 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
             </div>
             <button className={styles.primaryButton}>Alımı kaydet</button>
           </fieldset>
-        </form>
+        </DraftForm>
       </section>}
     </div>
 
@@ -333,7 +334,7 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
             </table>
           </div>}
           <div className={`${accountStyles.forms} ${accountStyles.statementForms}`} key={partyId}>
-            {permissions.canManageAccounts && <form aria-label="Cari açılış bakiyesi" onSubmit={(event) => {
+            {permissions.canManageAccounts && <DraftForm draftKey={`accounts.opening.${partyId}`} fields="unit direction amount" aria-label="Cari açılış bakiyesi" onSubmit={(event) => {
               const read = values(event);
               void submit(event, `/parties/${partyId}/opening`,
                 { unit: read("unit"), direction: read("direction"), amount: read("amount") }, () => "Açılış bakiyesi kaydedildi.");
@@ -349,7 +350,7 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
                 <label>Açılış tutarı<input name="amount" required inputMode="decimal" /></label>
                 <button className={styles.secondaryButton}>Açılışı kaydet</button>
               </fieldset>
-            </form>}
+            </DraftForm>}
             {!(customer ? permissions.canCollect : permissions.canPaySupplier) &&
               (statement.openSources.length > 0 || statement.openFineSources.length > 0) &&
               <p className={styles.hint}>{customer ? "Bu şubede tahsilat yetkiniz yok." : "Bu şubede tedarikçi ödeme yetkiniz yok."}</p>}
@@ -359,7 +360,7 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
                 if (signal) await loadStatement(partyId, signal);
               }} />}
             {(customer ? permissions.canCollect : permissions.canPaySupplier) && statement.openSources.length > 0 &&
-              <form aria-label={customer ? "Müşteri tahsilatı" : "Tedarikçi ödemesi"} onSubmit={(event) => {
+              <DraftForm draftKey={`accounts.settle.${partyId}`} fields="source amount" aria-label={customer ? "Müşteri tahsilatı" : "Tedarikçi ödemesi"} onSubmit={(event) => {
                 const read = values(event);
                 const path = customer ? `/sales/${read("source")}/collections` : `/purchases/${read("source")}/payments`;
                 void submit(event, path, { amount: read("amount") }, () => customer ? "Tahsilat kaydedildi." : "Ödeme kaydedildi.");
@@ -375,7 +376,7 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
                   <label>{customer ? "Tahsilat tutarı (TL)" : "Ödeme tutarı (TL)"}<input name="amount" required inputMode="decimal" /></label>
                   <button className={styles.primaryButton}>{customer ? "Tahsilatı kaydet" : "Ödemeyi kaydet"}</button>
                 </fieldset>
-              </form>}
+              </DraftForm>}
           </div>
         </div>}
       </div>

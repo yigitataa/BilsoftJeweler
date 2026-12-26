@@ -1,5 +1,7 @@
 "use client";
 
+import { recordId } from "../record-links";
+import { useDraftState } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -43,7 +45,9 @@ const businessTime = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", time
 const numberText = (value: string) => value.trim().replace(",", ".");
 
 function draftFrom(document: Document): Draft {
-  return { ...document, lines: document.lines.map((line) => ({ ...line, key: line.id })) };
+  const { id, revision, supplierId, cashAmount, lines } = document;
+  return { id, revision, supplierId, cashAmount, lines: lines.map(({ id: key, productId, physicalGrams, metalGrams, cost }) =>
+    ({ key, productId, physicalGrams, metalGrams, cost })) };
 }
 
 function errorText(error: unknown) {
@@ -51,7 +55,14 @@ function errorText(error: unknown) {
 }
 
 export function PurchaseDocuments({ branch, suppliers, products, canWrite, initialId, request, refreshStatement }: Props) {
-  const [visible, setVisible] = useState(Boolean(initialId));
+  const [visible, setVisible] = useDraftState(`purchase-documents.visible.${initialId}`, Boolean(initialId));
+  const [local, saveLocal] = useDraftState<Draft | undefined>(`purchase.edit.${initialId ?? "current"}`, undefined,
+    v => !!v && recordId.test(v.id) && Number.isSafeInteger(v.revision) &&
+      typeof v.supplierId === "string" && typeof v.cashAmount === "string" && Array.isArray(v.lines) &&
+      v.lines.every(line => line && [line.key, line.productId, line.physicalGrams, line.metalGrams, line.cost].every(x => typeof x === "string")));
+  const [last, select] = useDraftState("purchase.selected", "", v => recordId.test(v));
+  const [restored] = useState(() => canWrite ? local : undefined);
+  const [selectedId] = useState(restored ? (restored.revision ? restored.id : "") : initialId ?? last);
   const [documents, setDocuments] = useState<Summary[]>([]);
   const [document, setDocument] = useState<Document>();
   const [draft, setDraft] = useState<Draft>();
@@ -66,7 +77,9 @@ export function PurchaseDocuments({ branch, suppliers, products, canWrite, initi
     setDocument(value);
     setDraft(value.status === "draft" && canWrite ? draftFrom(value) : undefined);
     setDirty(false);
-  }, [canWrite]);
+    saveLocal(undefined);
+    if (!initialId) select(value.id);
+  }, [canWrite, saveLocal, initialId, select]);
 
   const loadList = useCallback(async (signal: AbortSignal) => {
     const list = await request<Summary[]>(path, signal);
@@ -80,9 +93,20 @@ export function PurchaseDocuments({ branch, suppliers, products, canWrite, initi
     async function load() {
       try {
         await loadList(controller.signal);
-        if (initialId) {
-          const selected = await request<Document>(`${path}/${initialId}`, controller.signal);
-          if (!controller.signal.aborted) show(selected);
+        if (selectedId) {
+          const selected = await request<Document>(`${path}/${selectedId}`, controller.signal);
+          if (controller.signal.aborted) return;
+          if (!restored) show(selected);
+          else {
+            setDocument(selected);
+            if (selected.revision !== restored.revision || selected.status !== "draft") {
+              setError("Alış belgesi değişti. Yerel girişlerinizi kontrol edin. Güncel kaydı almak için Belgeyi yenile düğmesini kullanın.");
+            }
+          }
+        }
+        if (restored && canWrite && !controller.signal.aborted) {
+          setDraft(restored);
+          setDirty(true);
         }
       } catch (error) {
         if (!controller.signal.aborted) setError(errorText(error));
@@ -92,7 +116,7 @@ export function PurchaseDocuments({ branch, suppliers, products, canWrite, initi
     setBusy(true);
     void load().finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
-  }, [initialId, loadList, request, show, visible]);
+  }, [selectedId, restored, canWrite, loadList, request, show, visible]);
 
   async function perform(resource: string, message?: string, body?: object, affectsStatement = false) {
     const signal = lifetime.current?.signal;
@@ -118,20 +142,23 @@ export function PurchaseDocuments({ branch, suppliers, products, canWrite, initi
 
   function create() {
     setDocument(undefined);
-    setDraft({ id: crypto.randomUUID(), revision: 0, supplierId: "", cashAmount: "0", lines: [] });
-    setDirty(true);
+    edit({ id: crypto.randomUUID(), revision: 0, supplierId: "", cashAmount: "0", lines: [] });
     setError("");
     setNotice("");
   }
 
   function edit(next: Draft) {
+    saveLocal(next);
     setDraft(next);
     setDirty(true);
   }
 
+  const conflict = Boolean(draft && document && (draft.id !== document.id ||
+    draft.revision !== document.revision || document.status !== "draft"));
+
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft) return;
+    if (!draft || conflict) return;
     const lines = draft.lines.map(({ productId, physicalGrams, metalGrams, cost }) => ({
       productId, physicalGrams: numberText(physicalGrams), metalGrams: numberText(metalGrams), cost: numberText(cost),
     }));
@@ -209,7 +236,7 @@ export function PurchaseDocuments({ branch, suppliers, products, canWrite, initi
               onClick={() => edit({ ...draft, lines: [...draft.lines, {
                 key: crypto.randomUUID(), productId: "", physicalGrams: "", metalGrams: "", cost: "",
               }] })}>Satır ekle</button>
-            <button className={panel.primaryButton} type="submit">Taslağı kaydet</button>
+            <button className={panel.primaryButton} type="submit" disabled={conflict}>Taslağı kaydet</button>
           </div>
         </fieldset>
       </form>}

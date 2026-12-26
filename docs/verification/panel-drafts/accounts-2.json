@@ -1,0 +1,13 @@
+{
+  "name": "PANEL-ACCOUNTS[1366x768]",
+  "expected": "Cari kart, has gram, vadeli alım, ödeme, kısmi satış, tahsilat ve tam iade.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 5.972,
+  "attachments": [
+    "accounts-2/iade-onayi.png",
+    "accounts-2/kismi-nakit.png",
+    "accounts-2/musteri-ekstresi.png",
+    "accounts-2/tedarikci-ekstresi.png"
+  ]
+}

@@ -1,0 +1,25 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-13[1366x768]' --evidence docs/verification/panel-drafts/job-3 --report docs/verification/panel-drafts/job-3.json
+macOS-27.3-arm64-arm-64bit
+arm64
+ee4b8c8 + panel-drafts
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/panel-drafts/job-3.log
+Beklenen: PANEL-13[1366x768] ekran doğrulamaları
+Geçti 0 7.582 sn
+PANEL-13[1366x768] | Beklenen: Tek yöneticiyle emanet kabul ve teslim fişleri, müşteri detayında sipariş ve kasa bağlantısı.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve loopback HTTP OIDC sentetik.
+Chromium 159.0.8154.6 | Playwright 1.65.1
+Emanet kabul ve teslim fişleri çalıştı. Tamamlanmış kayıtta teslim eylemi görünmüyor.
+M13-02 · 350 TL tahsil edildi; teslim ek yazım yapmadı; kasa 2350 TL ve kaynak tamir bağlantısı doğrulandı.
+M13-03 · önizleme yazımsız; 1,500000 has g gönderildi; 1,425000 has g iki barkodla stoka, 0,075000 has g fireye, 0,375000 has g kaynakta.
+M13-05 · 500 TL kapora ve eş kaynaklı iade; kasa 1550 → 2050 → 1550 TL, cari/stok/altın değişmedi.
+Siparişte cari detay 2.000,00 TL gösterdi. Teslim sonrası kasa iki hareketle toplam 2.500,00 TL aldı.
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:60043
+- Network:       http://127.0.0.1:60043
+✓ Ready in 76ms
+✓ Running next.config took 5ms
+PANEL-13[1366x768] | Geçti
+

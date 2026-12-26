@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useEffect, useState } from "react";
 import { usePanelBranch } from "../panel-session";
@@ -21,7 +22,8 @@ export function StockOperations({ query }: { query: PanelQuery }) {
 function BranchOperations({ branch, query }: { branch: string; query: PanelQuery }) {
   const request = useStockRequest();
   const initial = query.gorunum === "transfer" || query.gorunum === "acilis" ? query.gorunum : "sayim";
-  const [view, setView] = useState<keyof typeof views>(initial);
+  const [view, setView] = useDraftState<keyof typeof views>(`stock-operations.view.${query.gorunum}`, initial,
+    v => Object.hasOwn(views, v));
   const [access, setAccess] = useState<Access>();
   const [error, setError] = useState("");
   useEffect(() => {

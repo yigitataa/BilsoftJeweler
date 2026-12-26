@@ -1,5 +1,6 @@
 "use client";
 
+import { DraftForm, useDraftState } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import panel from "../panel.module.css";
@@ -11,13 +12,15 @@ export function StockCountDesk({ access, initial }: { access: Access; initial?: 
   const { request, run, busy, notice, setNotice } = useStockOperation();
   const [list, setList] = useState<CountHeader[]>();
   const [view, setView] = useState<CountView>();
+  const [last, remember] = useDraftState("counts.selected", "");
+  const [restored] = useState(last);
   const startKey = useRef<string | undefined>(undefined);
   const scanner = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
     request<CountHeader[]>("/counts", signal).then(async entries => {
-      const open = initial ?? entries.find(entry => !entry.appliedAt)?.id;
+      const open = initial ?? entries.find(e => e.id === restored)?.id ?? entries.find(entry => !entry.appliedAt)?.id;
       if (!signal.aborted) setList(entries);
       if (open) {
         const count = await request<CountView>(`/counts/${open}`, signal);
@@ -25,9 +28,12 @@ export function StockCountDesk({ access, initial }: { access: Access; initial?: 
       }
     }).catch(error => { if (!signal.aborted) setNotice({ text: problem(error), error: true }); });
     return () => controller.abort();
-  }, [request, initial, setNotice]);
+  }, [request, initial, restored, setNotice]);
 
   const count = view?.header;
+  useEffect(() => {
+    if (count && !initial) remember(count.id);
+  }, [count, initial, remember]);
   const rows = view?.rows ?? [];
   const review = rows.filter(row => row.conflict);
   const open = list?.some(entry => !entry.appliedAt);
@@ -101,10 +107,10 @@ export function StockCountDesk({ access, initial }: { access: Access; initial?: 
         {count.finishedAt && <p>Bitiren {count.finishedBy} · {stamp(count.finishedAt)}</p>}
         {count.appliedAt && <p>Onaylayan {count.appliedBy} · {stamp(count.appliedAt)} · {count.reason}</p>}
         {!count.finishedAt && access.canCount && <>
-          <form className={styles.form} onSubmit={scan} aria-label="Barkod sayımı">
+          <DraftForm draftKey={`stock-count.scan.${count.id}`} fields="barcode" className={styles.form} onSubmit={scan} aria-label="Barkod sayımı">
             <label>Barkod<input ref={scanner} name="barcode" autoComplete="off" required maxLength={80} readOnly={busy} /></label>
             <button className={panel.primaryButton} disabled={busy}>Barkodu say</button>
-          </form>
+          </DraftForm>
           <div className={styles.menu}><button className={panel.secondaryButton} disabled={busy} type="button"
             onClick={() => change("finish", {}, "Sayım bitti. Stok farkı onay bekliyor.")}>Sayımı bitir</button></div>
         </>}
@@ -124,7 +130,7 @@ export function StockCountDesk({ access, initial }: { access: Access; initial?: 
             <p><strong>{row.barcode}</strong> · {row.name} · Güncel durum {pieceState[row.state]}</p>
             {row.decision && <p>İncelendi · {row.reviewedBy} · {row.reviewReason}</p>}
             {count.finishedAt && !count.appliedAt && access.canManageStock &&
-              <form key={row.version} className={styles.form} onSubmit={event => {
+              <DraftForm draftKey={`stock-count.review.${count.id}.${row.barcode}.${row.version}`} fields="reason" key={row.version} className={styles.form} onSubmit={event => {
                 event.preventDefault();
                 const data = new FormData(event.currentTarget);
                 change("review", { barcode: row.barcode, version: row.version, decision: field(data, "decision"),
@@ -137,17 +143,17 @@ export function StockCountDesk({ access, initial }: { access: Access; initial?: 
                 </select></label>
                 <label>İnceleme gerekçesi<input name="reason" maxLength={240} required defaultValue={row.reviewReason ?? ""} /></label>
                 <button className={panel.secondaryButton} disabled={busy}>İncelemeyi kaydet</button>
-              </form>}
+              </DraftForm>}
           </div>)}
         </div>}
         {count.finishedAt && !count.appliedAt && access.canManageStock &&
-          <form className={styles.form} aria-label="Stok farkı onayı" onSubmit={event => {
+          <DraftForm draftKey={`stock-count.apply.${count.id}`} fields="reason" className={styles.form} aria-label="Stok farkı onayı" onSubmit={event => {
             event.preventDefault();
             change("apply", { reason: field(new FormData(event.currentTarget), "reason") }, "Sayım farkı stoka uygulandı.");
           }}>
             <label>Stok farkı gerekçesi<input name="reason" maxLength={240} required /></label>
             <button className={panel.primaryButton} disabled={busy}>Farkı stoka uygula</button>
-          </form>}
+          </DraftForm>}
       </div>
     </section>}
   </div>;

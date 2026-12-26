@@ -1,0 +1,10 @@
+{
+  "name": "PANEL-10[mixed]",
+  "expected": "İki parçalı karma satış, iki kayıtlı ödeme ve özgün tutarlı tam iade.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 6.631,
+  "attachments": [
+    "mixed-2/karma-satis-detayi.png"
+  ]
+}

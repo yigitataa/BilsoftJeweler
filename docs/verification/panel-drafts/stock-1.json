@@ -1,0 +1,13 @@
+{
+  "name": "PANEL-STOCK[1366x768]",
+  "expected": "Kalıcı kart, ağırlıkları ayrı tekil stok, Code 128 etiket ve barkod arama",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 7.425,
+  "attachments": [
+    "stock-1/inventory.png",
+    "stock-1/label-reprint.pdf",
+    "stock-1/label.pdf",
+    "stock-1/label.png"
+  ]
+}

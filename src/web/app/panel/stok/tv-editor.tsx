@@ -1,3 +1,4 @@
+import { usePrivateDraft } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState } from "react";
 import { decimalText } from "../decimal-text";
@@ -36,7 +37,9 @@ export function TvEditor({ product, count, onClose }: {
   const { branch, expire } = usePanelBranch();
   const url = `/api/panel/branches/${branch.id}/inventory/tv/${product.id}`;
   const dialog = useRef<HTMLDialogElement>(null);
-  const [settings, setSettings] = useState<Settings>();
+  const [loaded, setLoaded] = useState<Settings>();
+  const [edit, setSettings] = usePrivateDraft<Settings>(`tv.${product.id}`);
+  const settings = loaded && (edit?.revision === loaded.revision ? edit : loaded);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -46,7 +49,7 @@ export function TvEditor({ product, count, onClose }: {
     fetch(url, { cache: "no-store", signal: controller.signal }).then(async response => {
       if (response.status === 401) return expire();
       if (!response.ok) throw new Error();
-      setSettings(await response.json());
+      setLoaded(await response.json());
     }).catch(() => {
       if (!controller.signal.aborted) setError("Yayın bilgileri alınamadı. Pencereyi kapatıp yeniden açın.");
     });
@@ -76,6 +79,7 @@ export function TvEditor({ product, count, onClose }: {
       if (response.status === 401) return expire();
       if (response.status === 409) return setError("Kart değişti. Pencereyi yeniden açıp güncel kaydı kontrol edin.");
       if (!response.ok) throw new Error();
+      setSettings(undefined);
       onClose(settings?.enabled);
     } catch { setError("Yayın kaydedilemedi. Bağlantınızı ve katalog yetkinizi kontrol edin."); }
     finally { setBusy(false); }

@@ -331,6 +331,10 @@ async function purchaseFour() {
   await first.getByLabel("Satır metal gram", { exact: true }).fill("2,100");
   await button("Satır ekle").click();
   await page.getByRole("group", { name: "Alış satırı 5", exact: true }).getByRole("button", { name: "Satırı çıkar" }).click();
+  await page.reload();
+  assert.equal(await first.getByLabel("Satır fiziksel gram", { exact: true }).inputValue(), "2,100");
+  assert.equal(await page.getByRole("group", { name: /^Alış satırı / }).count(), 4);
+  console.log("Dört satırlı yerel alış taslağı kaydetmeden yenilendi.");
   await button("Taslağı kaydet").click();
   await text("Taslak kaydedildi.").waitFor();
   const list = page.getByLabel("Alış belgesi", { exact: false }).and(page.getByRole("combobox"));
@@ -338,8 +342,9 @@ async function purchaseFour() {
   const documentId = await list.inputValue();
   assert.ok(documentId);
   await page.reload();
-  await button("Alış belgelerini aç").click();
-  await list.selectOption(documentId);
+  await button("Belgeyi onayla").waitFor();
+  assert.equal(await list.inputValue(), documentId);
+  console.log("Kaydedilen alış belgesi sunucudan yeniden seçildi.");
   assert.equal(await first.getByLabel("Satır fiziksel gram", { exact: true }).inputValue(), "2.100");
   await button("Belgeyi onayla").click();
   await text("Belge onaylandı. Teslim alınabilir.").waitFor();
@@ -478,6 +483,12 @@ async function reportStates() {
   await page.waitForURL((url) => url.searchParams.get("bitis") === "2026-11-07");
   await text("Seçilen dönemde kayıt bulunamadı.").waitFor();
   await cover("bos-ozel-donem");
+  await nav("Kasa");
+  await nav("Raporlar");
+  assert.equal(await field("Dönem").inputValue(), "custom");
+  assert.equal(await field("Başlangıç").inputValue(), "2026-11-01");
+  assert.equal(await field("Bitiş").inputValue(), "2026-11-07");
+  console.log("Özel rapor tarihleri sayfa geçişinde geri geldi.");
   await field("Başlangıç").fill("2026-11-08");
   await button("Raporu getir").click();
   await page.getByRole("alert").getByText("Rapor filtreleri geçersiz. Dönemi ve tarihleri kontrol edin.").waitFor();

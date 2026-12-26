@@ -1,0 +1,11 @@
+{
+  "name": "PANEL-09C-DAY[1366x768]",
+  "expected": "Dört parçalı alış, yinelenen barkod ve iki satırlı satış ile tam iade.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 7.403,
+  "attachments": [
+    "purchase-2/dort-parca-teslim.png",
+    "purchase-2/iki-satir-satis.png"
+  ]
+}

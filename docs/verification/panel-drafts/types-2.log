@@ -1,0 +1,8 @@
+src/web/node_modules/.bin/tsc -p src/web --noEmit --incremental false
+macOS-27.3-arm64-arm-64bit
+arm64
+ee4b8c8 + panel-drafts
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/panel-drafts/types-2.log
+Beklenen: Tür hatası olmaması
+Geçti 0 2.441 sn
+

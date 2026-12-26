@@ -1,0 +1,13 @@
+{
+  "name": "PANEL-TV[1366x768]",
+  "expected": "Stok, fotoğraf yayını, şube yalıtımı ve altın geçişleri",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 30.832,
+  "attachments": [
+    "tv-1/angle-1.png",
+    "tv-1/angle-2.png",
+    "tv-1/angle-3.png",
+    "tv-1/editor.png"
+  ]
+}

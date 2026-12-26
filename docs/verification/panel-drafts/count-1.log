@@ -1,0 +1,21 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-14[1366x768,count]' --evidence docs/verification/panel-drafts/count-1 --report docs/verification/panel-drafts/count-1.json
+macOS-27.3-arm64-arm-64bit
+arm64
+ee4b8c8 + panel-drafts
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/panel-drafts/count-1.log
+Beklenen: PANEL-14[1366x768,count] ekran doğrulamaları
+Geçti 0 3.675 sn
+PANEL-14[1366x768,count] | Beklenen: Normal Chrome yönetici ile barkod sayımı, tekrar uyarısı, bitirme ve ayrı stok onayı.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve loopback HTTP OIDC sentetik.
+Chromium 159.0.8154.6 | Playwright 1.65.1
+Beklenen 3, sayılan 2, eksik 1. Bitirmede stok 3, ayrı onaydan sonra 2.
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:60404
+- Network:       http://127.0.0.1:60404
+✓ Ready in 72ms
+✓ Running next.config took 5ms
+PANEL-14[1366x768,count] | Geçti
+

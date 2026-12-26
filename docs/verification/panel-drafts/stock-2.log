@@ -1,0 +1,33 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-STOCK[1366x768]' --evidence docs/verification/panel-drafts/stock-2 --report docs/verification/panel-drafts/stock-2.json
+macOS-27.3-arm64-arm-64bit
+arm64
+ee4b8c8 + panel-drafts
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/panel-drafts/stock-2.log
+Beklenen: PANEL-STOCK[1366x768] ekran doğrulamaları
+Geçti 0 7.807 sn
+PANEL-STOCK[1366x768] | Beklenen: Kalıcı kart, ağırlıkları ayrı tekil stok, Code 128 etiket ve barkod arama
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve HTTPS OIDC sentetik.
+Playwright 1.65.1 · Chromium 159.0.8154.6 · 1366×768
+Ürün formu ve SKU sayfa değişimi ve yenilemede korundu.
+POST /api/panel/branches/1/inventory/products HTTP 201
+Kart açılışı 1.250,00 TL, 925 milyem ve 0 stok.
+POST /api/panel/branches/1/inventory/pieces HTTP 201
+BK-D000001: fiziksel 2,500 g, metal 2,500 g, has 2,3125 g. 1 kart, 1 parça.
+Etikette Kapat ve Escape odağı etiketi açan düğmeye döndürdü.
+Code 128 B→C, mod-103, 10 modül boşluklar. İlk ve ikinci baskı tek sayfa 142.080002 × 71.040001 pt ve aynı kod.
+GET /api/panel/branches/1/inventory/pieces/BK-D000001 HTTP 200
+GET /api/panel/branches/1/inventory/pieces/BK-D000001 HTTP 200
+Elle tıklama ve klavye okuyucusu/Enter aynı barkod yolunu kullandı. Salt okuma parça ve ürün gördü.
+Taslak kullanıcı ve şube bazında ayrıldı.
+Kota dolduğunda uyarı geldi ve taslak sekme belleğinden döndü.
+Ek şube geçişinde eski parça silindi; aynı kod ek şubede bulunmadı.
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:60189
+- Network:       http://127.0.0.1:60189
+✓ Ready in 102ms
+✓ Running next.config took 5ms
+PANEL-STOCK[1366x768] | Geçti
+

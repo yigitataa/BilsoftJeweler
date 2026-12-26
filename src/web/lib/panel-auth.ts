@@ -325,7 +325,9 @@ export async function readSession(request: NextRequest) {
     if (!response.ok) return panelJson(response.status === 401 ? 401 : 503, { status: "session_unavailable", ...loginMode });
     const branches: unknown = await response.json();
     const manageableBusinesses: unknown = scopes?.ok ? await scopes.json() : [];
-    return panelJson(200, { expiresInMs: session.expiresAt - Date.now(), branches, manageableBusinesses, ...loginMode });
+    const { iss, sub } = JSON.parse(Buffer.from(session.token.split(".")[1], "base64url").toString("utf8"));
+    const draftOwner = createHash("sha256").update(sub ? JSON.stringify([iss, sub]) : session.token).digest("hex");
+    return panelJson(200, { draftOwner, expiresInMs: session.expiresAt - Date.now(), branches, manageableBusinesses, ...loginMode });
   } catch {
     return panelJson(503, { status: "session_unavailable" });
   }

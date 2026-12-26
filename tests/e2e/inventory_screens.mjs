@@ -19,8 +19,8 @@ async function status(message, expected) {
   console.log(`${message.request().method()} ${new URL(message.url()).pathname} HTTP ${message.status()}`);
 }
 
-async function create(page) {
-  await page.getByRole("button", { name: "Ürün kartı aç" }).click();
+async function create(page, opened = false) {
+  if (!opened) await page.getByRole("button", { name: "Ürün kartı aç" }).click();
   await page.getByLabel("SKU", { exact: true }).fill("DEMO-GMS-01");
   await page.getByLabel("Ürün adı").fill(productName);
   await page.getByLabel("Kategori").fill("Kolye ucu");
@@ -231,7 +231,18 @@ try {
     await page.getByText("Henüz ürün kartı yok.").waitFor();
     await page.getByText("Henüz fiziksel parça yok.").waitFor();
     assert.equal(await page.getByRole("navigation").locator('[aria-current="page"]').innerText(), "Stok");
-    const card = await create(page);
+    const openProduct = page.getByRole("button", { name: "Ürün kartı aç" });
+    const sku = page.getByLabel("SKU", { exact: true });
+    await openProduct.click();
+    await sku.fill("TASLAK");
+    await page.goto(base + "/panel/kasa");
+    await page.goto(base + path);
+    assert.equal(await sku.inputValue(), "TASLAK");
+    await page.reload();
+    assert.equal(await sku.inputValue(), "TASLAK");
+    console.log("Ürün formu ve SKU sayfa değişimi ve yenilemede korundu.");
+    const card = await create(page, true);
+    assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.endsWith("form.inventory.product"))), false);
     const row = await receive(page, card);
     const searchForm = page.getByRole("form", { name: "Barkod arama" });
     const fieldPosition = await searchForm.getByRole("searchbox").boundingBox();
@@ -268,6 +279,7 @@ try {
 
     await search(page, false);
     await search(page, true);
+    await page.getByRole("searchbox", { name: "Barkod" }).fill("ÖZEL");
     await page.getByRole("button", { name: "Çıkış yap" }).click();
     await signIn(page, base, "A · Salt okuma", path);
     await page.getByText("Bu şubede ürün ve stok bilgilerini görüntüleyebilirsiniz.").waitFor();
@@ -280,9 +292,13 @@ try {
     await page.getByRole("button", { name: "Çıkış yap" }).click();
     await signIn(page, base, "A · Makas yöneticisi", path);
     await page.getByText(code, { exact: true }).waitFor();
+    const searchBox = page.getByRole("searchbox", { name: "Barkod" });
+    assert.equal(await searchBox.inputValue(), "");
+    await searchBox.fill("SUBE-1");
     await page.getByRole("combobox", { name: "Şube", exact: true }).selectOption("3");
     await page.getByText("Henüz fiziksel parça yok.").waitFor();
     const searchInput = page.getByRole("searchbox", { name: "Barkod" });
+    assert.equal(await searchInput.inputValue(), "");
     await searchInput.fill(code);
     await searchInput.press("Enter");
     const missingBarcode = "Bu şubede barkodla eşleşen parça bulunamadı.";
@@ -291,6 +307,25 @@ try {
     assert.equal(await page.getByText(missingBarcode).count(), 0);
     assert.equal(await page.evaluate(() => document.activeElement.id), "stock-barcode");
     assert.equal(await page.getByRole("rowheader", { name: new RegExp(code) }).count(), 0);
+    await page.getByRole("combobox", { name: "Şube", exact: true }).selectOption("1");
+    await page.getByTestId("stock-total").getByText("1 parça", { exact: true }).waitFor();
+    assert.equal(await searchBox.inputValue(), "SUBE-1");
+    console.log("Taslak kullanıcı ve şube bazında ayrıldı.");
+    await page.evaluate(() => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith("bilsoft:drafts:")) throw new DOMException("full", "QuotaExceededError");
+        return original.call(this, key, value);
+      };
+    });
+    await searchBox.fill("BELLEK");
+    await page.getByRole("alert").filter({ hasText: "Taslak bu sekmede tutuluyor" }).waitFor();
+    const go = name => page.getByRole("navigation").getByRole("link", { name, exact: true }).click();
+    await go("Kasa");
+    await page.waitForURL("**/panel/kasa");
+    await go("Stok");
+    assert.equal(await searchBox.inputValue(), "BELLEK");
+    console.log("Kota dolduğunda uyarı geldi ve taslak sekme belleğinden döndü.");
     console.log("Ek şube geçişinde eski parça silindi; aynı kod ek şubede bulunmadı.");
   }
   assert.deepEqual(errors, []);

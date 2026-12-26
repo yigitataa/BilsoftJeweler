@@ -1,0 +1,10 @@
+{
+  "name": "PANEL-09C-DAY[1366x768]",
+  "expected": "Dört parçalı alış, yinelenen barkod ve iki satırlı satış ile tam iade.",
+  "status": "Kaldı",
+  "exitCode": 1,
+  "durationSeconds": 13.188,
+  "attachments": [
+    "purchase-1/hata.png"
+  ]
+}

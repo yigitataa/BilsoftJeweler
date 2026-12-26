@@ -1,0 +1,37 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-ACCOUNTS[1366x768]' --evidence docs/verification/panel-drafts/accounts-2 --report docs/verification/panel-drafts/accounts-2.json
+macOS-27.3-arm64-arm-64bit
+arm64
+ee4b8c8 + panel-drafts
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/panel-drafts/accounts-2.log
+Beklenen: PANEL-ACCOUNTS[1366x768] ekran doğrulamaları
+Geçti 0 6.042 sn
+PANEL-ACCOUNTS[1366x768] | Beklenen: Cari kart, has gram, vadeli alım, ödeme, kısmi satış, tahsilat ve tam iade.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve HTTPS OIDC sentetik.
+PANEL-ACCOUNTS[1366x768] | Chrome 159.0.8154.6 | Playwright 1.65.1
+POST /inventory/products HTTP 201
+POST /cash/open HTTP 201
+POST /accounts/parties HTTP 201
+POST /accounts/parties HTTP 201
+Açılış | stok / kasa / tedarikçi / müşteri = 0 / 2000.00 / 0.00 / 0.00
+POST /accounts/parties/03ab210f-c49f-46d8-815e-684504112a0d/opening HTTP 201
+POST /accounts/purchases HTTP 201
+Vadeli alım | stok / kasa / tedarikçi / müşteri = 1 / 2000.00 / 800.00 / 0.00
+POST /accounts/purchases/442f6da6-94a9-4408-b4ae-57bd5556f11d/payments HTTP 201
+Tedarikçi ödemesi | stok / kasa / tedarikçi / müşteri = 1 / 1700.00 / 500.00 / 0.00
+Seçili müşteri ve kısmi ödeme yenilemede geri geldi.
+POST /sales HTTP 201
+Kısmi nakit satış | stok / kasa / tedarikçi / müşteri = 0 / 2200.00 / 500.00 / 750.00
+POST /accounts/sales/ac094d46-c9f7-49fe-a47d-96eccbc439fb/collections HTTP 201
+Tahsilat | stok / kasa / tedarikçi / müşteri = 0 / 2450.00 / 500.00 / 500.00
+POST /sales/ac094d46-c9f7-49fe-a47d-96eccbc439fb/refund HTTP 201
+Tam iade | stok / kasa / tedarikçi / müşteri = 1 / 1700.00 / 500.00 / 0.00
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:60587
+- Network:       http://127.0.0.1:60587
+✓ Ready in 82ms
+✓ Running next.config took 6ms
+PANEL-ACCOUNTS[1366x768] | Geçti
+

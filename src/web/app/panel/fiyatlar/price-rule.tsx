@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { usePanelBranch } from "../panel-session";
@@ -28,7 +29,11 @@ function shiftDecimal(value: string, shift: number): string | null {
 export function PriceRule({ onSaved }: { onSaved: () => void }) {
   const { branch, expire, refreshSession } = usePanelBranch();
   const [rule, setRule] = useState<Rule | null>(null);
-  const [draft, setDraft] = useState("");
+  const [edit, setEdit] = useDraftState<{ version: string; text: string } | undefined>("price.spread", undefined,
+    v => typeof v?.version === "string" && typeof v.text === "string");
+  const [original, setOriginal] = useState("");
+  const draft = edit?.text ?? original;
+  const [restoredVersion] = useState(edit?.version);
   const [busy, setBusy] = useState(true);
   const [mode, setMode] = useState<Mode>("ready");
   const [message, setMessage] = useState("");
@@ -61,18 +66,21 @@ export function PriceRule({ onSaved }: { onSaved: () => void }) {
       const percentage = shiftDecimal(latest.spread, 2);
       if (!percentage || !/^[1-9]\d*$/.test(latest.ruleVersion)) throw new Error("Invalid rule");
       setRule(latest);
-      if (keepDraft) {
+      if (!keepDraft && restoredVersion && restoredVersion !== latest.ruleVersion) {
+        setMode("changed");
+        setError("Kural başka bir oturumda güncellendi. Girdiğiniz makas korundu.");
+      } else if (keepDraft) {
         setMode("confirm");
         setMessage("Güncel kural yüklendi. Girdiğiniz makası uygulamak için yeniden onaylayın.");
       } else {
-        setDraft(percentage.replace(".", ","));
+        setOriginal(percentage.replace(".", ","));
       }
     } catch {
       if (!signal.aborted) setError(connectionError);
     } finally {
       if (!signal.aborted) setBusy(false);
     }
-  }, [url, expire, refreshSession]);
+  }, [url, expire, refreshSession, restoredVersion]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -123,6 +131,8 @@ export function PriceRule({ onSaved }: { onSaved: () => void }) {
       } else if (response.ok) {
         const result = await response.json();
         if (signal.aborted) return;
+        setOriginal(draft);
+        setEdit(undefined);
         setRule({ ruleVersion: result.ruleVersion, spread });
         setMode("ready");
         setMessage(result.status === "unchanged" ? `Makas zaten güncel. Kural sürümü ${result.ruleVersion}.` :
@@ -173,7 +183,7 @@ export function PriceRule({ onSaved }: { onSaved: () => void }) {
               <div className={styles.spreadField}>
                 <label htmlFor="spread">Yeni makas (%)</label>
                 <input id="spread" inputMode="decimal" maxLength={35} value={draft} disabled={busy} aria-describedby={error || message ? "rule-feedback" : undefined}
-                  onChange={(event) => setDraft(event.target.value)} />
+                  onChange={(event) => setEdit({ version: rule.ruleVersion, text: event.target.value })} />
               </div>
               {mode === "changed" ? (
                 <button className={styles.secondaryButton} type="button" disabled={busy}

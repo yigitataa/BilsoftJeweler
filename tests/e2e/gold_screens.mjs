@@ -78,6 +78,11 @@ try {
   await field("Metal ağırlığı (g)").fill("2,500");
   await field("Milyem").fill("750");
   await field("Anlaşılan hurda bedeli (TL)").fill("800,00");
+  await page.reload();
+  await field("Müşteri").locator("option:checked").filter({ hasText: "Sentetik Müşteri" }).waitFor({ state: "attached" });
+  assert.equal(await field("Metal ağırlığı (g)").inputValue(), "2,500");
+  assert.equal(await field("İşlem türü").inputValue(), isTrade ? "trade" : "purchase");
+  console.log("Müşteri, işlem türü ve tartım yenilemede geri geldi.");
   await clickAndCheck("/gold/quote", "Hesabı göster", 200);
   await text("1,875000 g").waitFor();
   await text("1.500,00 TL").waitFor();

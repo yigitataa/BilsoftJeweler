@@ -1,0 +1,11 @@
+{
+  "name": "PANEL-14[1366x768,import]",
+  "expected": "Normal Chrome yönetici ile dört CSV, yazımsız önizleme, açılış ve mükerrer paket.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 3.918,
+  "attachments": [
+    "import-1/acilis-onizleme.png",
+    "import-1/acilis-tekrar.png"
+  ]
+}

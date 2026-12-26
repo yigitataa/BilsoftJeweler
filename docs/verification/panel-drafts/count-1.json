@@ -1,0 +1,11 @@
+{
+  "name": "PANEL-14[1366x768,count]",
+  "expected": "Normal Chrome yönetici ile barkod sayımı, tekrar uyarısı, bitirme ve ayrı stok onayı.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 3.6,
+  "attachments": [
+    "count-1/sayim-onayi.png",
+    "count-1/sayim-oncesi.png"
+  ]
+}

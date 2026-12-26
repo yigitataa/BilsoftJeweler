@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePanelBranch } from "../panel-session";
@@ -23,11 +24,13 @@ export function WorkshopDesk({ query }: { query: PanelQuery }) {
 function BranchDesk({ focus, initialConversion }: { focus?: string; initialConversion: boolean }) {
   const { branch } = usePanelBranch();
   const request = useWorkshopRequest();
-  const [view, setView] = useState<View>(initialConversion ? "conversion" : "custody");
+  const [view, setView] = useDraftState<View>(`workshop-desk.view.${focus ?? initialConversion}`, initialConversion ? "conversion" : "custody",
+    v => ["custody", "repair", "order", "conversion"].includes(v));
   const [setup, setSetup] = useState<Setup>();
-  const [filter, setFilter] = useState("");
-  const [history, setHistory] = useState("all");
-  const [openId, setOpenId] = useState(focus);
+  const [filter, setFilter] = useDraftState(`workshop-desk.filter.${focus ?? initialConversion}`, "");
+  const [history, setHistory] = useDraftState(`workshop-desk.history.${focus ?? initialConversion}`, "all");
+  const [openId, setOpenId] = useDraftState(`workshop-desk.openId.${focus ?? initialConversion}`, focus,
+    v => typeof v === "string");
   const [notice, setNotice] = useState<{ text: string; error: boolean }>();
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController | null>(null);

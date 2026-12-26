@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState, DraftForm } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
@@ -34,7 +35,8 @@ export function SaleDocument({ id, refunded }: { id: string; refunded: boolean }
   const request = useDocumentRequest();
   const [view, setView] = useState<OutgoingView>();
   const kindId = useId();
-  const [kind, setKind] = useState<Outgoing["kind"]>("archive");
+  const [kind, setKind] = useDraftState<Outgoing["kind"]>(`e-documents.kind.${id}`, "archive",
+    v => !!v && ["archive", "invoice"].includes(v));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const path = `/sales/${id}`;
@@ -126,7 +128,8 @@ export function IncomingDocument({ id, supplierId }: { id: string; supplierId: s
   async function link(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     const body = {
       id: String(data.get("uuid")).trim(), number: String(data.get("number")).trim(),
       issueDate: data.get("date"), amount: String(data.get("amount")).trim().replace(",", "."),
@@ -135,6 +138,7 @@ export function IncomingDocument({ id, supplierId }: { id: string; supplierId: s
     setError("");
     try {
       setView(await request<IncomingView>(path, AbortSignal.timeout(12_000), body));
+      form.reset();
     } catch (problem) { setError(documentError(problem)); }
     finally { setBusy(false); }
   }
@@ -153,7 +157,7 @@ export function IncomingDocument({ id, supplierId }: { id: string; supplierId: s
       <Link className={styles.recordLink} href={`${purchaseLink(branch.id, supplierId, view.document.purchaseId)}#purchase-docs-title`}>
         Alış belgesine git
       </Link>
-    </article> : view?.testEnabled && <form className={styles.stack} onSubmit={link} aria-label="Gelen test belgesini bağla">
+    </article> : view?.testEnabled && <DraftForm draftKey={`e-documents.incoming.${id}`} fields="uuid number date amount" className={styles.stack} onSubmit={link} aria-label="Gelen test belgesini bağla">
       <p className={local.testLabel}>TEST BELGESİ · Sentetik gelen fatura</p>
       <div className={local.fields}>
         <label className={local.field}>Belge UUID<input name="uuid" required maxLength={36}
@@ -163,7 +167,7 @@ export function IncomingDocument({ id, supplierId }: { id: string; supplierId: s
         <label className={local.field}>Belge tutarı (TL)<input name="amount" inputMode="decimal" required /></label>
       </div>
       <button className={styles.secondaryButton} disabled={busy}>Test belgesini alışa bağla</button>
-    </form>}
+    </DraftForm>}
     {view && !view.testEnabled && !view.document && <p>Bu ortamda belge sağlayıcısı kapalı.</p>}
   </>;
 }

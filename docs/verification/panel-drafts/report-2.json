@@ -1,0 +1,12 @@
+{
+  "name": "PANEL-12[states,branch-2]",
+  "expected": "Raporun boş ve 503 durumları, tarih aralığı, yetkili ve yabancı şube.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 6.187,
+  "attachments": [
+    "report-2/bos-ozel-donem.png",
+    "report-2/gecersiz-tarih-araligi.png",
+    "report-2/sube-reddi.png"
+  ]
+}

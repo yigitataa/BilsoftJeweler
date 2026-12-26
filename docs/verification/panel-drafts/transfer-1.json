@@ -1,0 +1,11 @@
+{
+  "name": "PANEL-14[1366x768,transfer]",
+  "expected": "Normal Chrome yönetici ile kaynakta gönderim, yolda stok boşluğu ve hedefte aynı barkod.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 3.523,
+  "attachments": [
+    "transfer-1/transfer-teslim.png",
+    "transfer-1/transfer-yolda.png"
+  ]
+}

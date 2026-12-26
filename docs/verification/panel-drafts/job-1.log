@@ -1,0 +1,96 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-13[1366x768]' --evidence docs/verification/panel-drafts/job-1 --report docs/verification/panel-drafts/job-1.json
+macOS-27.3-arm64-arm-64bit
+arm64
+ee4b8c8 + panel-drafts
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/panel-drafts/job-1.log
+Beklenen: PANEL-13[1366x768] ekran doğrulamaları
+Kaldı 1 15.331 sn
+PANEL-13[1366x768] | Beklenen: Tek yöneticiyle emanet kabul ve teslim fişleri, müşteri detayında sipariş ve kasa bağlantısı.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve loopback HTTP OIDC sentetik.
+Chromium 159.0.8154.6 | Playwright 1.65.1
+Emanet kabul ve teslim fişleri çalıştı. Tamamlanmış kayıtta teslim eylemi görünmüyor.
+M13-02 · 350 TL tahsil edildi; teslim ek yazım yapmadı; kasa 2350 TL ve kaynak tamir bağlantısı doğrulandı.
+Hurda ve Altın Kasası
+
+Hurda alımı ve takası kaydedin, şubenin has gram hareketlerini izleyin.
+
+Altın kasası
+Toplam has gram bakiyesi
+0,000000 g
+Alım ve takas
+İşlem türü
+Nakit hurda alımı
+Takas
+Müşteri
+Seçin
+Sentetik Atölye Kabul Müşterisi
+Fiziksel ağırlık (g)
+Metal ağırlığı (g)
+Milyem
+Anlaşılan hurda bedeli (TL)
+Hesabı göster
+Takas iadesi
+Asıl takas referansı
+Takası bul
+Hurda stoku
+Hurda dönüşümü
+Müşteri ve kaynak	Durum	Fiziksel / metal	Milyem	İlk has gram	Kullanılabilir has gram	Alış referansı	Anlaşılan bedel
+Hurda partisi bulunamadı.
+Altın kasası hareketleri
+Tarih	Hareket	Kaynak referansı	Has gram	Gerekçe
+Has gram hareketi bulunamadı.
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.selectOption: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for getByLabel('Müşteri', { exact: true })[22m
+[2m    - locator resolved to <select required="" name="customer" id="gold-customer">…</select>[22m
+[2m  - attempting select option action[22m
+[2m    2 × waiting for element to be visible and enabled[22m
+[2m      - element is not enabled[22m
+[2m    - retrying select option action[22m
+[2m    - waiting 20ms[22m
+[2m    2 × waiting for element to be visible and enabled[22m
+[2m      - element is not enabled[22m
+[2m    - retrying select option action[22m
+[2m      - waiting 100ms[22m
+[2m    16 × waiting for element to be visible and enabled[22m
+[2m       - element is not enabled[22m
+[2m     - retrying select option action[22m
+[2m       - waiting 500ms[22m
+
+    at extendedWorkshop (/Users/yigitata/Desktop/BilsoftKuyumculuk/tests/e2e/workshop_screens.mjs:201:26)
+    at async file:///Users/yigitata/Desktop/BilsoftKuyumculuk/tests/e2e/workshop_screens.mjs:103:3 {
+  log: [
+    "  - waiting for getByLabel('Müşteri', { exact: true })",
+    '    - locator resolved to <select required="" name="customer" id="gold-customer">…</select>',
+    '  - attempting select option action',
+    '    2 × waiting for element to be visible and enabled',
+    '      - element is not enabled',
+    '    - retrying select option action',
+    '    - waiting 20ms',
+    '    2 × waiting for element to be visible and enabled',
+    '      - element is not enabled',
+    '    - retrying select option action',
+    '      - waiting 100ms',
+    '    16 × waiting for element to be visible and enabled',
+    '       - element is not enabled',
+    '     - retrying select option action',
+    '       - waiting 500ms'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.2
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:59708
+- Network:       http://127.0.0.1:59708
+✓ Ready in 71ms
+✓ Running next.config took 5ms
+PANEL-13[1366x768] | Kaldı
+

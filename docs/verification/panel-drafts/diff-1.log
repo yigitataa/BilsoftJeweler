@@ -1,0 +1,8 @@
+git diff --check
+macOS-27.3-arm64-arm-64bit
+arm64
+ee4b8c8 + panel-drafts
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/panel-drafts/diff-1.log
+Beklenen: Değişen satırlarda boşluk hatası olmaması
+Geçti 0 0.025 sn
+

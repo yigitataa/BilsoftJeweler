@@ -1,3 +1,4 @@
+import { useDraftState, DraftForm } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -15,11 +16,14 @@ export function MarketManagement({ rows, management, endpoint, refresh }: {
   rows: ReturnType<typeof groupPrices>; management: PrivateMarket | null; endpoint: string; refresh: () => void;
 }) {
   const { branch, expire } = usePanelBranch();
-  const [selection, setSelection] = useState<SelectionDraft | null>(null);
-  const [manual, setManual] = useState<PrivateMarket["manualVersions"] | null>(null);
-  const [symbol, setSymbol] = useState("");
+  const [selection, setSelection] = useDraftState<SelectionDraft | null>("market-management.selection", null,
+    v => !!v && Number.isInteger(v.version) && Array.isArray(v.symbols) && v.symbols.every(x => typeof x === "string"));
+  const [manual, setManual] = useDraftState<PrivateMarket["manualVersions"] | null>("market-management.manual", null,
+    v => Array.isArray(v) && v.every(row => row && typeof row.symbol === "string" && Number.isInteger(row.version)));
+  const [symbol, setSymbol] = useDraftState("market-management.symbol", "");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ error: boolean; text: string } | null>(null);
+  const manualForm = useRef<HTMLFormElement>(null);
   const request = useRef<AbortController | null>(null);
   const published = selection?.symbols ?? management?.publishedSymbols ?? [];
   const item = rows.find((row) => row.symbol === symbol);
@@ -50,7 +54,7 @@ export function MarketManagement({ rows, management, endpoint, refresh }: {
         setFeedback({ error: true, text: "Sürüm değişti. Değişikliği iptal edip güncel fiyatlarla yeniden düzenleyin." });
         refresh();
       } else if (response.ok) {
-        setManual(null);
+        manualForm.current?.reset(); setManual(null);
         setSelection(null);
         refresh();
         setFeedback({ error: false, text: action === "manual" ? "Manuel fiyat kaydedildi." : "Yayın seçimi kaydedildi." });
@@ -129,7 +133,7 @@ export function MarketManagement({ rows, management, endpoint, refresh }: {
       )}
 
       {manual !== null && (
-        <form className={marketStyles.form} onSubmit={saveManual}>
+        <DraftForm ref={manualForm} draftKey="market-management.manual" fields="direction amount duration reason" className={marketStyles.form} onSubmit={saveManual}>
           <div className={marketStyles.field}>
             <label htmlFor="manual-symbol">Kalem</label>
             <select id="manual-symbol" value={symbol} onChange={(event) => setSymbol(event.target.value)} disabled={busy}>
@@ -161,9 +165,9 @@ export function MarketManagement({ rows, management, endpoint, refresh }: {
           <div className={marketStyles.actions}>
             <button type="submit" className={styles.primaryButton} disabled={busy}>Manuel fiyatı kaydet</button>
             <button type="button" className={styles.secondaryButton} disabled={busy}
-              onClick={() => { setManual(null); setFeedback(null); }}>Manuel girişi iptal et</button>
+              onClick={() => { manualForm.current?.reset(); setManual(null); setFeedback(null); }}>Manuel girişi iptal et</button>
           </div>
-        </form>
+        </DraftForm>
       )}
       {feedback && <PanelNotice guidance="Kur kalemlerinden ilgili ürünü seçip alış ve satış yönünü kontrol edin."
         className={feedback.error ? styles.error : styles.hint}

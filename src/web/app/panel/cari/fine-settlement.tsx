@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -34,16 +35,17 @@ export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
   const scope = useRef<AbortController | null>(null);
   const attempt = useRef<{ key: string; id: string } | undefined>(undefined);
   const pending = useRef(false);
-  const [method, setMethod] = useState<"cash" | "gold">("cash");
+  const [method, setMethod] = useDraftState<"cash" | "gold">(`fine-settlement.method.${partyId}`, "cash",
+    v => !!v && ["cash", "gold"].includes(v));
   const [rate, setRate] = useState<DirectionalRate>();
   const [gold, setGold] = useState<Gold>();
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ message: string; error: boolean }>();
 
-  const [gramsInput, setGramsInput] = useState("");
-  const [lotId, setLotId] = useState("");
-  const [sourceId, setSourceId] = useState("");
+  const [gramsInput, setGramsInput] = useDraftState(`fine-settlement.gramsInput.${partyId}`, "");
+  const [lotId, setLotId] = useDraftState(`fine-settlement.lotId.${partyId}`, "");
+  const [sourceId, setSourceId] = useDraftState(`fine-settlement.sourceId.${partyId}`, "");
   const selectedSource = sources.find(source => source.sourceId === sourceId) ?? sources[0];
 
   const hasSources = sources.length > 0;

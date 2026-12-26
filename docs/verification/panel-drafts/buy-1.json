@@ -1,0 +1,11 @@
+{
+  "name": "PANEL-GOLD-PURCHASE[1366x768]",
+  "expected": "Nakit hurda alımı, ayrı has gram ve kaynaklı hurda çıkışı.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 4.296,
+  "attachments": [
+    "buy-1/hurda-alimi.png",
+    "buy-1/hurda-cikisi.png"
+  ]
+}

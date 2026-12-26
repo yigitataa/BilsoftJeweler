@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftState, DraftForm } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -113,7 +114,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
   const [loadState, setLoadState] = useState<"loading" | "ready" | "denied" | "error">("loading");
   const [active, setActive] = useState<Action>();
   const [notice, setNotice] = useState<Notice>();
-  const [count, setCount] = useState("");
+  const [count, setCount] = useDraftState(`cash-register.count.${snapshot?.day?.id}`, "");
   const [pendingClosure, setPendingClosure] = useState<PendingClosure>();
   const confirmationDialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -216,13 +217,14 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
 
   async function open(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const element = event.currentTarget;
+    const form = new FormData(element);
     const amount = inputAmount(String(form.get("opening") ?? ""), 12, true);
     if (amount === null) {
       setNotice({ text: "Açılış tutarı sıfır veya daha büyük ve en çok iki ondalıklı olmalı.", error: true });
       return;
     }
-    if (await write("open", "/open", { openingAmount: amount }, "Kasa açıldı.")) setCount("");
+    if (await write("open", "/open", { openingAmount: amount }, "Kasa açıldı.")) { element.reset(); setCount(""); }
   }
 
   async function move(event: FormEvent<HTMLFormElement>) {
@@ -337,10 +339,10 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
             {day.closedAt && <> · Kapanış {businessTime.format(new Date(day.closedAt))}</>}
           </p>
         ) : permissions.canOpen ? (
-          <form className={`${styles.form} ${styles.inline}`} aria-label="Kasa açılışı" onSubmit={open}>
+          <DraftForm draftKey={`cash-register.opening.${snapshot?.businessDate}`} fields="opening" className={`${styles.form} ${styles.inline}`} aria-label="Kasa açılışı" onSubmit={open}>
             <label>Açılış bakiyesi (TL)<input name="opening" inputMode="decimal" required maxLength={15} /></label>
             <button className={panel.primaryButton} type="submit" disabled={Boolean(active)}>Kasayı aç</button>
-          </form>
+          </DraftForm>
         ) : <p className={styles.message}>Bu iş günü için kasa kaydı yok. Açılışı yetkili kullanıcı yapabilir.</p>}
         {canReopen && <div className={`${styles.form} ${styles.inline}`}>
           <p>Kasa, kayıtlı hareketlerden hesaplanan <strong>{money(day.expectedCash)}</strong> beklenen nakitle devam eder.</p>
@@ -378,7 +380,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
               {permissions.canWriteMovement && !previous && (
                 <section className={panel.surface} aria-labelledby="move-title">
                   <header className={panel.sectionBar}><h2 id="move-title">Hareket kaydet</h2></header>
-                  <form className={`${styles.form} ${styles.movementForm}`} aria-label="Kasa hareketi" onSubmit={move}>
+                  <DraftForm draftKey={`cash-register.movement.${day?.id}`} fields="kind amount reason reference" className={`${styles.form} ${styles.movementForm}`} aria-label="Kasa hareketi" onSubmit={move}>
                     <label>Hareket türü<select name="kind">
                       {Object.entries(manualKinds).map(([value, caption]) => <option key={value} value={value}>{caption}</option>)}
                     </select></label>
@@ -386,7 +388,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
                     <label>Gerekçe<input name="reason" required maxLength={240} /></label>
                     <label>İşlem referansı (isteğe bağlı)<input name="reference" maxLength={80} /></label>
                     <button className={panel.primaryButton} type="submit" disabled={Boolean(active)}>Hareketi kaydet</button>
-                  </form>
+                  </DraftForm>
                 </section>
               )}
               {permissions.canClose && (

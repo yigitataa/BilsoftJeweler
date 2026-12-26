@@ -1,5 +1,6 @@
 "use client";
 
+import { usePrivateDraft } from "../panel-drafts";
 import { PanelNotice } from "../panel-notice";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -22,6 +23,7 @@ const example = (name: string) => `/ornekler/acilis/${name}`;
 export function OpeningDesk({ access }: { access: Access }) {
   const { branch } = usePanelBranch();
   const { request, run, busy, notice, setNotice } = useStockOperation();
+  const [files, saveFiles] = usePrivateDraft<Record<string, File>>("opening.files");
   const [upload, setUpload] = useState<OpeningFiles>();
   const [preview, setPreview] = useState<OpeningPreview>();
   const canApply = preview && upload && !preview.packageId && preview.rows.every(row => row.status === "new" || row.status === "matched");
@@ -54,6 +56,7 @@ export function OpeningDesk({ access }: { access: Access }) {
     if (!canApply) return;
     void run(async signal => {
       const saved = await request<OpeningPreview>("/opening/apply", signal, { files: upload, token: preview.token });
+      saveFiles(undefined);
       setPreview(saved);
       setNotice({ text: "Açılış aktarımı kaydedildi." });
     }, error => {
@@ -73,7 +76,22 @@ export function OpeningDesk({ access }: { access: Access }) {
         <p>Hedef şube <strong>{branch.slug}</strong>. Dosyalar UTF-8, sütun ayıracı noktalı virgül ve ondalık ayıracı virgül olmalıdır. Binlik ayıracı kullanmayın.</p>
         <form className={panel.stack} onSubmit={read} onChange={() => { setPreview(undefined); setUpload(undefined); setNotice(undefined); }}>
           <div className={styles.fields}>{templates.map(template => <div className={styles.upload} key={template.kind}>
-            <label>{template.label}<input type="file" name={template.kind} accept=".csv,text/csv" disabled={busy} /></label>
+            <label>{template.label}<input type="file" name={template.kind}
+              ref={input => {
+                const file = files?.[template.kind];
+                if (input && file && !input.files?.length) {
+                  const transfer = new DataTransfer();
+                  transfer.items.add(file);
+                  input.files = transfer.files;
+                }
+              }}
+              onChange={event => {
+                const selected = { ...files };
+                const file = event.currentTarget.files?.[0];
+                if (file) selected[template.kind] = file;
+                else delete selected[template.kind];
+                saveFiles(selected);
+              }} accept=".csv,text/csv" disabled={busy} /></label>
             <a href={example(template.file)} download>{template.label} CSV örneği</a>
           </div>)}</div>
           <div className={styles.menu}><button className={panel.primaryButton} disabled={busy}>Aktarımı önizle</button></div>

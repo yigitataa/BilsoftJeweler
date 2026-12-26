@@ -1,7 +1,7 @@
 "use client";
 
+import { useDraftState, DraftForm } from "../panel-drafts";
 import Link from "next/link";
-import { useState } from "react";
 import { ReceiptButton } from "../belgeler/receipt-preview";
 import { decimalText } from "../decimal-text";
 import { cashLink } from "../record-links";
@@ -26,7 +26,7 @@ export function OpenJobForm({ kind, customers, permissions, busy, write }: {
   kind: JobKind; customers: Customer[]; permissions: Permissions; busy: boolean; write: Write;
 }) {
   const order = kind === "order";
-  return <form className={local.grid} onSubmit={event => {
+  return <DraftForm draftKey={`job-forms.open.${kind}`} fields="customerId description targetDate quantity holder physicalGrams metalGrams fineness amount deposit note" className={local.grid} onSubmit={event => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const fineness = formText(fields, "fineness");
@@ -58,7 +58,7 @@ export function OpenJobForm({ kind, customers, permissions, busy, write }: {
       <button type="submit" className={styles.primaryButton} disabled={busy || !customers.length}>{kindNames[kind]} kaydet</button>
       {!customers.length && <Link href="/panel/cari">Müşteri kartı aç</Link>}
     </div>
-  </form>;
+  </DraftForm>;
 }
 
 type Action = { action: JobAction; label: string; holder?: string; expectedCash?: string };
@@ -87,13 +87,13 @@ function availableActions(job: Job, access: Permissions): Action[] {
 }
 
 function JobActions({ job, permissions, busy, write }: { job: Job; permissions: Permissions; busy: boolean; write: Write }) {
-  const [selected, select] = useState("");
+  const [selected, select] = useDraftState(`job-forms.selected.${job.id}`, "");
   const actions = availableActions(job, permissions);
   const next = actions.find(item => item.action === selected) ?? actions[0];
   if (!next) return job.status === "delivered" || job.status === "cancelled" ? null :
     <p className={styles.hint}>Bu durumda işlemi ilerletmek için şube yetkisi gerekir.</p>;
 
-  return <form className={`${local.grid} ${local.nextAction}`} aria-label="Sıradaki işlem" key={next.action} onSubmit={event => {
+  return <DraftForm draftKey={`job-forms.action.${job.id}.${next.action}`} fields="holder note" className={`${local.grid} ${local.nextAction}`} aria-label="Sıradaki işlem" key={next.action} onSubmit={event => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     write(event, `/jobs/${job.id}/events`, {
@@ -113,7 +113,7 @@ function JobActions({ job, permissions, busy, write }: { job: Job; permissions: 
     <div className={local.actions + " " + local.span}>
       <button className={styles.primaryButton} type="submit" disabled={busy}>{next.label}</button>
     </div>
-  </form>;
+  </DraftForm>;
 }
 
 export function JobDetails({ job, branch, permissions, busy, write }: {

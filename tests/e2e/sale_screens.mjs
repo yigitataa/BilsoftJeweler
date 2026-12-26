@@ -101,6 +101,17 @@ try {
   assert.equal(await page.getByTestId("sale-total").textContent(), "1.250,00 TL");
   await capture("barkod-ve-odeme");
 
+  await barcode.fill("BK-D000");
+  await nav("Kasa");
+  await cash.waitFor();
+  await nav("Hızlı Satış");
+  assert.equal(await barcode.inputValue(), "BK-D000");
+  await page.reload();
+  assert.equal(await barcode.inputValue(), "BK-D000");
+  assert.equal(await page.getByTestId("sale-total").textContent(), "1.250,00 TL");
+  await barcode.fill("");
+  console.log("Taslak sepet ve yarım barkod Kasa geçişinde ve yenilemede korundu.");
+
   let data;
   let committed;
   await page.route(base + endpoint, async (route) => {
@@ -111,6 +122,8 @@ try {
   }, { times: 1 });
   await button("Satışı onayla").click();
   await notice.getByText(/Aynı işlemin sonucunu almak/).waitFor();
+  await page.reload();
+  assert.equal(await page.getByTestId("sale-total").textContent(), "1.250,00 TL");
   const retry = page.waitForResponse((response) => response.url() === base + endpoint && response.request().method() === "POST");
   await button("Satışı onayla").click();
   const resent = await retry;
@@ -121,6 +134,17 @@ try {
   assert.equal(saleId, committed.id);
   console.log("Kaybolan ilk yanıtın ardından panel aynı işlem anahtarıyla HTTP 200 ve aynı satış referansını aldı.");
 
+  await page.reload();
+  assert.equal(await page.getByTestId("sale-total").textContent(), "—");
+  assert.equal(await barcode.inputValue(), "");
+  console.log("Başarılı satış yenilemede yeniden sepete gelmedi.");
+  await page.evaluate(() => {
+    const basket = Object.keys(localStorage).find(k => k.endsWith("quick-sale.basket"));
+    localStorage.setItem(basket, JSON.stringify([{ salePriceTry: "geçersiz" }]));
+  });
+  await page.reload();
+  assert.equal(await page.getByTestId("sale-total").textContent(), "—");
+  console.log("Bozuk sepet kaydı sayfayı engellemedi.");
   const sendSale = () => context.request.post(base + endpoint, { headers, data: { ...data, requestId: randomUUID() } });
   const another = await check(await sendSale(), 409, "Yeni anahtarla aynı barkod");
   assert.equal(another.status, "piece_unavailable");

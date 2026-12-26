@@ -1,7 +1,7 @@
 "use client";
 
+import { useDraftState, DraftForm } from "../panel-drafts";
 import Link from "next/link";
-import { useState } from "react";
 import { decimalText } from "../decimal-text";
 import styles from "../panel.module.css";
 import { goldLink, stockLink } from "../record-links";
@@ -11,7 +11,7 @@ import local from "./workshop.module.css";
 
 export function DispatchForm({ lots, busy, write }: { lots: Lot[]; busy: boolean; write: Write }) {
   if (!lots.length) return <p>Gönderime uygun hurda partisi yok. <Link href="/panel/altin">Hurda ve Altın Kasası</Link></p>;
-  return <form className={local.grid} onSubmit={event => {
+  return <DraftForm draftKey="conversion-forms.dispatch" fields="lot destination metalGrams holder note" className={local.grid} onSubmit={event => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     write(event, `/lots/${formText(fields, "lot")}/dispatch`, {
@@ -32,14 +32,15 @@ export function DispatchForm({ lots, busy, write }: { lots: Lot[]; busy: boolean
     <div className={local.actions + " " + local.span}>
       <button className={styles.primaryButton} disabled={busy}>Hurda gönderimini kaydet</button>
     </div>
-  </form>;
+  </DraftForm>;
 }
 
 function ReceiveForm({ conversion, products, busy, write }: { conversion: Conversion; products: Product[]; busy: boolean; write: Write }) {
-  const [rows, setRows] = useState([1]);
-  const [sequence, setSequence] = useState(2);
+  const [rows, setRows] = useDraftState(`conversion-forms.rows.${conversion.id}`, [1],
+    v => Array.isArray(v) && v.every(Number.isSafeInteger));
+  const [sequence, setSequence] = useDraftState(`conversion-forms.sequence.${conversion.id}`, 2);
   if (!products.length) return <p>Dönen parçalar için <Link href="/panel/stok">Stok ekranında ürün kartı açın</Link>.</p>;
-  return <form className={styles.stack} onSubmit={event => {
+  return <DraftForm draftKey={`conversion-forms.receive.${conversion.id}`} fields="product-* physical-* metal-* labor loss reason note" className={styles.stack} onSubmit={event => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     write(event, `/conversions/${conversion.id}/receive`, {
@@ -74,7 +75,7 @@ function ReceiveForm({ conversion, products, busy, write }: { conversion: Conver
       <label>Teslim açıklaması<input name="note" maxLength={240} required /></label>
       <div className={local.actions + " " + local.span}><button className={styles.primaryButton} disabled={busy}>Dönen parçaları stoka al</button></div>
     </div>
-  </form>;
+  </DraftForm>;
 }
 
 export function ConversionDetails({ conversion, branch, products, canConvert, busy, write }: {

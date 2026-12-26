@@ -1,0 +1,8 @@
+{
+  "name": "P03-CONFLICT",
+  "expected": "Eski sürüm 409. Taslak korunur ve güncel kural yüklendikten sonra yeniden onay gerekir.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 5.62,
+  "attachments": []
+}
