@@ -1,0 +1,36 @@
+python3 tests/integration/postgres_commerce_payments.py 'T13-SALE[25USD@34,1650TRY]'
+macOS-27.3-arm64-arm-64bit
+arm64
+6810afd + fiyat testleri ve panel uyarıları çalışma kümesi
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/flow-live/sale-fresh-1.log
+Beklenen: güncel kurla 201, iade özgün kurla
+Geçti 0 2.204 sn
+T13-SALE[25USD@34,1650TRY] | Beklenen: 2500 TL sepet iki ödeme, 25 USD ve 1650 TL alır. Kur değişse de iade özgün tutarı kullanır.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+POST /api/v1/admin/branches/1/cash/open HTTP = 201
+POST /api/v1/admin/branches/1/inventory/products HTTP = 201
+POST /api/v1/admin/branches/1/inventory/pieces HTTP = 201
+POST /api/v1/admin/branches/1/inventory/pieces HTTP = 201
+POST /api/v1/admin/branches/1/sales/payment-quote HTTP = 200
+POST /api/v1/admin/branches/1/sales HTTP = 201
+POST /api/v1/admin/branches/1/sales HTTP = 200
+Satış tekrarında aynı referans ve ödeme satırları = {"amount": "2500.00", "barcode": "BK-D000001", "businessDate": "2026-12-26", "cashAmount": "1650.00", "cashDayId": "9ed3ba27-c0cc-455a-9f50-48d3e9de78a1", "customerId": null, "id": "f289574c-033b-473d-9528-2290b1894197", "lines": [{"amount": "1250.00", "barcode": "BK-D000001", "productName": "Gümüş kolye ucu"}, {"amount": "1250.00", "barcode": "BK-D000002", "productName": "Gümüş kolye ucu"}], "occurredAt": "2026-12-26T08:31:33.650569+00:00", "payments": [{"amountTry": "850.00", "commission": null, "id": "37a26ba2-a6fb-4a91-94e7-423fab89ebba", "installments": null, "method": "fx", "movementId": "37a26ba2-a6fb-4a91-94e7-423fab89ebba", "observedAt": "2026-12-26T08:31:32.388574+00:00", "posResult": null, "quantity": "25.00", "rate": "34.00", "rateSource": "TRUNCGIL", "rule": null, "unit": "USD"}, {"amountTry": "1650.00", "commission": null, "id": "8ca0e9a0-1a20-42d9-a64d-bb79fd753859", "installments": null, "method": "cash", "movementId": "f289574c-033b-473d-9528-2290b1894197", "observedAt": null, "posResult": null, "quantity": "1650.00", "rate": null, "rateSource": null, "rule": null, "unit": "TRY"}], "productName": "Gümüş kolye ucu"}
+İki ödeme, özgün ödeme tutarları = [["USD", "25.00", "850.00"], ["TRY", "1650.00", "1650.00"]]
+GET /api/v1/admin/branches/1/payments/currency HTTP = 200
+Ödeme referansı satışa bağlı = "f289574c-033b-473d-9528-2290b1894197"
+GET /api/v1/admin/branches/1/cash HTTP = 200
+GET /api/v1/admin/branches/1/payments/currency HTTP = 200
+GET /api/v1/admin/branches/1/inventory HTTP = 200
+Satıştan sonra TL/POS/USD/EUR/stok = ["6650.00", "0.00", "25.00", "0.00", 0]
+POST /api/v1/admin/branches/1/sales/f289574c-033b-473d-9528-2290b1894197/refund HTTP = 201
+POST /api/v1/admin/branches/1/sales/f289574c-033b-473d-9528-2290b1894197/refund HTTP = 200
+İade tekrarı özgün kaydı döndürür = {"amount": "1650.00", "businessDate": "2026-12-26", "cashDayId": "9ed3ba27-c0cc-455a-9f50-48d3e9de78a1", "id": "8a8da5c3-0493-41a4-9749-f664036888b7", "occurredAt": "2026-12-26T08:31:33.70941+00:00", "saleId": "f289574c-033b-473d-9528-2290b1894197"}
+Çift iade hareketi yok = "1|2|2|1|2|2|6|0|0|0"
+GET /api/v1/admin/branches/1/cash HTTP = 200
+GET /api/v1/admin/branches/1/payments/currency HTTP = 200
+GET /api/v1/admin/branches/1/inventory HTTP = 200
+TL/POS/USD/EUR/stok geri yüklendi = ["5000.00", "0.00", "0.00", "0.00", 2]
+GET /api/v1/admin/branches/1/payments/currency HTTP = 200
+Kur ve TL karşılığı özgün, iade bağı var = ["refund", "34.00", "850.00", "8a8da5c3-0493-41a4-9749-f664036888b7", "2026-12-26T08:31:32.388574+00:00"]
+T13-SALE[25USD@34,1650TRY] | Geçti
+

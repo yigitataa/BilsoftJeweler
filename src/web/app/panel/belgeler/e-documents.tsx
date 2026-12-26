@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { purchaseLink } from "../record-links";
@@ -59,7 +60,8 @@ export function SaleDocument({ id, refunded }: { id: string; refunded: boolean }
   const doc = view?.document;
   const saleRefunded = refunded || Boolean(view?.saleRefundId);
   return <>
-    {error && <p className={styles.error} role="alert">{error}</p>}
+    {error && <PanelNotice guidance="Tekrar göndermeden önce belgenin son durumunu kontrol edin."
+      className={styles.error} role="alert">{error}</PanelNotice>}
     {busy && <p role="status">Test belgesi işleniyor…</p>}
     {!view && !error && <p role="status">Belge durumu yükleniyor…</p>}
     {view && !view.testEnabled && <p>Bu ortamda belge sağlayıcısı kapalı.</p>}
@@ -74,7 +76,8 @@ export function SaleDocument({ id, refunded }: { id: string; refunded: boolean }
     {doc && <>
       <p className={local.testLabel}>TEST BELGESİ · Sentetik sağlayıcı</p>
       <strong className={local.documentState} data-state={doc.state} role="status">{states[doc.state]}</strong>
-      {doc.errorCode && <p className={styles.error} role="alert">{providerErrors[doc.errorCode] ?? "Test sağlayıcısı hata bildirdi."}</p>}
+      {doc.errorCode && <PanelNotice guidance="Tekrar göndermeden önce belgenin son durumunu kontrol edin."
+        className={styles.error} role="alert">{providerErrors[doc.errorCode] ?? "Test sağlayıcısı hata bildirdi."}</PanelNotice>}
       {saleRefunded && doc.state === "sent" && <p>Satışın tam iadesi kaydedildi. Test belgesi iadesi işlenebilir.</p>}
       {view?.testEnabled && doc.state !== "cancelled" && doc.state !== "refunded" && <div className={local.actions}>
         {!saleRefunded && doc.state !== "sent" && <button className={styles.primaryButton} type="button" disabled={busy}
@@ -133,7 +136,8 @@ export function IncomingDocument({ id, supplierId }: { id: string; supplierId: s
   }
 
   return <>
-    {error && <p className={styles.error} role="alert">{error}</p>}
+    {error && <PanelNotice guidance="Tekrar göndermeden önce belgenin son durumunu kontrol edin."
+      className={styles.error} role="alert">{error}</PanelNotice>}
     {busy && <p role="status">Test belgesi işleniyor…</p>}
     {!view && !error && <p role="status">Belge durumu yükleniyor…</p>}
     {view?.document ? <article className={local.reference} aria-label="Bağlı tedarikçi belgesi">

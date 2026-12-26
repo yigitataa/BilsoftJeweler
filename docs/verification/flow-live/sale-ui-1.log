@@ -1,0 +1,39 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-SALE[1366x768]' --evidence docs/verification/flow-live/sale-ui-1 --report docs/verification/flow-live/sale-ui-1.json
+macOS-27.3-arm64-arm-64bit
+arm64
+6810afd + fiyat testleri ve panel uyarıları çalışma kümesi
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/flow-live/sale-ui-1.log
+Beklenen: PANEL-SALE[1366x768] ekran doğrulamaları
+Kaldı 1 12.378 sn
+PANEL-SALE[1366x768] | Beklenen: Klavye barkodu, sabit fiyat, nakit satış, aynı anahtarla tekrar, tam iade ve kapalı kasada ret
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve HTTPS OIDC sentetik.
+PANEL-SALE[1366x768] | Chrome 159.0.8154.6 | Playwright 1.65.1
+Bağlantı kopmadan önce sunucuda ilk satış · HTTP 201
+Kaybolan ilk yanıtın ardından panel aynı işlem anahtarıyla HTTP 200 ve aynı satış referansını aldı.
+Yeni anahtarla aynı barkod · HTTP 409
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('region', { name: 'Satılacak parça' }).getByText('Bu parça satılmış.', { exact: true }) to be visible[22m
+
+    at /Users/yigitata/Desktop/BilsoftKuyumculuk/tests/e2e/sale_screens.mjs:122:64 {
+  log: [
+    "  - waiting for getByRole('region', { name: 'Satılacak parça' }).getByText('Bu parça satılmış.', { exact: true }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.2
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:57956
+- Network:       http://127.0.0.1:57956
+✓ Ready in 84ms
+✓ Running next.config took 6ms
+PANEL-SALE[1366x768] | Kaldı
+

@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useEffect, useState, type FormEvent } from "react";
 import { PanelHeading } from "../panel-components";
 import { usePanelBranch } from "../panel-session";
@@ -91,7 +92,8 @@ function SettingsForm() {
         </fieldset>
         <button className={styles.primaryButton} disabled={busy}>{busy ? "Ayarlar kaydediliyor…" : "Ayarları kaydet"}</button>
       </form>}
-      {feedback && <p className={error ? styles.error : styles.hint} role={error ? "alert" : "status"}>{feedback}</p>}
+      {feedback && <PanelNotice guidance="Seçili şubeyi ve zorunlu belge alanlarını gözden geçirin."
+        className={error ? styles.error : styles.hint} role={error ? "alert" : "status"}>{feedback}</PanelNotice>}
     </div>
   </section>;
 }
@@ -133,6 +135,7 @@ export function CustomerBilling({ id }: { id: string }) {
         <button className={styles.secondaryButton}>Belge bilgilerini kaydet</button>
       </fieldset>
     </form>}
-    {feedback && <p role={error ? "alert" : "status"}>{feedback}</p>}
+    {feedback && <PanelNotice guidance="Seçili şubeyi ve zorunlu belge alanlarını gözden geçirin."
+      role={error ? "alert" : "status"}>{feedback}</PanelNotice>}
   </div>;
 }

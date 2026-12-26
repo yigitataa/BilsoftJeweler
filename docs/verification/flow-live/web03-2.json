@@ -1,0 +1,8 @@
+{
+  "name": "WEB-03",
+  "expected": "Ağ kesikken 90 sn eşiğinde son veriyle CHECKING",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 13.929,
+  "attachments": []
+}

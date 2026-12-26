@@ -1,0 +1,19 @@
+python3 tests/integration/postgres_commerce_payments.py 'T13-SALE[rate-change]'
+macOS-27.3-arm64-arm-64bit
+arm64
+6810afd + fiyat testleri ve panel uyarıları çalışma kümesi
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/flow-live/fx-sale-1.log
+Beklenen: değişen kurda yeni önizleme
+Geçti 0 2.133 sn
+T13-SALE[rate-change] | Beklenen: Onaydan önce kur değişirse yeni önizleme gerekir.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+POST /api/v1/admin/branches/1/cash/open HTTP = 201
+POST /api/v1/admin/branches/1/inventory/products HTTP = 201
+POST /api/v1/admin/branches/1/inventory/pieces HTTP = 201
+POST /api/v1/admin/branches/1/inventory/pieces HTTP = 201
+POST /api/v1/admin/branches/1/sales/payment-quote HTTP = 200
+POST /api/v1/admin/branches/1/sales HTTP = 409
+Eski önizleme reddedildi = "payment_quote_changed"
+Satış gerçekleşmedi = "0|0|0|0|0|0|2|0|0|0"
+T13-SALE[rate-change] | Geçti
+

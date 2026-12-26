@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { usePanelBranch } from "../panel-session";
 import styles from "../panel.module.css";
@@ -8,6 +9,7 @@ import market from "./market-management.module.css";
 type Rule = { ruleVersion: string; spread: string };
 type Mode = "ready" | "changed" | "confirm";
 
+const noRate = "Taze kur yok. Makas kaydedilemedi.";
 const connectionError = "Makas kuralı hizmetine ulaşılamadı. Tekrar deneyin.";
 const missingRule = "Bu şubenin makas kuralı bulunamadı veya erişiminiz değişti.";
 
@@ -112,7 +114,7 @@ export function PriceRule({ onSaved }: { onSaved: () => void }) {
         const result = await response.json();
         if (signal.aborted) return;
         setError(result.status === "no_fresh_rate"
-          ? "Taze kur yok. Yeni kur yayımlandığında tekrar kaydedin."
+          ? noRate
           : "Bu makasla geçerli bir satış fiyatı hesaplanamadı.");
       } else if (response.status === 400) {
         setError("Makas değeri geçersiz.");
@@ -132,6 +134,26 @@ export function PriceRule({ onSaved }: { onSaved: () => void }) {
     } finally {
       if (!signal.aborted) setBusy(false);
     }
+  }
+
+  function nextStep() {
+    if (error === noRate) return {
+      guidance: "Has Gram Altın satış kuru güncellenince makası tekrar kaydedin. Girdiğiniz değer korunuyor.",
+      action: { label: "Satış kurunu kontrol et", run: () => {
+        onSaved();
+        document.getElementById("quote-title")?.focus();
+      } },
+    };
+    if (mode === "changed" || error === connectionError || !rule) return {
+      guidance: "Şubenin son makasını yükleyin. Yeni değerle karşılaştırdıktan sonra değişikliği onaylayın.",
+      action: { label: "Kuralı kontrol et", run: () => {
+        if (lifetime.current) void readRule(lifetime.current.signal, Boolean(rule));
+      } },
+    };
+    return {
+      guidance: "Yeni makas alanındaki yüzdeyi düzeltip tekrar kaydedin.",
+      action: { label: "Makası düzelt", run: () => document.getElementById("spread")?.focus() },
+    };
   }
 
   return (
@@ -165,7 +187,7 @@ export function PriceRule({ onSaved }: { onSaved: () => void }) {
           ) : <p className={styles.hint}>Bu şubede makas kuralını görüntüleyebilirsiniz.</p>}
         </>
       )}
-      {error && <p id="rule-feedback" className={market.ruleError} role="alert">{error}</p>}
+      {error && <PanelNotice {...nextStep()} id="rule-feedback" className={market.ruleError} role="alert">{error}</PanelNotice>}
       {!error && message && <p id="rule-feedback" className={market.ruleMessage} role="status">{message}</p>}
       {!rule && !busy && (
         <button className={styles.secondaryButton} type="button"

@@ -1,0 +1,61 @@
+python3 tests/e2e/run_price_screens.py 'WEB-GOLD[retention]' --evidence docs/verification/flow-live/retention-2 --report docs/verification/flow-live/retention-2.json
+macOS-27.3-arm64-arm-64bit
+arm64
+6810afd + fiyat testleri ve panel uyarıları çalışma kümesi
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/flow-live/retention-2.log
+Beklenen: WEB-GOLD[retention] ekran doğrulamaları
+Kaldı 1 54.397 sn
+WEB-GOLD[retention] | Beklenen: Geçersiz yanıtlar son yayını korur, çekim sınırına ulaşılır ve ekranlar CHECKING olur
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+GET /api/v1/public/stores/demo/prices HTTP = 200
+GET /api/v1/public/stores/demo-b/prices HTTP = 200
+Hedef dışında kalan şube = "UNAVAILABLE"
+ASP.NET Core: Production Kestrel; fiyat deposu: PostgreSQL; sağlayıcı verisi: sentetik.
+WEB-GOLD[retention] | Playwright 1.65.1 | Chromium 159.0.8154.6
+TV ilk GoldAPI yayını {
+  amount: '5265.00',
+  version: '1',
+  status: 'FRESH',
+  observed: '2026-12-26T11:09:33+00:00'
+}
+Vitrin ilk GoldAPI yayını {
+  amount: '5265.00',
+  version: '1',
+  status: 'FRESH',
+  observed: '2026-12-26T11:09:33+00:00'
+}
+TV son GoldAPI yayını {
+  amount: '5265.00',
+  version: '1',
+  status: 'CHECKING',
+  observed: '2026-12-26T11:09:33+00:00'
+}
+Vitrin son GoldAPI yayını {
+  amount: '5265.00',
+  version: '1',
+  status: 'CHECKING',
+  observed: '2026-12-26T11:09:33+00:00'
+}
+TV: 1920×1080 ekran görüntüsü WEB-GOLD[retention]-16x9.png
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.waitForFunction: Timeout 30000ms exceeded.
+    at captureViewport (/Users/yigitata/Desktop/BilsoftKuyumculuk/tests/e2e/price_screens.mjs:136:14)
+    at async goldApiPublication (/Users/yigitata/Desktop/BilsoftKuyumculuk/tests/e2e/price_screens.mjs:282:3)
+    at async file:///Users/yigitata/Desktop/BilsoftKuyumculuk/tests/e2e/price_screens.mjs:332:3 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.2
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:57533
+- Network:       http://127.0.0.1:57533
+✓ Ready in 335ms
+✓ Running next.config took 34ms
+WEB-GOLD[retention] | Kaldı
+

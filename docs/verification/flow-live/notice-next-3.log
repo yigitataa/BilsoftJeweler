@@ -1,0 +1,68 @@
+npm --prefix src/web run build -- --webpack
+macOS-27.3-arm64-arm-64bit
+arm64
+6810afd + fiyat testleri ve panel uyarıları çalışma kümesi
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/flow-live/notice-next-3.log
+Beklenen: son yönlendirmelerle panel üretim derlemesi
+Geçti 0 7.792 sn
+
+> bilsoft-kuyumculuk-web@0.1.0 build
+> next build --webpack
+
+▲ Next.js 16.4.6 (webpack)
+✓ Running next.config took 6ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1349ms
+  Running TypeScript ...
+  Finished TypeScript in 1095ms ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/15) ...
+  Generating static pages using 9 workers (3/15) 
+  Generating static pages using 9 workers (7/15) 
+  Generating static pages using 9 workers (11/15) 
+✓ Generating static pages using 9 workers (15/15) in 153ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /[screen]/[[...store]]
+├ ƒ /api/panel/[action]
+├ ƒ /api/panel/access/[[...resource]]
+├ ƒ /api/panel/branches/[branchId]/accounts/[[...resource]]
+├ ƒ /api/panel/branches/[branchId]/cash/[[...resource]]
+├ ƒ /api/panel/branches/[branchId]/documents/[[...resource]]
+├ ƒ /api/panel/branches/[branchId]/gold/[[...resource]]
+├ ƒ /api/panel/branches/[branchId]/inventory/[[...resource]]
+├ ƒ /api/panel/branches/[branchId]/market-prices/[[...resource]]
+├ ƒ /api/panel/branches/[branchId]/payments/[action]
+├ ƒ /api/panel/branches/[branchId]/price-rule
+├ ƒ /api/panel/branches/[branchId]/reports/[kind]
+├ ƒ /api/panel/branches/[branchId]/sales/[[...resource]]
+├ ƒ /api/panel/branches/[branchId]/stock-operations/[[...resource]]
+├ ƒ /api/panel/branches/[branchId]/store-day
+├ ƒ /api/panel/branches/[branchId]/workshop/[[...resource]]
+├ ƒ /api/v1/public/stores/[slug]/prices
+├ ƒ /api/v2/public/stores/[slug]/prices
+├ ƒ /api/v2/public/stores/[slug]/tv/[[...photo]]
+├ ○ /panel
+├ ƒ /panel/altin
+├ ƒ /panel/atolye
+├ ○ /panel/belgeler
+├ ƒ /panel/cari
+├ ƒ /panel/fiyatlar
+├ ƒ /panel/kasa
+├ ○ /panel/kullanicilar
+├ ƒ /panel/odemeler
+├ ƒ /panel/raporlar
+├ ƒ /panel/satis
+├ ƒ /panel/stok
+└ ƒ /panel/stok-islemleri
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+

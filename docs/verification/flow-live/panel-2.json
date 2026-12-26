@@ -1,0 +1,13 @@
+{
+  "name": "PANEL-PRICES[1366x768]",
+  "expected": "Özel şube API'siyle boş, taze ve eski yayın; ilk HTTP hatasında UNAVAILABLE",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 19.475,
+  "attachments": [
+    "panel-2/PANEL-PRICES[1366x768]-fresh.png",
+    "panel-2/PANEL-PRICES[1366x768]-http-503.png",
+    "panel-2/PANEL-PRICES[1366x768]-stale.png",
+    "panel-2/PANEL-PRICES[1366x768]-unavailable.png"
+  ]
+}

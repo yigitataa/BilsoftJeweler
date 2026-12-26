@@ -1,0 +1,8 @@
+{
+  "name": "WEB-04[reconnect]",
+  "expected": "Ağ kesilince son veri korunur, dönüşte yeni yayın okunur",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 14.536,
+  "attachments": []
+}

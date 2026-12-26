@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useEffect, useState } from "react";
 import { usePanelBranch } from "../panel-session";
 import { branchValue, recordId, type PanelQuery } from "../record-links";
@@ -39,7 +40,8 @@ function BranchOperations({ branch, query }: { branch: string; query: PanelQuery
       {(Object.keys(views) as (keyof typeof views)[]).map(name => <button key={name} type="button" aria-pressed={name === view}
         className={name === view ? panel.primaryButton : panel.secondaryButton} onClick={() => setView(name)}>{views[name]}</button>)}
     </div>
-    {error && <p className={panel.error} role="alert">{error}</p>}
+    {error && <PanelNotice guidance="Seçili şubeye erişiminizi kontrol edin. Yetkiniz eksikse işletme yöneticisine başvurun."
+      className={panel.error} role="alert">{error}</PanelNotice>}
     {!access && !error && <p role="status">Şube yetkileri yükleniyor…</p>}
     {access && (view === "sayim" ? <StockCountDesk access={access} initial={initial === view ? record : undefined} /> :
       view === "transfer" ? <TransferDesk access={access} branch={branch} initial={initial === view && record && source

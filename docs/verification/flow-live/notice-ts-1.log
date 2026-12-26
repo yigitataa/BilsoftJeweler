@@ -1,0 +1,8 @@
+src/web/node_modules/.bin/tsc -p src/web --noEmit --incremental false
+macOS-27.3-arm64-arm-64bit
+arm64
+6810afd + fiyat testleri ve panel uyarıları çalışma kümesi
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/flow-live/notice-ts-1.log
+Beklenen: panel tür kontrolü
+Geçti 0 2.463 sn
+

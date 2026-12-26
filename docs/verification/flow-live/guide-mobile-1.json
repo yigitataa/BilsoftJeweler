@@ -1,0 +1,10 @@
+{
+  "name": "P03-RATE[missing]",
+  "expected": "Kursuz yazım 422. Taze kur uyarısı, yerel taslak ve son kural görünür.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 4.599,
+  "attachments": [
+    "guide-mobile-1/uyari.png"
+  ]
+}

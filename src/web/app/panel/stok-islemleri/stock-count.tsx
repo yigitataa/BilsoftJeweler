@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import panel from "../panel.module.css";
 import styles from "./ops.module.css";
@@ -65,7 +66,8 @@ export function StockCountDesk({ access, initial }: { access: Access; initial?: 
   }
 
   return <div className={panel.stack}>
-    {notice && <p role={notice.error ? "alert" : "status"} className={notice.error ? panel.error : notice.warning ? styles.warning : undefined}>{notice.text}</p>}
+    {notice && <PanelNotice guidance="Sayım listesini fiilî stokla karşılaştırın. Farklı çıkan barkodları yeniden kontrol edin."
+      role={notice.error ? "alert" : "status"} className={notice.error ? panel.error : notice.warning ? styles.warning : undefined}>{notice.text}</PanelNotice>}
     <section className={panel.surface}>
       <header className={panel.sectionBar}><h2>Sayım oturumları</h2></header>
       <div className={styles.body}>

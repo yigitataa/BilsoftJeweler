@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { decimalText } from "../decimal-text";
@@ -23,7 +24,8 @@ export function CustomerOrders({ id, branch }: { id: string; branch: string }) {
   }, [id, request]);
   return <section aria-label="Müşterinin özel siparişleri">
     <h3>Özel siparişler</h3>
-    {error && <p role="alert" className={styles.error}>{error}</p>}
+    {error && <PanelNotice guidance="Siparişin müşteri kartını ve mevcut durumunu kontrol edin."
+      role="alert" className={styles.error}>{error}</PanelNotice>}
     {!error && !orders && <p role="status">Siparişler yükleniyor…</p>}
     {orders?.length === 0 && <p>Özel sipariş yok.</p>}
     {orders && orders.length > 0 && <div className={`${styles.tableArea} ${local.scroll}`} role="region" aria-label="Özel siparişler tablosu" tabIndex={0}><table className={styles.table}>

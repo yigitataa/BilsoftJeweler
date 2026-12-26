@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePanelBranch } from "../panel-session";
 import styles from "../panel.module.css";
@@ -121,7 +122,8 @@ function BranchDesk({ focus, initialConversion }: { focus?: string; initialConve
         disabled={busy}>{tab === "conversion" ? "Hurda dönüşümü" : kindNames[tab]}</button>)}
       <button className={styles.secondaryButton} type="button" disabled={busy} onClick={refresh}>Yenile</button>
     </div>
-    {notice && <p role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : local.notice}>{notice.text}</p>}
+    {notice && <PanelNotice guidance="İş emrinin son durumunu ve seçilen parçayı kontrol edin."
+      role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : local.notice}>{notice.text}</PanelNotice>}
     {!setup && !notice && <p role="status">Atölye kayıtları yükleniyor…</p>}
     {setup && permissions && <>
       {view === "conversion" ? permissions.canConvert && <section className={styles.surface}>

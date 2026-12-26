@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "./panel-notice";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -253,7 +254,7 @@ export function PanelSession({ children }: { children: ReactNode }) {
           )}
           <div className={styles.sessionActions}>
             <button ref={logoutButton} className={styles.secondaryButton} type="button" disabled={loggingOut} onClick={logout}>Çıkış yap</button>
-            {logoutError && <p className={styles.error} role="alert">Çıkış tamamlanamadı. Tekrar deneyin.</p>}
+            {logoutError && <PanelNotice className={styles.error} role="alert" action={{ label: "Yeniden çıkış yap", run: logout }}>Çıkış tamamlanamadı. Tekrar deneyin.</PanelNotice>}
           </div>
         </aside>
       </div>

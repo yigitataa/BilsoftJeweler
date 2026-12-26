@@ -133,6 +133,18 @@ async function captureViewport({ page, viewport, name }, filename) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: yatay taşma`);
   const amount = page.getByTestId("price-amount");
   await amount.waitFor({ timeout: 22000 });
+  // Uzun vitrin döngüsünde has gramın bir sonraki geçişine ilerle.
+  if (name === "Vitrin" && (testId === "WEB-FLOW" || testId.startsWith("WEB-GOLD"))) {
+    await amount.evaluate((element) => {
+      const track = element.closest("section").firstElementChild;
+      const animation = track.getAnimations()[0];
+      animation.pause();
+      animation.currentTime = 0;
+      const shift = Math.abs(parseFloat(getComputedStyle(track).getPropertyValue("--shift")));
+      const distance = Math.max(0, element.getBoundingClientRect().right - innerWidth + 30);
+      if (shift > 0) animation.currentTime = distance / shift * animation.effect.getTiming().duration;
+    });
+  }
   await page.waitForFunction(() => {
     const box = document.querySelector('[data-testid="price-amount"]').getBoundingClientRect();
     return box.width > 0 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
@@ -292,6 +304,28 @@ const cases = {
   "WEB-05": unavailable,
   "WEB-05[16x9]": viewport,
   "WEB-05[9x16]": viewport,
+  "WEB-FLOW": async (displays) => {
+    const first = await readApi();
+    for (const status of ["WAITING", "STALE", "FRESH"]) {
+      if (status === "STALE") await writeFile(process.env.WEB_GOLD_REFRESH_PATH, "refresh");
+      if (status === "FRESH") {
+        await run("psql", ["-h", process.env.WEB_TEST_DB, "-p", "55432", "-d", "pricing_test", "-X", "-v", "ON_ERROR_STOP=1", "-c",
+          "ALTER TABLE pricing.rate_snapshot DROP CONSTRAINT flow_delay"]);
+        await writeFile(join(process.env.WEB_TEST_DB, "flow-recover"), "1");
+      }
+      const updated = status === "FRESH";
+      const expected = { amount: updated ? "5355.00" : "5265.00", version: updated ? "2" : "1", status };
+      await Promise.all(displays.map(({page}) => waitForPrice(page, expected, 22000)));
+      const api = await readApi();
+      assert.equal(api.status, status);
+      assert.equal(Date.parse(api.observedAt) > Date.parse(first.observedAt), updated);
+      for (const display of displays) {
+        assert.deepEqual(await readPrice(display.page), { ...expected, observed: api.observedAt });
+        await captureViewport(display, `flow-${status}-${display.aspect}.png`);
+        console.log(display.name, expected);
+      }
+    }
+  },
   "WEB-GOLD[refresh]": (displays) => goldApiPublication(displays, true),
   "WEB-GOLD[retention]": (displays) => goldApiPublication(displays, false),
   "S-03[playwright-failure]": async ([{ page }]) => {

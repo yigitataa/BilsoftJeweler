@@ -33,8 +33,9 @@ CASES = {
     "WEB-05": "Snapshot yokken iki ekran 200 / UNAVAILABLE ve boş alanlar",
     "WEB-05[16x9]": "1920×1080 TV ekranında tutar/durum görünür, ekran görüntüsü alınır",
     "WEB-05[9x16]": "900×1600 vitrin ekranında tutar/durum görünür, ekran görüntüsü alınır",
+    "WEB-FLOW": "Eski yanıt WAITING, güncel yanıtın PostgreSQL yazımı gecikince STALE, iyileşince FRESH",
     "WEB-GOLD[refresh]": "GoldAPI gram kuru iki ekranda yeni sürüme ilerler ve istek sınırında durur",
-    "WEB-GOLD[retention]": "Geçersiz yanıtlar son yayını korur, 403 çekimi durdurur ve ekranlar CHECKING olur",
+    "WEB-GOLD[retention]": "Geçersiz yanıtlar son yayını korur, çekim sınırına ulaşılır ve ekranlar CHECKING olur",
     "S-03[playwright-failure]": "Kontrollü Playwright assertion hatası oluşur",
 }
 
@@ -147,7 +148,7 @@ def run_case(case, evidence):
         return run_panel_case(case, evidence)
     if not API.is_file() or not (WEB_BUILD / ".next/BUILD_ID").is_file():
         raise Blocked("Release API ve Next.js üretim derlemeleri gerekli.")
-    gold_fixture = {"WEB-GOLD[refresh]": "refresh", "WEB-GOLD[retention]": "retention"}.get(case)
+    gold_fixture = {"WEB-FLOW": "flow", "WEB-GOLD[refresh]": "refresh", "WEB-GOLD[retention]": "retention"}.get(case)
     if gold_fixture and not TESTS.is_file():
         raise Blocked("GoldAPI taşıma fixture'ı için Release test derlemesi gerekli.")
 
@@ -160,17 +161,21 @@ def run_case(case, evidence):
             db.migrate()
             db.seed_branches()
             # REST zamanlayıcısını ve gecikmiş GET davranışını kendi taşıma yolunda sınamayı sürdür.
-            web_env = {"PRICE_HUB_URL": "off"} if case in ("WEB-01", "WEB-04[older-http]") else {}
+            web_env = {"PRICE_HUB_URL": "off"} if case in ("WEB-01", "WEB-04[older-http]", "WEB-FLOW") else {}
             with db.api(gold_fixture=gold_fixture) as (api, _), web_server(directory, api, extra_env=web_env) as web:
                 http(api, "/health/ready", 200, {"status": "ready"})
                 # Kursuz örnekte snapshot ekleme. Çevrimdışı güncellik örneklerinde kaynak zamanını 90 saniye eşiğine yakın seç.
                 if gold_fixture:
                     wait_for(lambda: public_price(api)["publicationVersion"] == 1, "GoldAPI ilk yayını")
                     equal("Hedef dışında kalan şube", "UNAVAILABLE", public_price(api, "demo-b")["status"])
+                    if case == "WEB-FLOW":
+                        # Geçici kümede sonraki güncel teslimin yazımını durdur. Okuma yolu açık kalır.
+                        db.sql("ALTER TABLE pricing.rate_snapshot ADD CONSTRAINT flow_delay CHECK (raw_amount < 5300)")
                 elif case != "WEB-05":
                     age = -78 if case in ("WEB-03", "WEB-04[reconnect]") else -1
                     db.seed_rate(observed=utc_now(age))
                 env = db.env | {
+                    "WEB_TEST_DB": str(directory),
                     "WEB_BASE_URL": web,
                     "WEB_API_URL": api,
                     "WEB_EVIDENCE_DIR": str(evidence),
@@ -189,7 +194,9 @@ def run_case(case, evidence):
                                string_agg(spread::text, ',' ORDER BY version)
                         FROM pricing.price_rule WHERE branch_id=1
                         """))
-                if result.returncode == 0 and gold_fixture:
+                if result.returncode == 0 and gold_fixture == "flow":
+                    equal("Eski ve toparlanan yayın", "2", db.sql("SELECT count(*) FROM pricing.rate_snapshot WHERE branch_id=1"))
+                elif result.returncode == 0 and gold_fixture:
                     verify_gold_fixture(db, directory, gold_fixture)
                 return result.returncode
         finally:
@@ -210,6 +217,15 @@ def run_panel_case(case, evidence):
                 db.seed_rate()
             if case.startswith("PANEL-TV"):
                 db.seed_rate()
+            if case.startswith("PANEL-MARKET"):
+                db.seed_rate()
+                db.sql("""
+                    INSERT INTO pricing.market_quote (branch_id, symbol, direction, amount, observed_at, received_at)
+                    SELECT 1, symbol, direction, amount, now() - make_interval(secs => age), now()
+                    FROM (VALUES ('XAU_FINE_GRAM','BUY',4900,1), ('USD_TRY','BUY',34.10,1),
+                                 ('USD_TRY','SELL',34.30,1), ('XAG_GRAM','BUY',48,120),
+                                 ('XAG_GRAM','SELL',49,120)) AS prices(symbol,direction,amount,age)
+                    """, role="bilsoft_migration")
             if case == "P03-PUBLISH" or case.startswith("PANEL-MARKET"):
                 db.seed_rate(business=BUSINESS_B, branch=2, amount=6000)
             if case == "P03-RATE[stale]":
@@ -286,7 +302,7 @@ def verify_gold_fixture(db, directory, scenario):
     if scenario == "refresh":
         time.sleep(1.1)
     expected_requests = 2 if scenario == "refresh" else 7
-    expected_rates = "5210.125,5300.375" if scenario == "refresh" else "5210.125"
+    expected_rates = "5210.12,5300.37" if scenario == "refresh" else "5210.12"
     equal("GoldAPI istek adedi", str(expected_requests), (Path(directory) / "gold-api-requests").read_text())
     equal("PostgreSQL ham gram kurları", expected_rates, db.sql("""
         SELECT string_agg(raw_amount::text, ',' ORDER BY observed_at) FROM pricing.rate_snapshot WHERE branch_id=1

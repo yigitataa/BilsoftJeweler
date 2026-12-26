@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using Bilsoft.Kuyumculuk.Api;
@@ -28,7 +29,7 @@ internal static class GoldApiFixture
             builder.Configuration["GoldApi:BusinessId"] = "a0000000-0000-4000-8000-000000000001";
             builder.Configuration["GoldApi:BranchId"] = "1";
             builder.Configuration["GoldApi:PollIntervalSeconds"] = "1";
-            builder.Configuration["GoldApi:MaxRequestsPerRun"] = scenario == "refresh" ? "2" : "20";
+            builder.Configuration["GoldApi:MaxRequestsPerRun"] = scenario == "refresh" ? "2" : scenario == "retention" ? "7" : "45";
             builder.Services.AddSingleton<IHttpMessageHandlerBuilderFilter>(new TransportFilter(scenario, directory));
         }
         await using var app = ApiApplication.Build(builder);
@@ -51,32 +52,37 @@ internal static class GoldApiFixture
 
     private sealed class ProviderTransport(string scenario, string directory) : HttpMessageHandler
     {
-        private readonly long source = DateTimeOffset.UtcNow.AddSeconds(scenario == "refresh" ? -2 : -78).ToUnixTimeSeconds();
+        private readonly long source = DateTimeOffset.UtcNow.AddSeconds(scenario == "refresh" ? -2 : scenario == "retention" ? -68 : -78).ToUnixTimeSeconds();
         private int requests;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            if (request.Method != HttpMethod.Get || request.RequestUri?.AbsoluteUri != "https://www.goldapi.io/api/price/XAU/TRY" ||
-                !request.Headers.TryGetValues("x-access-token", out var keys) || !keys.SequenceEqual([FixtureKey]))
-            {
+            if (request.Method != HttpMethod.Get || request.RequestUri?.AbsoluteUri != "https://finans.truncgil.com/today.json")
                 return new(HttpStatusCode.BadRequest);
-            }
 
             var number = Interlocked.Increment(ref requests);
             File.WriteAllText(Path.Combine(directory, "gold-api-requests"), number.ToString());
             if (number == 1)
             {
-                return Quote(source, 5210.125m);
+                return Quote(source, 5210.12m);
             }
 
-            if (scenario == "refresh")
+            if (scenario == "flow" && !File.Exists(Path.Combine(directory, "gold-api-refresh")))
+                return Quote(source, 5210.12m);
+            if (scenario == "flow" && File.Exists(Path.Combine(directory, "flow-attempted")))
+            {
+                if (!File.Exists(Path.Combine(directory, "flow-recover"))) return new(HttpStatusCode.ServiceUnavailable);
+                return Quote(source + 78, 5300.37m);
+            }
+            if (scenario is "refresh" or "flow")
             {
                 while (!File.Exists(Path.Combine(directory, "gold-api-refresh")))
                 {
                     await Task.Delay(25, cancellationToken);
                 }
 
-                return Quote(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 5300.375m);
+                if (scenario == "flow") File.WriteAllText(Path.Combine(directory, "flow-attempted"), "1");
+                return Quote(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 5300.37m);
             }
 
             return number switch
@@ -90,17 +96,21 @@ internal static class GoldApiFixture
             };
         }
 
-        private static HttpResponseMessage Quote(long timestamp, decimal gram, string currency = "TRY") =>
-            new(HttpStatusCode.OK)
+        private static HttpResponseMessage Quote(long timestamp, decimal gram, string currency = "TRY")
+        {
+            var local = DateTimeOffset.FromUnixTimeSeconds(timestamp).ToOffset(TimeSpan.FromHours(3));
+            return new(HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(new
+                Content = JsonContent.Create(new Dictionary<string, object>
                 {
-                    timestamp,
-                    metal = "XAU",
-                    currency,
-                    price = 170000m,
-                    price_per_unit = new { gram },
-                }),
+                    ["Update_Date"] = local.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                    [currency == "TRY" ? "gram-has-altin" : "USD"] = new Dictionary<string, string>
+                    {
+                        ["Alış"] = "5.000,00",
+                        ["Satış"] = gram.ToString("F2", CultureInfo.GetCultureInfo("tr-TR"))
+                    }
+                })
             };
+        }
     }
 }

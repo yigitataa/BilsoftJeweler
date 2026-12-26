@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { decimalText } from "../decimal-text";
@@ -97,7 +98,8 @@ function ReceiptDialog({ path, close, custody }: { path: string; close: () => vo
         <button className={styles.secondaryButton} type="button" onClick={() => ref.current?.close()}>Kapat</button>
       </div>
     </div>
-    {error && <p className={`${styles.error} ${local.dialogMessage}`} role="alert">{error}</p>}
+    {error && <PanelNotice guidance="Önizlemeyi kapatıp ilgili işlem kaydından fişi yeniden açın."
+      className={`${styles.error} ${local.dialogMessage}`} role="alert">{error}</PanelNotice>}
     {!error && !loaded && <p className={local.dialogMessage} role="status">Fiş yükleniyor…</p>}
     {loaded && setting && <div className={local.preview}>
       <style>{`@media print { @page { ${setting.page} } .${local.sheet} { max-width: ${setting.width}; } }`}</style>

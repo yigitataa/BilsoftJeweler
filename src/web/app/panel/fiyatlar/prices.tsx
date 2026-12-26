@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useEffect, useState } from "react";
 import { freshnessLabels, sourceTime } from "../../price-display/price-presentation";
 import { groupPrices, sourceNames, useMarketPrices } from "../../price-display/use-market-prices";
@@ -41,7 +42,7 @@ export function Prices({ hubUrl }: { hubUrl?: string }) {
     <>
       <section className={`${styles.priceBoard} ${market.board}`} aria-labelledby="quote-title" aria-busy={loading}>
         <div className={styles.quote}>
-          <h2 id="quote-title">Has Gram Altın</h2>
+          <h2 id="quote-title" tabIndex={-1}>Has Gram Altın</h2>
           <p>Satış fiyatı · TL / gram</p>
           <p className={styles.quoteAmount} data-testid="panel-price-amount">
             {loading ? <span className={styles.skeleton} aria-hidden="true" /> :
@@ -78,7 +79,9 @@ export function Prices({ hubUrl }: { hubUrl?: string }) {
             </div>
             <div><dt>Kamu yayın adresi</dt><dd><code>{branch.slug}</code></dd></div>
           </dl>
-          {readStatus === "error" && <p className={styles.error}>Şube fiyatlarına ulaşılamadı. Yeniden denenecek.</p>}
+          {readStatus === "error" && <PanelNotice className={styles.error} role="alert"
+            guidance="İnternet bağlantınızı kontrol edin. Güncel fiyat görünene kadar satış kurunu kullanmayın."
+            action={{ label: "Fiyatları yenile", run: refresh }}>Şube fiyatlarına ulaşılamadı. Yeniden denenecek.</PanelNotice>}
         </div>
       </section>
       <section className={market.stream} aria-label="Fiyat akışı" data-testid="market-stream">

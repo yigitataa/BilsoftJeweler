@@ -1,0 +1,37 @@
+python3 tests/e2e/run_price_screens.py 'WEB-04[reconnect]' --evidence docs/verification/flow-live/reconnect-1 --report docs/verification/flow-live/reconnect-1.json
+macOS-27.3-arm64-arm-64bit
+arm64
+6810afd + fiyat testleri ve panel uyarıları çalışma kümesi
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/flow-live/reconnect-1.log
+Beklenen: WEB-04[reconnect] ekran doğrulamaları
+Geçti 0 14.604 sn
+WEB-04[reconnect] | Beklenen: Ağ kesilince son veri korunur, dönüşte yeni yayın okunur
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Şube 1 kur teslimi çıkış = 0
+Şube 1 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+ASP.NET Core: Production Kestrel; fiyat deposu: PostgreSQL; sağlayıcı verisi: sentetik.
+WEB-04[reconnect] | Playwright 1.65.1 | Chromium 159.0.8154.6
+Vitrin: çevrimdışı CHECKING, freshUntil farkı -16 ms, yayın 1
+TV: çevrimdışı CHECKING, freshUntil farkı -13 ms, yayın 1
+PostgreSQL operatör komutu (rate) = {"status":"published","ruleVersion":1,"publicationVersion":2}
+TV: çevrimiçi REST sonrası 30.3 ms {
+  amount: '6060.00',
+  version: '2',
+  status: 'FRESH',
+  observed: '2026-12-26T08:30:14.772+00:00'
+}
+Vitrin: çevrimiçi REST sonrası 33.3 ms {
+  amount: '6060.00',
+  version: '2',
+  status: 'FRESH',
+  observed: '2026-12-26T08:30:14.772+00:00'
+}
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:56557
+- Network:       http://127.0.0.1:56557
+✓ Ready in 85ms
+✓ Running next.config took 5ms
+WEB-04[reconnect] | Geçti
+

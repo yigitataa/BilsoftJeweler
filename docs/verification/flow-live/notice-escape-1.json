@@ -1,0 +1,8 @@
+{
+  "name": "P03-RATE[stale]",
+  "expected": "Eski yayın CHECKING kalır. Taze kur uyarısı ile makas yazımı 422 döner.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 6.807,
+  "attachments": []
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "./panel-notice";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GoldBackground } from "./gold-background";
 import { PanelBrandMark } from "./panel-brand";
@@ -65,15 +66,15 @@ export function PanelSignIn(props: SignInProps) {
           <p className={styles.intro} role="status">Oturum denetleniyor…</p>
         ) : state === "error" ? (
           <>
-            <p className={styles.intro} role="alert">Oturum hizmetine ulaşılamadı.</p>
+            <PanelNotice className={styles.intro} role="alert" action={{ label: "Bağlantıyı yeniden dene", run: props.onRetry }}>Oturum hizmetine ulaşılamadı.</PanelNotice>
             <button className={styles.signIn} type="button" onClick={props.onRetry}>Tekrar dene</button>
           </>
         ) : (
           <>
             {(expired || message) && (
-              <p className={styles.intro} role={expired || loginError ? "alert" : undefined}>
+              <PanelNotice className={styles.intro} guidance={expired ? "Giriş yapıp çalıştığınız şubeyi yeniden seçin." : "Giriş bilgilerinizi kontrol edin. Sorun sürerse şube yöneticinizle görüşün."} role={expired || loginError ? "alert" : undefined}>
                 {expired ? "Oturumunuz sona erdi. Devam etmek için yeniden giriş yapın." : message}
-              </p>
+              </PanelNotice>
             )}
             {needsCredentials ? (
               <form className={styles.credentials} action={props.href} method="post" onSubmit={beginSubmit}>

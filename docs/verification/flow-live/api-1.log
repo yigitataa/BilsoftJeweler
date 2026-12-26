@@ -1,0 +1,141 @@
+env DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE=false DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll --api
+macOS-27.3-arm64-arm-64bit
+arm64
+6810afd + fiyat testleri ve panel uyarıları çalışma kümesi
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/flow-live/api-1.log
+Beklenen: HTTP 200,404,89/90/91s ve eksik kaynak
+Geçti 0 1.584 sn
+API-01[demo] — HTTP 200, sözleşme alanları, 5050.00 → 5100.00 ve sürüm 1 → 2
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:00:00+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":"5050.00","unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"FRESH","publicationVersion":1,"observedAt":"2026-11-26T09:00:00+00:00","receivedAt":"2026-11-26T09:00:00+00:00","freshUntil":"2026-11-26T09:01:30+00:00"}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:00:00+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+amount = "5050.00"
+status = "FRESH"
+publicationVersion = 1
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:00:00+00:00"
+receivedAt.offset = "00:00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+freshUntil.offset = "00:00:00"
+spread accepted = true
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:00:01+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":"5100.00","unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"FRESH","publicationVersion":2,"observedAt":"2026-11-26T09:00:00+00:00","receivedAt":"2026-11-26T09:00:00+00:00","freshUntil":"2026-11-26T09:01:30+00:00"}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:00:01+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+updated.amount = "5100.00"
+updated.publicationVersion = 2
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:00:00+00:00"
+receivedAt.offset = "00:00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+freshUntil.offset = "00:00:00"
+API-01[demo] Geçti (382,35 ms)
+API-01[unknown] — Bilinmeyen şube HTTP 404
+HTTP status = 404
+API-01[unknown] Geçti (232,08 ms)
+API-02[89s] — HTTP 200 ve FRESH
+accepted = true
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:01:29+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":"5050.00","unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"FRESH","publicationVersion":1,"observedAt":"2026-11-26T09:00:00+00:00","receivedAt":"2026-11-26T09:01:29+00:00","freshUntil":"2026-11-26T09:01:30+00:00"}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:01:29+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+status = "FRESH"
+amount = "5050.00"
+publicationVersion = 1
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:01:29+00:00"
+receivedAt.offset = "00:00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+freshUntil.offset = "00:00:00"
+API-02[89s] Geçti (228,46 ms)
+API-02[90s] — HTTP 200 ve STALE
+accepted = true
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:01:30+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":"5050.00","unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"STALE","publicationVersion":1,"observedAt":"2026-11-26T09:00:00+00:00","receivedAt":"2026-11-26T09:01:30+00:00","freshUntil":"2026-11-26T09:01:30+00:00"}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:01:30+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+status = "STALE"
+amount = "5050.00"
+publicationVersion = 1
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:01:30+00:00"
+receivedAt.offset = "00:00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+freshUntil.offset = "00:00:00"
+API-02[90s] Geçti (228,45 ms)
+API-02[91s] — HTTP 200 ve STALE
+accepted = true
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:01:31+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":"5050.00","unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"STALE","publicationVersion":1,"observedAt":"2026-11-26T09:00:00+00:00","receivedAt":"2026-11-26T09:01:31+00:00","freshUntil":"2026-11-26T09:01:30+00:00"}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:01:31+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+status = "STALE"
+amount = "5050.00"
+publicationVersion = 1
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:01:31+00:00"
+receivedAt.offset = "00:00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+freshUntil.offset = "00:00:00"
+API-02[91s] Geçti (242,86 ms)
+API-02[no-source] — HTTP 200, UNAVAILABLE ve JSON null alanlar
+HTTP status = 200
+content type = "application/json"
+{"serverTime":"2026-11-26T09:00:00+00:00","prices":[{"symbol":"XAU_FINE_GRAM","amount":null,"unit":"TRY_PER_FINE_GRAM","direction":"SELL","status":"UNAVAILABLE","publicationVersion":null,"observedAt":null,"receivedAt":null,"freshUntil":null}]}
+response fields = "prices,serverTime"
+serverTime = "2026-11-26T09:00:00+00:00"
+serverTime.offset = "00:00:00"
+price count = 1
+price fields = "amount,direction,freshUntil,observedAt,publicationVersion,receivedAt,status,symbol,unit"
+symbol = "XAU_FINE_GRAM"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+status = "UNAVAILABLE"
+amount = 7
+publicationVersion = 7
+observedAt = 7
+receivedAt = 7
+freshUntil = 7
+API-02[no-source] Geçti (233,56 ms)
+

@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { freshnessLabels } from "../../price-display/price-presentation";
@@ -131,7 +132,8 @@ export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
   return <form aria-label="Has gram borcu kapama" onSubmit={(event) => void submit(event)}>
     <fieldset disabled={disabled || busy || loading} className={formStyles.fields}>
       <legend>Has gram borcu kapama</legend>
-      {notice && <p role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.message}</p>}
+      {notice && <PanelNotice guidance="Kaynak borcu, kapama yöntemini ve kalan has gram miktarını kontrol edin."
+        role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.message}</PanelNotice>}
       {sources.length ? <>
         <div className={formStyles.field}><label htmlFor="fine-source">Kaynak has gram borcu</label><select id="fine-source" name="source" required value={selectedSource?.sourceId ?? ""} onChange={event => setSourceId(event.target.value)}>
           {sources.map((source) => <option key={source.sourceId} value={source.sourceId}>
@@ -142,7 +144,7 @@ export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
           <option value="cash">TL karşılığıyla ödeme</option>
           {gold?.permissions.canWithdraw && <option value="gold">Fiziksel altınla ödeme</option>}
         </select></div>
-        <label>Kapatılacak has gram<input name="grams" required inputMode="decimal" value={gramsInput} onChange={event => setGramsInput(event.target.value)} /></label>
+        <label>Kapatılacak has gram<input id="fine-grams" name="grams" required inputMode="decimal" value={gramsInput} onChange={event => setGramsInput(event.target.value)} /></label>
         <div className={formStyles.settlementSummary} aria-live="polite">
         {selectedSource && <p>Açık borç <strong>{decimalText(selectedSource.balance, "has g")}</strong></p>}
         {method === "cash" ? <><p>{rate?.status === "FRESH" && rate.amount && rate.observedAt
@@ -158,8 +160,12 @@ export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
             </option>)}
           </select>{lot && <p>Seçili partide kullanılabilir <strong>{decimalText(lot.remainingFineGrams, "has g")}</strong></p>}</div>
             : <Link href="/panel/altin">Altın kasasında kullanılabilir parti yok</Link>}
-        {overDue && <p className={styles.error}>Miktar açık has gram borcunu aşıyor.</p>}
-        {overLot && method === "gold" && <p className={styles.error}>Miktar seçili partideki kullanılabilir has gramı aşıyor.</p>}
+        {overDue && <PanelNotice className={styles.error} role="alert"
+          guidance={`En fazla ${decimalText(selectedSource.balance, "has g")} girin.`}
+          action={{ label: "Miktarı düzelt", run: () => document.getElementById("fine-grams")?.focus() }}>Miktar açık has gram borcunu aşıyor.</PanelNotice>}
+        {overLot && method === "gold" && <PanelNotice className={styles.error} role="alert"
+          guidance={`Miktarı ${decimalText(lot.remainingFineGrams, "has g")} veya altına indirin ya da başka bir parti seçin.`}
+          action={{ label: "Parti seç", run: () => document.getElementById("fine-lot")?.focus() }}>Miktar seçili partideki kullanılabilir has gramı aşıyor.</PanelNotice>}
         </div>
         <button className={styles.primaryButton}
           disabled={method === "cash" ? rate?.status !== "FRESH" : !lots.length}>Has gram ödemesini kaydet</button>

@@ -1,0 +1,21 @@
+dotnet build tests -c Release --no-restore -m:1 -p:UseSharedCompilation=false
+macOS-27.3-arm64-arm-64bit
+arm64
+6810afd + fiyat testleri ve panel uyarıları çalışma kümesi
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/flow-live/build-local-1.log
+Beklenen: test derlemesi
+Geçti 0 1.909 sn
+/Users/yigitata/Desktop/BilsoftKuyumculuk/tests/Bilsoft.Kuyumculuk.PriceTests.csproj : warning NU1900: Paket güvenlik açığı verileri alınırken hata oluştu: https://api.nuget.org/v3/index.json kaynağı için hizmet dizini yüklenemiyor.
+/Users/yigitata/Desktop/BilsoftKuyumculuk/src/api/Bilsoft.Kuyumculuk.Api.csproj : warning NU1903: 'Microsoft.Bcl.Cryptography' 10.0.2 paketinde önem derecesi yüksek olan bilinen bir https://github.com/advisories/GHSA-jhxf-6qff-p2jg güvenlik açığı var
+  Bilsoft.Kuyumculuk.Api -> /Users/yigitata/Desktop/BilsoftKuyumculuk/src/api/bin/Release/net10.0/Bilsoft.Kuyumculuk.Api.dll
+  Bilsoft.Kuyumculuk.PriceTests -> /Users/yigitata/Desktop/BilsoftKuyumculuk/tests/bin/Release/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll
+
+Oluşturma başarılı oldu.
+
+/Users/yigitata/Desktop/BilsoftKuyumculuk/tests/Bilsoft.Kuyumculuk.PriceTests.csproj : warning NU1900: Paket güvenlik açığı verileri alınırken hata oluştu: https://api.nuget.org/v3/index.json kaynağı için hizmet dizini yüklenemiyor.
+/Users/yigitata/Desktop/BilsoftKuyumculuk/src/api/Bilsoft.Kuyumculuk.Api.csproj : warning NU1903: 'Microsoft.Bcl.Cryptography' 10.0.2 paketinde önem derecesi yüksek olan bilinen bir https://github.com/advisories/GHSA-jhxf-6qff-p2jg güvenlik açığı var
+    2 Uyarı
+    0 Hata
+
+Geçen Süre 00:00:01.60
+

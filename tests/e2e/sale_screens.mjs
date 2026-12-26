@@ -80,6 +80,8 @@ try {
   assert.equal(await refund.count(), 0);
   await barcode.press("Enter");
   await notice.getByText("Etiketteki barkod kodunu girin.").waitFor();
+  await page.getByRole("button", { name: "Barkod alanına git" }).click();
+  assert.equal(await page.evaluate(() => document.activeElement.id), "sale-barcode");
   await scan("BK-D999999");
   await notice.getByText(/barkodla eşleşen parça bulunamadı/).waitFor();
   await barcode.fill("");
@@ -119,7 +121,8 @@ try {
   const another = await check(await sendSale(), 409, "Yeni anahtarla aynı barkod");
   assert.equal(another.status, "piece_unavailable");
   await scan(code);
-  await piece.getByText("Bu parça satılmış.", { exact: true }).waitFor();
+  await notice.getByText("Bu parça satılmış.", { exact: true }).waitFor();
+  await notice.getByText("Stokta bulunan başka bir parçanın barkodunu okutun.").waitFor();
   assert.equal(await button("Satışı onayla").isDisabled(), true);
   await nav("Stok");
   await page.getByTestId("stock-total").getByText("0 parça", { exact: true }).waitFor();

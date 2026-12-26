@@ -1,0 +1,28 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-PRICES[1366x768]' --evidence docs/verification/flow-live/panel-2 --report docs/verification/flow-live/panel-2.json
+macOS-27.3-arm64-arm-64bit
+arm64
+6810afd + fiyat testleri ve panel uyarıları çalışma kümesi
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/flow-live/panel-2.log
+Beklenen: PANEL-PRICES[1366x768] ekran doğrulamaları
+Geçti 0 19.545 sn
+PANEL-PRICES[1366x768] | Beklenen: Özel şube API'siyle boş, taze ve eski yayın; ilk HTTP hatasında UNAVAILABLE
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve HTTPS OIDC sentetik.
+PANEL-PRICES[1366x768] | Playwright 1.65.1 | Chromium 159.0.8154.6
+PANEL-PRICES[1366x768]-unavailable.png | görünüm 1366×768 | belge 1366×1817
+Kayıp yayın telafisi 2209 ms. Tek ek özel GET, şube sürümü 2 oldu.
+PANEL-PRICES[1366x768]-fresh.png | görünüm 1366×768 | belge 1366×1821
+Kontrol mesajları durdu. REST 5 sn etkin.
+PANEL-PRICES[1366x768]-stale.png | görünüm 1366×768 | belge 1366×1821
+PANEL-PRICES[1366x768]-http-503.png | görünüm 1366×768 | belge 1366×889
+Yükleniyor → UNAVAILABLE → FRESH 5.050,00 TL / v1 / 2026-12-26T08:28:49.777+00:00 → aynı yayın CHECKING. İlk 503 sonrasında UNAVAILABLE, boş alanlar ve bağlantı açıklaması.
+Fiyat ekranında yalnız oturum ve fiyat okumaları gönderildi.
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:56551
+- Network:       http://127.0.0.1:56551
+✓ Ready in 81ms
+✓ Running next.config took 7ms
+PANEL-PRICES[1366x768] | Geçti
+

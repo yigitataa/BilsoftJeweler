@@ -1,3 +1,4 @@
+import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState } from "react";
 import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
@@ -108,7 +109,8 @@ export function TvEditor({ product, count, onClose }: {
           }} />
         </label>}
       </> : !error && <p>Yayın yükleniyor…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <PanelNotice guidance="Ürün kartındaki fotoğrafı ve TV yayın seçimini kontrol edin."
+        role="alert">{error}</PanelNotice>}
       <footer>
         <button type="button" className={panel.secondaryButton} disabled={busy} onClick={() => onClose()}>Vazgeç</button>
         <button type="button" className={panel.primaryButton} disabled={busy || !settings?.photos.length} onClick={save}>

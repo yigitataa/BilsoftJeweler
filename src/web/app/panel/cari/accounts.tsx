@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CustomerOrders } from "../atolye/customer-orders";
@@ -191,7 +192,8 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
   }
 
   if (!snapshot) return <div className={accountStyles.body}>
-    {feedback ? <><p role="alert" className={styles.error}>{feedback.text}</p>
+    {feedback ? <><PanelNotice guidance="Bağlantınızı kontrol edip Tekrar dene düğmesini kullanın."
+      role="alert" className={styles.error}>{feedback.text}</PanelNotice>
       <button className={styles.secondaryButton} onClick={() => {
         setFeedback(undefined);
         if (lifetime.current) void load(lifetime.current.signal);
@@ -205,9 +207,10 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
   const customer = party?.kind === "customer";
 
   return <div className={styles.stack}>
-    {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? styles.error : undefined}>
-      <span>{feedback.text}</span> {feedback.href && <Link className={styles.recordLink} href={feedback.href}>Parçayı stokta aç</Link>}
-    </p>}
+    {feedback && <PanelNotice guidance="Seçili cari kartı ve hareket geçmişini kontrol edin."
+      role={feedback.error ? "alert" : "status"} className={feedback.error ? styles.error : undefined}>
+      {feedback.text} {feedback.href && <Link className={styles.recordLink} href={feedback.href}>Parçayı stokta aç</Link>}
+    </PanelNotice>}
     <div className={accountStyles.forms}>
       {permissions.canManageAccounts && <section className={styles.surface} aria-labelledby="new-party">
         <header className={styles.sectionBar}><h2 id="new-party">Yeni cari kart</h2></header>
@@ -276,7 +279,8 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
         {statement && <div className={styles.stack}>
           <h3 className={accountStyles.partyTitle}>{statement.party.name} <small>{partyNames[statement.party.kind]}</small></h3>
           {focusedEntry && statement.party.id === initialParty && !statement.entries.some(({ id }) => id === focusedEntry) &&
-            <p role="alert" className={styles.error}>Cari hareket bu kartta bulunamadı.</p>}
+            <PanelNotice guidance="Seçili cari kartı ve hareket geçmişini kontrol edin."
+              role="alert" className={styles.error}>Cari hareket bu kartta bulunamadı.</PanelNotice>}
           {customer && permissions.canManageAccounts && <DocumentDisclosure key={statement.party.id} label="Müşteri belge bilgileri">
             <CustomerBilling id={statement.party.id} />
           </DocumentDisclosure>}
@@ -314,7 +318,8 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
             </table>
           </div>
           {purchase && party?.id === initialParty && !statement.purchases.some(({ id }) => id === purchase) &&
-            <p role="alert">Alım kaydı bu tedarikçide bulunamadı.</p>}
+            <PanelNotice guidance="Alım belgesindeki tedarikçiyi seçip hareket listesini yeniden açın."
+              role="alert">Alım kaydı bu tedarikçide bulunamadı.</PanelNotice>}
           {statement.purchases.length > 0 && <div className={`${styles.tableArea} ${accountStyles.tableScroll}`} role="region" aria-label="Tedarikçi alımları tablosu" tabIndex={0}>
             <table className={styles.table} aria-label="Tedarikçi alımları">
               <thead><tr><th>Barkod</th><th>Alım referansı</th><th>Alış maliyeti</th><th>Alımda nakit</th></tr></thead>

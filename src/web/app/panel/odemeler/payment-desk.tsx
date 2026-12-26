@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { freshnessLabels } from "../../price-display/price-presentation";
@@ -106,7 +107,9 @@ function Desk({ focusId }: { focusId?: string }) {
 
   function feedback(kind?: "currency" | "pos-rules") {
     return notice && notice.kind === kind &&
-      <p role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.text}</p>;
+      <PanelNotice guidance={kind === "pos-rules" ? "Bankayı ve taksit aralığını mevcut kurallarla karşılaştırın." :
+        "Döviz kasasını yenileyip son hareketleri kontrol edin. Kayıt oluşmuşsa tekrar göndermeyin."}
+        role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.text}</PanelNotice>;
   }
 
   return <div className={styles.stack}>
@@ -141,7 +144,11 @@ function Desk({ focusId }: { focusId?: string }) {
                   <div><dt>Kaynak</dt><dd>{rate.source ?? "Şube kuru"}</dd></div>
                   <div><dt>Kur zamanı</dt><dd><time dateTime={rate.observedAt}>{paymentDate.format(new Date(rate.observedAt))}</time></dd></div>
                 </dl>
-                : <p className={payment.warning}>{rate ? freshnessLabels[rate.status] : paymentError(new Error("rate_unavailable"))}</p>}</div>
+                : <PanelNotice key={unit + direction} className={payment.warning}
+                    guidance="Kuru yenileyin. Alış veya satış tutarı göründüğünde miktarı kontrol edip işlemi kaydedin."
+                    action={{ label: "Kuru yenile", run: () => {
+                      if (controller.current) void load(controller.current.signal);
+                    } }} role="alert">{rate ? freshnessLabels[rate.status] : paymentError(new Error("rate_unavailable"))}</PanelNotice>}</div>
               <button className={styles.primaryButton} aria-describedby="fx-rate" disabled={rate?.status !== "FRESH"}>Döviz işlemini kaydet</button>
               {feedback("currency")}
             </fieldset>

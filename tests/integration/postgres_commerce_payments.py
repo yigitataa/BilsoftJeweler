@@ -22,6 +22,7 @@ CASES = {
     "T13-FX[50EUR@37,20EUR@38]": "50 EUR alış ve 20 EUR satış. Bakiye 30 EUR, TL değişimi -1090.",
     "T13-FX[invalid-rate]": "Geçersiz kur 400 ve yazım yok.",
     "T13-FX[missing]": "Eksik yönlü kur 409 ve yazım yok.",
+    "T13-FX[90s]": "90 saniyelik kur 409 rate_stale ve yazım yok.",
     "T13-FX[stale]": "120 saniyelik kur 409 ve yazım yok.",
     "T13-FX[sell-insufficient]": "Yetersiz döviz 409 ve TL hareketi yok.",
     "T13-FX[buy-insufficient]": "Yetersiz TL 409 ve döviz hareketi yok.",
@@ -31,6 +32,7 @@ CASES = {
     "T13-SALE[25USD@34,1650TRY]": "2500 TL sepet iki ödeme, 25 USD ve 1650 TL alır. Kur değişse de iade özgün tutarı kullanır.",
     "T13-SALE[overpayment]": "2500.01 TL ödeme 2500 TL sepete alınmaz.",
     "T13-SALE[credit]": "Veresiye açıkça onaylanır. Tahsilat ile kalan borç, özgün karma ödeme ile birlikte iade edilir.",
+    "T13-SALE[expiry]": "Önizleme sonrası 90 saniyeyi dolduran kur satışta 409 ve yazım yok.",
     "T13-SALE[rate-change]": "Onaydan önce kur değişirse yeni önizleme gerekir.",
     "T13-SALE[rollback]": "İkinci ödeme satırındaki PostgreSQL hatası satış, stok ve tüm hareketleri geri alır.",
     "T13-REFUND[insufficient-currency]": "Döviz kalmadıysa karma iade hiçbir hareket oluşturmadan 409 döner.",
@@ -89,6 +91,7 @@ def fx(db, api, case):
     negative = {
         "invalid-rate": ("invalid_payment", 400, exchange(rate="-1")),
         "missing": ("rate_unavailable", 409, exchange()),
+        "90s": ("rate_stale", 409, exchange()),
         "stale": ("rate_stale", 409, exchange()),
         "sell-insufficient": ("insufficient_currency", 409, exchange(direction="sell", rate="35.00")),
         "buy-insufficient": ("insufficient_cash", 409, exchange(quantity="1000")),
@@ -96,7 +99,7 @@ def fx(db, api, case):
     }
     day = start(api, "5000")
     if case != "missing":
-        rates(db, 120 if case == "stale" else 1)
+        rates(db, {"stale": 120, "90s": 90}.get(case, 1))
     if case in negative:
         status, code, data = negative[case]
         if case == "closed":
@@ -176,6 +179,11 @@ def mixed(db, api, mode):
               sale_quote(api, tenders, credit=True, status=409)["status"])
     data, _ = sale_input(api, tenders, customer=customer, credit=customer is not None)
     before = counts(db)
+    if mode == "expiry":
+        rates(db, 90)
+        equal("Süresi dolan kur", "rate_stale", sales(api, status=409, data=data)["status"])
+        equal("Satış, stok ve ödeme kayıtları aynı", before, counts(db))
+        return
     if mode == "rate-change":
         rates(db, usd="33.00")
         equal("Eski önizleme reddedildi", "payment_quote_changed", sales(api, status=409, data=data)["status"])

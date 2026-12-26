@@ -1,0 +1,11 @@
+{
+  "name": "WEB-03",
+  "expected": "Ağ kesikken 90 sn eşiğinde son veriyle CHECKING",
+  "status": "Kaldı",
+  "exitCode": 1,
+  "durationSeconds": 20.341,
+  "attachments": [
+    "web03-1/trace-16x9.zip",
+    "web03-1/trace-9x16.zip"
+  ]
+}

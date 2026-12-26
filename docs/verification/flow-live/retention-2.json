@@ -1,0 +1,12 @@
+{
+  "name": "WEB-GOLD[retention]",
+  "expected": "Geçersiz yanıtlar son yayını korur, çekim sınırına ulaşılır ve ekranlar CHECKING olur",
+  "status": "Kaldı",
+  "exitCode": 1,
+  "durationSeconds": 54.314,
+  "attachments": [
+    "retention-2/WEB-GOLD[retention]-16x9.png",
+    "retention-2/trace-16x9.zip",
+    "retention-2/trace-9x16.zip"
+  ]
+}

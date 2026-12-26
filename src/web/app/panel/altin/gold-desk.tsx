@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { AccountParty } from "../cari/accounts";
@@ -267,7 +268,8 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
   }
 
   if (!snapshot) return <div className={styles.stack}>
-    {notice ? <><p className={styles.error} role="alert">{notice.message}</p>
+    {notice ? <><PanelNotice guidance="Bağlantınızı kontrol edip Tekrar dene düğmesini kullanın."
+      className={styles.error} role="alert">{notice.message}</PanelNotice>
       <button className={styles.secondaryButton} onClick={refresh}>Tekrar dene</button></> : <p role="status">Altın kasası yükleniyor…</p>}
   </div>;
 
@@ -276,7 +278,8 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
   const canIntake = permissions.canBuy || permissions.canExchange;
 
   return <div className={styles.stack}>
-    {notice && <p className={notice.error ? styles.error : undefined} role={notice.error ? "alert" : "status"}>{notice.message}</p>}
+    {notice && <PanelNotice guidance="İşlem geçmişinde parçanın son durumuna bakın. Kayıt varsa aynı işlemi yeniden göndermeyin."
+      className={notice.error ? styles.error : undefined} role={notice.error ? "alert" : "status"}>{notice.message}</PanelNotice>}
     <section className={styles.surface} aria-labelledby="gold-balance">
       <header className={styles.sectionBar}><h2 id="gold-balance">Altın kasası</h2></header>
       <dl className={`${layout.summary} ${layout.body}`}>
@@ -290,7 +293,7 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
       {canIntake && <section className={styles.surface} aria-labelledby="gold-intake">
         <header className={styles.sectionBar}><h2 id="gold-intake">Alım ve takas</h2></header>
         <div className={layout.body}>
-          {!snapshot.pricePerFineGram && <p className={styles.error}>{errors.purchase_price_unavailable}</p>}
+          {!snapshot.pricePerFineGram && <PanelNotice className={styles.error} role="alert">{errors.purchase_price_unavailable} <Link href="/panel/fiyatlar">Fiyatları aç</Link></PanelNotice>}
           {!customers.length && <p>Cari Hesaplar’dan müşteri kartı ekleyin veya müşteri listesini yenileyin.{" "}
             <button className={styles.secondaryButton} type="button" disabled={busy} onClick={refresh}>Müşterileri yenile</button></p>}
           <div className={layout.field}><label htmlFor="gold-operation">İşlem türü</label>
@@ -374,7 +377,8 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
                 <div><dt>Kapatılan cari borç</dt><dd>{decimalText(trade.exit.dueReversed ?? "0.00", "TL")}</dd></div>
               </>}
             </dl>
-            {trade.exit?.kind === "withdrawn" && <p className={styles.error} role="alert">{errors.scrap_unavailable}</p>}
+            {trade.exit?.kind === "withdrawn" && <PanelNotice guidance="İşlem geçmişinde parçanın son durumuna bakın. Kayıt varsa aynı işlemi yeniden göndermeyin."
+              className={styles.error} role="alert">{errors.scrap_unavailable}</PanelNotice>}
             {trade.exit?.kind === "reversed" && <p role="status">Takas iadesi kaydedildi.</p>}
             {trade.reversal && (trade.productReturnable ? <>
               <p>Hurda partisi elde. İade onayında müşteriye hurda çıkışı kaydedilir.</p>
@@ -383,7 +387,8 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
                 Barkodlu ürünü müşteriden fiziksel olarak teslim aldım.</label>
               <button className={styles.primaryButton} disabled={busy || !confirmedProduct}
                 onClick={reverse}>Takas iadesini onayla</button>
-            </> : <p className={styles.error} role="alert">{errors.piece_unavailable}</p>)}
+            </> : <PanelNotice guidance="İşlem geçmişinde parçanın son durumuna bakın. Kayıt varsa aynı işlemi yeniden göndermeyin."
+              className={styles.error} role="alert">{errors.piece_unavailable}</PanelNotice>)}
           </>}
         </div>
       </section>}

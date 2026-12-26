@@ -1,3 +1,4 @@
+import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   groupPrices, sourceNames, unitNames, type Direction, type MarketPrice, type PrivateMarket,
@@ -164,8 +165,9 @@ export function MarketManagement({ rows, management, endpoint, refresh }: {
           </div>
         </form>
       )}
-      {feedback && <p className={feedback.error ? styles.error : styles.hint}
-        role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
+      {feedback && <PanelNotice guidance="Kur kalemlerinden ilgili ürünü seçip alış ve satış yönünü kontrol edin."
+        className={feedback.error ? styles.error : styles.hint}
+        role={feedback.error ? "alert" : "status"}>{feedback.text}</PanelNotice>}
     </section>
   );
 }

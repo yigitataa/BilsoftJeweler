@@ -1,0 +1,15 @@
+{
+  "name": "WEB-FLOW",
+  "expected": "Eski yanıt WAITING, güncel yanıtın PostgreSQL yazımı gecikince STALE, iyileşince FRESH",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 27.774,
+  "attachments": [
+    "flow-2/flow-FRESH-16x9.png",
+    "flow-2/flow-FRESH-9x16.png",
+    "flow-2/flow-STALE-16x9.png",
+    "flow-2/flow-STALE-9x16.png",
+    "flow-2/flow-WAITING-16x9.png",
+    "flow-2/flow-WAITING-9x16.png"
+  ]
+}

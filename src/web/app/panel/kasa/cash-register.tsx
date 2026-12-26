@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePanelBranch } from "../panel-session";
@@ -278,8 +279,9 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
     return (
       <section className={`${panel.surface} ${styles.state}`} aria-label="Kasa durumu">
         {loadState === "loading" ? <p role="status">Kasa yükleniyor…</p> :
-          <p role="alert">{loadState === "denied" ? (dayId ? "Kasa kaydı bu şubede bulunamadı." :
-            "Bu şubenin kasa kayıtlarına erişiminiz yok.") : "Kasa hizmetine ulaşılamadı."}</p>}
+          <PanelNotice role="alert"
+            guidance={loadState === "denied" ? "Doğru şubede olduğunuzu kontrol edin. Gerekirse yöneticinizden erişim isteyin." : "Bağlantınızı kontrol edip Tekrar dene düğmesini kullanın."}>{loadState === "denied" ? (dayId ? "Kasa kaydı bu şubede bulunamadı." :
+            "Bu şubenin kasa kayıtlarına erişiminiz yok.") : "Kasa hizmetine ulaşılamadı."}</PanelNotice>}
         {dayId && <Link className={panel.recordLink} href="/panel/kasa">Bugünün kasası</Link>}
         {loadState === "error" && <button className={panel.secondaryButton} type="button"
           onClick={() => { if (lifetime.current) void load(lifetime.current.signal, true); }}>Tekrar dene</button>}
@@ -326,9 +328,9 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
             if (lifetime.current) void load(lifetime.current.signal);
           }}>Yenile</button>
         </header>
-        {previous && day && <p className={`${styles.message} ${panel.error}`} role="status">
+        {previous && day && <PanelNotice className={`${styles.message} ${panel.error}`} role="alert">
           {localDate(day.businessDate)} tarihli kasa hâlâ açık. Bugünün kasasını açmadan önce bu günü kapatın.
-        </p>}
+        </PanelNotice>}
         {day ? (
           <p className={styles.message}>
             Açılış bakiyesi <strong>{money(day.openingAmount)}</strong>
@@ -346,8 +348,8 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
             {active === "reopen" ? "Yeniden açılıyor…" : "Kasayı yeniden aç"}
           </button>
         </div>}
-        {notice && <p className={`${styles.message} ${notice.error ? panel.error : ""}`}
-          role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+        {notice && <PanelNotice guidance="Kasa gününü ve son hareketleri kontrol edin. Kayıt oluşmuşsa tekrar göndermeyin." className={`${styles.message} ${notice.error ? panel.error : ""}`}
+          role={notice.error ? "alert" : "status"}>{notice.text}</PanelNotice>}
       </section>
 
       {day && (
@@ -385,9 +387,10 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
                     <label>Sayılan nakit (TL)<input value={count} inputMode="decimal" autoComplete="off" required maxLength={23}
                       aria-invalid={invalidCount} aria-describedby={invalidCount ? "cash-count-error" : undefined}
                       onChange={(event) => setCount(event.target.value)} /></label>
-                    {invalidCount && <p className={panel.error} id="cash-count-error" role="alert">
+                    {invalidCount && <PanelNotice className={panel.error} id="cash-count-error" role="alert"
+                      action={{ label: "Sayımı düzelt", run: () => document.querySelector<HTMLInputElement>('[aria-describedby="cash-count-error"]')?.focus() }}>
                       Sıfır veya daha büyük, en çok iki ondalıklı tutar girin.
-                    </p>}
+                    </PanelNotice>}
                     <button ref={closeButton} className={panel.primaryButton} type="submit" disabled={Boolean(active) || validCount === null}>Günü kapat</button>
                   </form>
                 </section>
@@ -396,7 +399,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
           )}
           <section className={panel.surface} aria-labelledby="movements-title">
             <header className={panel.sectionBar}><h2 id="movements-title">Kasa hareketleri</h2></header>
-            {movementId && !selectedMovement && <p className={styles.message} role="alert">Kasa hareketi bulunamadı.</p>}
+            {movementId && !selectedMovement && <PanelNotice className={styles.message} role="alert" guidance="İlgili kasa gününü açın ve hareket listesindeki referansı kontrol edin.">Kasa hareketi bulunamadı.</PanelNotice>}
             <div className={panel.tableArea} role="region" tabIndex={0} aria-labelledby="movements-title">
               <table className={panel.table} aria-labelledby="movements-title">
                 <thead><tr><th scope="col">Hareket / Gerekçe</th><th scope="col" className={panel.numeric}>Tutar</th>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { AccountParty } from "../cari/accounts";
@@ -306,14 +307,22 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
   const refundHasCard = details?.sale.payments?.some((line) => line.method === "card");
   const due = basket.length && customerId ? subtractCash(total, cashAmount.trim().replace(",", ".")) : null;
   const editingLocked = Boolean(active) || saleUncertain;
-  const noticeElement = notice && <p className={`${styles.error} ${saleStyles.notice}`} role="alert">
+  const noticeElement = notice && <PanelNotice
+    guidance={saleUncertain ? "Sonuç kesinleşene kadar sepeti değiştirmeyin." : notice.needsCash ? "Bugünün kasasını açtıktan sonra satış ekranına dönün." :
+      notice.action === "scan" ? "Etiketteki kodu kontrol edin. Parça sepette yoksa barkodu yeniden okutun." :
+      notice.action === "refund" || notice.action === "find" ? "Fişteki satış referansını kontrol edip satış detayını açın." :
+      "Ödeme tutarlarını ve sepet toplamını kontrol edin. Onaydan önce ödemeleri yeniden hesaplayın."}
+    action={!notice.needsCash && notice.action === "scan" ? {
+      label: "Barkod alanına git", run: () => barcodeInput.current?.focus()
+    } : undefined}
+    className={`${styles.error} ${saleStyles.notice}`} role="alert">
     {notice.text} {notice.needsCash && <Link className={styles.recordLink} href="/panel/kasa">Kasa ekranını aç</Link>}
-  </p>;
+  </PanelNotice>;
 
   if (!permissions) {
     return <section className={`${styles.surface} ${saleStyles.content}`} aria-label="Satış erişimi">
       {active || !notice ? <p role="status">Satış yetkileri yükleniyor…</p> : <>
-        <p className={styles.error} role="alert">{notice.text}</p>
+        <PanelNotice className={styles.error} role="alert" action={{ label: "Yetkileri yenile", run: load }}>{notice.text}</PanelNotice>
         <button className={styles.secondaryButton} type="button" onClick={load}>Tekrar dene</button>
       </>}
     </section>;
@@ -411,7 +420,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
                 onChange={(event) => setPosResult(event.target.value)}>
                 <option value="">POS sonucunu seçin</option><option value="approved">Onaylandı</option><option value="declined">Reddedildi</option>
               </select></div>}
-              {posResult === "declined" && <p className={styles.error} role="alert">POS ödemesi reddedildi. Ödeme bileşenini kontrol edin.</p>}
+              {posResult === "declined" && <PanelNotice className={styles.error} role="alert" guidance="POS cihazındaki sonucu kontrol edin. Tahsilat yapılmadıysa başka bir ödeme yöntemi seçin.">POS ödemesi reddedildi. Ödeme bileşenini kontrol edin.</PanelNotice>}
             </div>}
           </>}
           <dl className={`${styles.total} ${saleStyles.paymentTotal}`}><div><dt>Ödeme toplamı</dt>
@@ -448,9 +457,9 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
               <div><dt>Has gram</dt><dd>{decimalText(quote.fineGrams, "g")}</dd></div>
               <div><dt>Sabit satış fiyatı</dt><dd>{decimalText(quote.salePriceTry, "TL")}</dd></div>
             </dl>
-            {!quote.available && <p className={styles.error}>
+            {!quote.available && <PanelNotice guidance="Stokta bulunan başka bir parçanın barkodunu okutun." className={styles.error} role="alert">
               {quote.supplierReturned ? "Bu parça tedarikçiye iade edilmiş." : "Bu parça satılmış."}
-            </p>}
+            </PanelNotice>}
           </> : <p className={styles.hint}>{active === "scan" ? "Barkod aranıyor…" : "Henüz parça seçilmedi."}</p>}
         </div>
       </section>

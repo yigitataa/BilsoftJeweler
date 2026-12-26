@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { decimalText } from "../decimal-text";
@@ -61,9 +62,11 @@ export function OpeningDesk({ access }: { access: Access }) {
     });
   }
 
-  if (!access.canImport) return <p role="alert" className={panel.error}>Bu şubede açılış aktarımı için yetkiniz yok.</p>;
+  if (!access.canImport) return <PanelNotice guidance="İşletme yöneticisinden bu şube için açılış aktarımı yetkisi isteyin."
+    role="alert" className={panel.error}>Bu şubede açılış aktarımı için yetkiniz yok.</PanelNotice>;
   return <div className={panel.stack}>
-    {notice && <p role={notice.error ? "alert" : "status"} className={notice.error ? panel.error : undefined}>{notice.text}</p>}
+    {notice && <PanelNotice guidance="Aktarım önizlemesindeki hatalı satırları düzeltip dosyayı yeniden seçin."
+      role={notice.error ? "alert" : "status"} className={notice.error ? panel.error : undefined}>{notice.text}</PanelNotice>}
     <section className={panel.surface}>
       <header className={panel.sectionBar}><h2>CSV paketi</h2></header>
       <div className={styles.body}>

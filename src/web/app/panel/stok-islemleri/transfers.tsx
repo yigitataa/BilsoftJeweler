@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useEffect, useRef, useState } from "react";
 import { decimalText } from "../decimal-text";
 import panel from "../panel.module.css";
@@ -46,7 +47,8 @@ export function TransferDesk({ access, branch, initial }: { access: Access; bran
   const canReceive = access.canManageStock && !isSource && transfer?.status === "sent";
 
   return <div className={panel.stack}>
-    {notice && <p role={notice.error ? "alert" : "status"} className={notice.error ? panel.error : notice.warning ? styles.warning : undefined}>{notice.text}</p>}
+    {notice && <PanelNotice guidance="Kaynak ve hedef şubeyi, ardından parçanın transfer durumunu kontrol edin."
+      role={notice.error ? "alert" : "status"} className={notice.error ? panel.error : notice.warning ? styles.warning : undefined}>{notice.text}</PanelNotice>}
     {access.canManageStock && <section className={panel.surface}>
       <header className={panel.sectionBar}><h2>Yeni transfer taslağı</h2></header>
       <div className={styles.body}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -120,10 +121,12 @@ function ReportDesk({ filters, invalid, foreignBranch }: {
       </header>
       {report && state === "ready" ? <ReportContent report={report} branch={branch.id} /> :
         <section className={`${panel.surface} ${styles.message}`} aria-label="Rapor durumu">
-          {state === "loading" ? <p role="status">Rapor yükleniyor…</p> : <p role="alert" className={panel.error}>
+          {state === "loading" ? <p role="status">Rapor yükleniyor…</p> : <PanelNotice role="alert" className={panel.error}
+            guidance={state === "denied" ? "İşletme yöneticinizden rapor erişimi isteyin." : "Rapor dönemini seçin ve başlangıç tarihinin bitişten önce olduğunu doğrulayın."}
+            action={state === "error" ? { label: "Raporu yeniden yükle", run: () => setRevision(value => value + 1) } : undefined}>
             {state === "denied" ? "Bu şubenin raporuna erişiminiz yok." : state === "invalid" ?
               "Rapor filtreleri geçersiz. Dönemi ve tarihleri kontrol edin." : "Rapor yüklenemedi."}
-          </p>}
+          </PanelNotice>}
           {state === "error" && <button className={panel.secondaryButton} onClick={() => {
             setLoad({ state: "loading" });
             setRevision((value) => value + 1);

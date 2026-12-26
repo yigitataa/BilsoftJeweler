@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { createRequire } from "node:module";
 import { signIn } from "./panel_sign_in.mjs";
 
@@ -56,7 +58,30 @@ async function rejectRate(page, publicationStatus) {
   const noRate = page.waitForResponse((response) => response.url().endsWith(webRule(3)) && response.request().method() === "PUT");
   await write(page, "7");
   await code(await noRate, 422, "Taze kur yok");
-  await page.getByRole("alert").getByText(/Taze kur yok/).waitFor();
+  const warning = page.getByRole("alert").filter({ hasText: /Taze kur yok/ });
+  await warning.waitFor();
+  const evidence = process.env.WEB_EVIDENCE_DIR;
+  await mkdir(evidence, { recursive: true });
+  if (publicationStatus === "UNAVAILABLE") await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: join(evidence, "uyari.png"), animations: "disabled" });
+  const box = await warning.boundingBox();
+  assert.ok(box && box.y >= 0 && box.y < 100 && box.x + box.width <= page.viewportSize().width);
+  const checkPrice = page.getByRole("button", { name: "Satış kurunu kontrol et" });
+  const reload = page.waitForResponse(response => response.url().endsWith("/branches/3/market-prices") && response.ok());
+  await checkPrice.click();
+  await reload;
+  await warning.waitFor({ state: "hidden" });
+  assert.equal(await draft(page).inputValue(), "7");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "quote-title");
+  console.log("Kur yeniden okundu. Has Gram Altın bölümüne gidildi. Taslak %7 korundu.");
+  const repeat = page.waitForResponse(response => response.url().endsWith(webRule(3)) && response.request().method() === "PUT");
+  await write(page, "7");
+  await code(await repeat, 422, "İkinci denemede aynı kur uyarısı");
+  await warning.waitFor();
+  if (publicationStatus === "CHECKING") await page.keyboard.press("Escape");
+  else await page.getByRole("button", { name: "Uyarıyı kapat" }).click();
+  await warning.waitFor({ state: "hidden" });
+  console.log("Uyarı kapatıldı", page.viewportSize(), publicationStatus === "CHECKING" ? "Escape" : "çarpı");
   assert.equal(await draft(page).inputValue(), "7");
   await version(page, "1");
   console.log(`Şube yayını ${publicationStatus}. Makas %3/v1 ve taslak %7 korundu.`);
@@ -259,7 +284,7 @@ const cases = {
   },
 
   "P03-RATE[missing]": (page) => rejectRate(page, "UNAVAILABLE"),
-  "P03-RATE[stale]": (page) => rejectRate(page, "STALE"),
+  "P03-RATE[stale]": (page) => rejectRate(page, "CHECKING"),
 
   "P03-RATE[connection]": async (page) => {
     await signInAs(page, "A · Makas yöneticisi", ["demo", "demo-a-ek"]);

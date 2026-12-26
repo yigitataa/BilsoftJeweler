@@ -1,0 +1,8 @@
+{
+  "name": "WEB-GOLD[retention]",
+  "expected": "Geçersiz yanıtlar son yayını korur, 403 çekimi durdurur ve ekranlar CHECKING olur",
+  "status": "Kaldı",
+  "exitCode": 1,
+  "durationSeconds": 12.656,
+  "attachments": []
+}

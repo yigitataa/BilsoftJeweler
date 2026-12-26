@@ -1,0 +1,15 @@
+python3 tests/integration/postgres_commerce_payments.py 'T13-FX[90s]'
+macOS-27.3-arm64-arm-64bit
+arm64
+6810afd + fiyat testleri ve panel uyarıları çalışma kümesi
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/flow-live/pay90-1.log
+Beklenen: 409 rate_stale ve sıfır yazım
+Geçti 0 2.045 sn
+T13-FX[90s] | Beklenen: 90 saniyelik kur 409 rate_stale ve yazım yok.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+POST /api/v1/admin/branches/1/cash/open HTTP = 201
+POST /api/v1/admin/branches/1/payments/currency HTTP = 409
+Açıklayıcı sorun kodu = "rate_stale"
+Kalıcı kayıt sayıları = "0|0|0|0|0|0|0|0|0|0"
+T13-FX[90s] | Geçti
+

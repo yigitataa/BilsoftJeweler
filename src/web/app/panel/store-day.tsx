@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "./panel-notice";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { decimalText } from "./decimal-text";
@@ -69,8 +70,10 @@ export function StoreDay() {
     {load.state === "ready" ? <DaySnapshot snapshot={load.snapshot} branch={branch.id} refresh={refresh} /> :
       <section className={`${panel.surface} ${styles.state}`} aria-label="Özet durumu">
         {load.state === "loading" ? <p role="status">Mağaza özeti yükleniyor…</p> :
-          <p className={panel.error} role="alert">{load.state === "denied" ?
-            "Bu şubenin mağaza özetine erişiminiz yok." : "Mağaza özeti yüklenemedi."}</p>}
+          <PanelNotice className={panel.error} role="alert"
+            guidance={load.state === "denied" ? "Şube seçimini kontrol edin veya yöneticinizden özet erişimi isteyin." : undefined}
+            action={load.state === "error" ? { label: "Özeti yeniden yükle", run: refresh } : undefined}>{load.state === "denied" ?
+            "Bu şubenin mağaza özetine erişiminiz yok." : "Mağaza özeti yüklenemedi."}</PanelNotice>}
         {load.state === "error" && <button className={panel.secondaryButton} onClick={refresh}>Tekrar dene</button>}
       </section>}
   </>;

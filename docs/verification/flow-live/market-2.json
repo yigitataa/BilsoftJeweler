@@ -1,0 +1,11 @@
+{
+  "name": "PANEL-MARKET[1366x768]",
+  "expected": "Aynı TV ve vitrin satırları, şube seçimi, manuel giriş ve çevrimdışı süre sonu.",
+  "status": "Kaldı",
+  "exitCode": 1,
+  "durationSeconds": 13.947,
+  "attachments": [
+    "market-2/panel-trace.zip",
+    "market-2/public-trace.zip"
+  ]
+}

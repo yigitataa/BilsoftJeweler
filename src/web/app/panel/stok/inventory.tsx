@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
@@ -194,8 +195,9 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
     return (
       <section className={`${panel.surface} ${styles.state}`} aria-label="Stok durumu">
         {loadState === "loading" ? <p role="status">Stok yükleniyor…</p> :
-          <p role="alert">{loadState === "denied" ? "Bu şubenin stok bilgilerine erişiminiz yok." :
-            "Stok hizmetine ulaşılamadı."}</p>}
+          <PanelNotice role="alert"
+            guidance={loadState === "denied" ? "Doğru şubede olduğunuzu kontrol edin. Gerekirse yöneticinizden erişim isteyin." : "Bağlantınızı kontrol edip Tekrar dene düğmesini kullanın."}>{loadState === "denied" ? "Bu şubenin stok bilgilerine erişiminiz yok." :
+            "Stok hizmetine ulaşılamadı."}</PanelNotice>}
         {loadState === "error" && <button className={panel.secondaryButton} type="button"
           onClick={() => { if (lifetime.current) void load(lifetime.current.signal); }}>Tekrar dene</button>}
       </section>
@@ -224,7 +226,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
         {permissions.canWriteCatalog && <a className={panel.secondaryButton}
           href={`/tv/${encodeURIComponent(branch.slug)}`} target="_blank" rel="noopener">TV ekranını aç</a>}
       </nav>
-      {tv === null && <p className={styles.message} role="alert">TV yayın durumları alınamadı.</p>}
+      {tv === null && <PanelNotice className={styles.message} role="alert" guidance="Stok listesini yenileyin ve ürünün TV yayın seçimini kontrol edin.">TV yayın durumları alınamadı.</PanelNotice>}
       {editing && <TvEditor product={editing} count={counts.get(editing.id) ?? 0} onClose={enabled => {
         if (enabled !== undefined) {
           setTv(current => ({ ...current, [editing.id]: enabled }));
@@ -273,8 +275,8 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
             </button>
           </form>
         )}
-        {notice && <p className={`${styles.message} ${notice.error ? panel.error : ""}`}
-          role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+        {notice && <PanelNotice guidance="Parça kartındaki barkodu ve stok durumunu kontrol edin." className={`${styles.message} ${notice.error ? panel.error : ""}`}
+          role={notice.error ? "alert" : "status"}>{notice.text}</PanelNotice>}
         <div className={`${panel.tableArea} ${styles.tableScroll}`} role="region" tabIndex={0} aria-labelledby="cards-title">
           <table className={panel.table} aria-labelledby="cards-title">
             <thead><tr><th scope="col">Ürün / SKU</th><th scope="col">Kategori</th><th scope="col">Ayar / milyem</th>
@@ -320,9 +322,9 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
         </header>
         {active === "search" && <p className={styles.message} role="status">Barkod aranıyor…</p>}
         {searchMessage && <p className={styles.message} role="status">{searchMessage}</p>}
-        {linkedPiece && !visiblePieces.length && <p className={styles.message} role="alert">
+        {linkedPiece && !visiblePieces.length && <PanelNotice guidance="Liste filtrelerini temizleyip parçayı barkoduyla arayın." className={styles.message} role="alert">
           Bu şubede barkodla eşleşen parça bulunamadı.
-        </p>}
+        </PanelNotice>}
         <div className={`${panel.tableArea} ${styles.tableScroll}`} role="region" tabIndex={0} aria-labelledby="pieces-title">
           <table className={panel.table} aria-labelledby="pieces-title">
             <thead><tr><th scope="col">Ürün / Barkod</th><th scope="col" className={panel.numeric}>Fiziksel gram</th>

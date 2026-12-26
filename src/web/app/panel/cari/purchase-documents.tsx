@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelNotice } from "../panel-notice";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { DocumentDisclosure, IncomingDocument } from "../belgeler/e-documents";
@@ -162,7 +163,8 @@ export function PurchaseDocuments({ branch, suppliers, products, canWrite, initi
         {id && <button type="button" disabled={busy} className={panel.secondaryButton}
           onClick={() => void perform(`/${id}`)}>Belgeyi yenile</button>}
       </div>
-      {error && <p role="alert" className={panel.error}>{error}</p>}
+      {error && <PanelNotice guidance="Tedarikçi kartını ve alım belgesinin satırlarını kontrol edin."
+        role="alert" className={panel.error}>{error}</PanelNotice>}
       {notice && <p role="status">{notice}</p>}
       {document && <p>Belge durumu <strong>{statuses[document.status]}</strong></p>}
       {draft && <form className={panel.stack} aria-label="Alış taslağı" onSubmit={save}>
