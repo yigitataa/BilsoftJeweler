@@ -1,0 +1,12 @@
+{
+  "name": "PANEL-MARKET[1366x768]",
+  "expected": "Aynı TV ve vitrin satırları, şube seçimi, manuel giriş ve çevrimdışı süre sonu.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 19.575,
+  "attachments": [
+    "market-1/panel-mixed.png",
+    "market-1/tv-mixed.png",
+    "market-1/vitrin-mixed.png"
+  ]
+}

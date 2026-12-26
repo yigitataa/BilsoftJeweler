@@ -36,6 +36,10 @@ export function Prices({ hubUrl }: { hubUrl?: string }) {
   const refresh = () => setRevision((current) => current + 1);
   const status = publication?.status ?? "UNAVAILABLE";
   const loading = readStatus === "loading";
+  const missing = groupPrices(prices).flatMap(row => {
+    const sides = [row.buy?.status === "UNAVAILABLE" && "alış", row.sell?.status === "UNAVAILABLE" && "satış"].filter(Boolean);
+    return sides.length ? [row.name + " (" + sides.join(", ") + ")"] : [];
+  });
   const [lira, kurus] = publication?.amount?.split(".") ?? [];
 
   return (
@@ -79,6 +83,11 @@ export function Prices({ hubUrl }: { hubUrl?: string }) {
             </div>
             <div><dt>Kamu yayın adresi</dt><dd><code>{branch.slug}</code></dd></div>
           </dl>
+          {readStatus === "ready" && missing.length > 0 &&
+            <PanelNotice role="alert" guidance="Kur kalemlerinde ürünün kaynak bilgisini inceleyin. Güncel fiyat yayımlandığında listeyi yenileyin."
+              action={{ label: "Fiyatları yenile", run: refresh }}>
+              Fiyat alınamayan kalemler · {missing.join(", ")}
+            </PanelNotice>}
           {readStatus === "error" && <PanelNotice className={styles.error} role="alert"
             guidance="İnternet bağlantınızı kontrol edin. Güncel fiyat görünene kadar satış kurunu kullanmayın."
             action={{ label: "Fiyatları yenile", run: refresh }}>Şube fiyatlarına ulaşılamadı. Yeniden denenecek.</PanelNotice>}

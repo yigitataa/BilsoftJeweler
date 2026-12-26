@@ -55,6 +55,11 @@ async function rejectRate(page, publicationStatus) {
   await page.getByRole("combobox", { name: "Şube" }).selectOption("3");
   await spread(page, "%3");
   await shown(page.getByTestId("panel-price-status"), publicationStatus);
+  const missing = page.getByRole("alert").filter({ hasText: "Fiyat alınamayan kalemler" });
+  await missing.waitFor();
+  await page.keyboard.press("Escape");
+  await missing.waitFor({ state: "hidden" });
+  assert.equal(await page.getByText(/Fiyat alınamayan kalemler/).count(), 0);
   const noRate = page.waitForResponse((response) => response.url().endsWith(webRule(3)) && response.request().method() === "PUT");
   await write(page, "7");
   await code(await noRate, 422, "Taze kur yok");

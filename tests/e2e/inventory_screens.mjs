@@ -285,7 +285,11 @@ try {
     const searchInput = page.getByRole("searchbox", { name: "Barkod" });
     await searchInput.fill(code);
     await searchInput.press("Enter");
-    await page.getByText("Bu şubede barkodla eşleşen parça bulunamadı.").waitFor();
+    const missingBarcode = "Bu şubede barkodla eşleşen parça bulunamadı.";
+    await page.getByRole("alert").getByText(missingBarcode).waitFor();
+    await page.getByRole("button", { name: "Barkod alanına git" }).click();
+    assert.equal(await page.getByText(missingBarcode).count(), 0);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "stock-barcode");
     assert.equal(await page.getByRole("rowheader", { name: new RegExp(code) }).count(), 0);
     console.log("Ek şube geçişinde eski parça silindi; aynı kod ek şubede bulunmadı.");
   }

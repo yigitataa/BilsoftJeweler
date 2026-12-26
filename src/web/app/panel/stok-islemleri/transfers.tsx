@@ -48,7 +48,7 @@ export function TransferDesk({ access, branch, initial }: { access: Access; bran
 
   return <div className={panel.stack}>
     {notice && <PanelNotice guidance="Kaynak ve hedef şubeyi, ardından parçanın transfer durumunu kontrol edin."
-      role={notice.error ? "alert" : "status"} className={notice.error ? panel.error : notice.warning ? styles.warning : undefined}>{notice.text}</PanelNotice>}
+      occurrence={notice} role={notice.error || notice.warning ? "alert" : "status"} className={notice.error ? panel.error : notice.warning ? styles.warning : undefined}>{notice.text}</PanelNotice>}
     {access.canManageStock && <section className={panel.surface}>
       <header className={panel.sectionBar}><h2>Yeni transfer taslağı</h2></header>
       <div className={styles.body}>

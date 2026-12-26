@@ -1,0 +1,21 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-14[1366x768,import]' --evidence docs/verification/popup-only/import-1 --report docs/verification/popup-only/import-1.json
+macOS-27.3-arm64-arm-64bit
+arm64
+1e605f8 + popup-only
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/popup-only/import-1.log
+Beklenen: PANEL-14[1366x768,import] ekran doğrulamaları
+Geçti 0 4.828 sn
+PANEL-14[1366x768,import] | Beklenen: Normal Chrome yönetici ile dört CSV, yazımsız önizleme, açılış ve mükerrer paket.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve loopback HTTP OIDC sentetik.
+Chromium 159.0.8154.6 | Playwright 1.65.1
+Önizleme stok yazmadı. 2 parça ve 2.000,00 TL açılış kaydedildi. Aynı paket stok sayısını değiştirmedi.
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:59066
+- Network:       http://127.0.0.1:59066
+✓ Ready in 108ms
+✓ Running next.config took 6ms
+PANEL-14[1366x768,import] | Geçti
+

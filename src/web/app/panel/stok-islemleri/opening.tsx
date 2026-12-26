@@ -66,7 +66,7 @@ export function OpeningDesk({ access }: { access: Access }) {
     role="alert" className={panel.error}>Bu şubede açılış aktarımı için yetkiniz yok.</PanelNotice>;
   return <div className={panel.stack}>
     {notice && <PanelNotice guidance="Aktarım önizlemesindeki hatalı satırları düzeltip dosyayı yeniden seçin."
-      role={notice.error ? "alert" : "status"} className={notice.error ? panel.error : undefined}>{notice.text}</PanelNotice>}
+      occurrence={notice} role={notice.error ? "alert" : "status"} className={notice.error ? panel.error : undefined}>{notice.text}</PanelNotice>}
     <section className={panel.surface}>
       <header className={panel.sectionBar}><h2>CSV paketi</h2></header>
       <div className={styles.body}>
@@ -100,21 +100,22 @@ export function OpeningDesk({ access }: { access: Access }) {
         <details className={styles.record}><summary>Sütun eşleşmeleri</summary>
           <ul>{preview.columns.map(map => <li key={map.kind}>{kindLabel(map.kind)} · {map.fields.map(item => `${item.column}. sütun ${item.field}`).join(" · ")}</li>)}</ul>
         </details>
-        {invalidRows.length > 0 && !preview.packageId && <div className={styles.warning} id="opening-errors">
-          <p role="status">{invalidRows.length} satır kontrol gerektiriyor. Düzeltip dosyaları yeniden yükleyin.</p>
-          <ul className={styles.rowErrors}>
-            {invalidRows.slice(0, 3).map((row, index) => <li key={`${row.kind}/${row.line}/${index}`}>
-              {kindLabel(row.kind)}{row.line > 0 && ` · Satır ${row.line}`} · {row.problem ? messages[row.problem] : rowStatus[row.status]}
-            </li>)}
-            {invalidRows.length > 3 && <li>Diğer hatalar aktarım satırları tablosunda.</li>}
-          </ul>
-        </div>}
-        <div className={panel.tableArea} role="region" aria-label="Aktarım satırları tablosu" tabIndex={0}><table className={panel.table} aria-label="Aktarım satırları">
+        {invalidRows.length > 0 && !preview.packageId && <PanelNotice id="opening-errors" role="alert"
+          occurrence={preview}
+          guidance="Dosyada aşağıdaki satırları düzeltin. Yinelenen kayıtları kaldırıp dosyayı yeniden yükleyin."
+          steps={invalidRows.map(row => {
+            const location = row.line > 0 ? ` · Satır ${row.line}` : "";
+            return kindLabel(row.kind) + location + " · " + (row.problem ? messages[row.problem] : rowStatus[row.status]);
+          })}
+          action={{ label: "Aktarım satırlarına git", run: () => document.getElementById("opening-rows")?.focus() }}>
+          {invalidRows.length} satır kontrol gerektiriyor.
+        </PanelNotice>}
+        <div id="opening-rows" className={panel.tableArea} role="region" aria-label="Aktarım satırları tablosu" tabIndex={0}><table className={panel.table} aria-label="Aktarım satırları">
           <thead><tr><th>Dosya / satır</th><th>Kaynak / alanlar</th><th>Durum</th><th>Açıklama</th></tr></thead>
           <tbody>{preview.rows.map((row, index) => <tr key={`${row.kind}/${row.line}/${index}`}>
             <th scope="row">{kindLabel(row.kind)} {row.line || ""}</th>
             <td>{row.sourceKey}{row.values.length > 0 && <><br />{row.values.join(" · ")}</>}</td>
-            <td>{rowStatus[row.status]}</td><td className={row.problem ? panel.error : undefined}>{row.problem && messages[row.problem]}</td>
+            <td>{rowStatus[row.status]}</td><td>{row.problem && messages[row.problem]}</td>
           </tr>)}</tbody>
         </table></div>
         {preview.packageId ? <div className={styles.menu}><Link href="/panel/stok">Stoku aç</Link>

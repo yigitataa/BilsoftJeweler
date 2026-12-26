@@ -279,7 +279,7 @@ export function GoldDesk({ query }: { query: PanelQuery }) {
 
   return <div className={styles.stack}>
     {notice && <PanelNotice guidance="İşlem geçmişinde parçanın son durumuna bakın. Kayıt varsa aynı işlemi yeniden göndermeyin."
-      className={notice.error ? styles.error : undefined} role={notice.error ? "alert" : "status"}>{notice.message}</PanelNotice>}
+      className={notice.error ? styles.error : undefined} occurrence={notice} role={notice.error ? "alert" : "status"}>{notice.message}</PanelNotice>}
     <section className={styles.surface} aria-labelledby="gold-balance">
       <header className={styles.sectionBar}><h2 id="gold-balance">Altın kasası</h2></header>
       <dl className={`${layout.summary} ${layout.body}`}>

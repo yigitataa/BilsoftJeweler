@@ -133,7 +133,7 @@ export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
     <fieldset disabled={disabled || busy || loading} className={formStyles.fields}>
       <legend>Has gram borcu kapama</legend>
       {notice && <PanelNotice guidance="Kaynak borcu, kapama yöntemini ve kalan has gram miktarını kontrol edin."
-        role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.message}</PanelNotice>}
+        occurrence={notice} role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.message}</PanelNotice>}
       {sources.length ? <>
         <div className={formStyles.field}><label htmlFor="fine-source">Kaynak has gram borcu</label><select id="fine-source" name="source" required value={selectedSource?.sourceId ?? ""} onChange={event => setSourceId(event.target.value)}>
           {sources.map((source) => <option key={source.sourceId} value={source.sourceId}>

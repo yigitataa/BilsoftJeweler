@@ -123,7 +123,7 @@ function BranchDesk({ focus, initialConversion }: { focus?: string; initialConve
       <button className={styles.secondaryButton} type="button" disabled={busy} onClick={refresh}>Yenile</button>
     </div>
     {notice && <PanelNotice guidance="İş emrinin son durumunu ve seçilen parçayı kontrol edin."
-      role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : local.notice}>{notice.text}</PanelNotice>}
+      occurrence={notice} role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : local.notice}>{notice.text}</PanelNotice>}
     {!setup && !notice && <p role="status">Atölye kayıtları yükleniyor…</p>}
     {setup && permissions && <>
       {view === "conversion" ? permissions.canConvert && <section className={styles.surface}>

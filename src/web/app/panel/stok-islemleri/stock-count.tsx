@@ -67,7 +67,7 @@ export function StockCountDesk({ access, initial }: { access: Access; initial?: 
 
   return <div className={panel.stack}>
     {notice && <PanelNotice guidance="Sayım listesini fiilî stokla karşılaştırın. Farklı çıkan barkodları yeniden kontrol edin."
-      role={notice.error ? "alert" : "status"} className={notice.error ? panel.error : notice.warning ? styles.warning : undefined}>{notice.text}</PanelNotice>}
+      occurrence={notice} role={notice.error || notice.warning ? "alert" : "status"} className={notice.error ? panel.error : notice.warning ? styles.warning : undefined}>{notice.text}</PanelNotice>}
     <section className={panel.surface}>
       <header className={panel.sectionBar}><h2>Sayım oturumları</h2></header>
       <div className={styles.body}>

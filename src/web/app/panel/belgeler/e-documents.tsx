@@ -76,8 +76,12 @@ export function SaleDocument({ id, refunded }: { id: string; refunded: boolean }
     {doc && <>
       <p className={local.testLabel}>TEST BELGESİ · Sentetik sağlayıcı</p>
       <strong className={local.documentState} data-state={doc.state} role="status">{states[doc.state]}</strong>
-      {doc.errorCode && <PanelNotice guidance="Tekrar göndermeden önce belgenin son durumunu kontrol edin."
-        className={styles.error} role="alert">{providerErrors[doc.errorCode] ?? "Test sağlayıcısı hata bildirdi."}</PanelNotice>}
+      {(doc.errorCode || doc.state === "failed" || doc.state === "uncertain") &&
+        <PanelNotice occurrence={doc} role="alert"
+          guidance="Önce belgenin durumunu sorgulayın. Gönderim doğrulanırsa belgeyi tekrar göndermeyin."
+          action={view?.testEnabled && !busy ? { label: "Belge durumunu kontrol et", run: () => void perform("status") } : undefined}>
+          {doc.errorCode ? providerErrors[doc.errorCode] ?? "Test sağlayıcısı hata bildirdi." : states[doc.state]}
+        </PanelNotice>}
       {saleRefunded && doc.state === "sent" && <p>Satışın tam iadesi kaydedildi. Test belgesi iadesi işlenebilir.</p>}
       {view?.testEnabled && doc.state !== "cancelled" && doc.state !== "refunded" && <div className={local.actions}>
         {!saleRefunded && doc.state !== "sent" && <button className={styles.primaryButton} type="button" disabled={busy}

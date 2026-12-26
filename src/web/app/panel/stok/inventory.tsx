@@ -56,6 +56,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
   const labelTrigger = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState<Notice>();
   const [searchMessage, setSearchMessage] = useState("");
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const lifetime = useRef<AbortController | null>(null);
   const receiptAttempt = useRef<{ key: string; id: string } | null>(null);
   const base = `/api/panel/branches/${branch.id}/inventory`;
@@ -168,6 +169,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSearchAttempt(value => value + 1);
     const barcode = query.trim().toUpperCase();
     setLinkedPiece(undefined);
     setFound(undefined);
@@ -276,7 +278,7 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
           </form>
         )}
         {notice && <PanelNotice guidance="Parça kartındaki barkodu ve stok durumunu kontrol edin." className={`${styles.message} ${notice.error ? panel.error : ""}`}
-          role={notice.error ? "alert" : "status"}>{notice.text}</PanelNotice>}
+          occurrence={notice} role={notice.error ? "alert" : "status"}>{notice.text}</PanelNotice>}
         <div className={`${panel.tableArea} ${styles.tableScroll}`} role="region" tabIndex={0} aria-labelledby="cards-title">
           <table className={panel.table} aria-labelledby="cards-title">
             <thead><tr><th scope="col">Ürün / SKU</th><th scope="col">Kategori</th><th scope="col">Ayar / milyem</th>
@@ -321,7 +323,11 @@ function InventoryDesk({ barcode, newProduct }: { barcode?: string; newProduct: 
           </form>
         </header>
         {active === "search" && <p className={styles.message} role="status">Barkod aranıyor…</p>}
-        {searchMessage && <p className={styles.message} role="status">{searchMessage}</p>}
+        {searchMessage && <PanelNotice className={styles.message} role={found ? "status" : "alert"}
+          occurrence={searchAttempt} guidance="Etiketteki kodu ve seçili şubeyi kontrol edip barkodu yeniden okutun."
+          action={{ label: "Barkod alanına git", run: () => document.getElementById("stock-barcode")?.focus() }}>
+          {searchMessage}
+        </PanelNotice>}
         {linkedPiece && !visiblePieces.length && <PanelNotice guidance="Liste filtrelerini temizleyip parçayı barkoduyla arayın." className={styles.message} role="alert">
           Bu şubede barkodla eşleşen parça bulunamadı.
         </PanelNotice>}

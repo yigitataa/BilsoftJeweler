@@ -1,0 +1,26 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-CASH[1366x768]' --evidence docs/verification/popup-only/cash-2 --report docs/verification/popup-only/cash-2.json
+macOS-27.3-arm64-arm-64bit
+arm64
+1e605f8 + popup-only
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/popup-only/cash-2.log
+Beklenen: PANEL-CASH[1366x768] ekran doğrulamaları
+Geçti 0 6.386 sn
+PANEL-CASH[1366x768] | Beklenen: Kalıcı açılış, nakit hareketleri, ayrı POS, sayım farkı ve kapanış
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve HTTPS OIDC sentetik.
+PANEL-CASH[1366x768] · Chrome 159.0.8154.6 · Playwright 1.65.1
+Kapanış 2340,00 HTTP 409
+Kapanış 2340,00 HTTP 409
+Vazgeç ve Escape sonrası kasa açık kaldı ve odak Günü kapat düğmesine döndü.
+Kapanış 2340,00 HTTP 409
+Kasa 2000 + 500 − 150 = 2350, ayrı POS 300. 2340 ilk istekte açık, vazgeçince açık, ikinci onayla kapalı. Fark −10 TL, sonraki hareket 409.
+Salt okuma gün ve hareketleri gördü. B şubesinde kayıt yoktu. A’ya dönünce aynı günün kapanışı korundu.
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:58851
+- Network:       http://127.0.0.1:58851
+✓ Ready in 65ms
+✓ Running next.config took 4ms
+PANEL-CASH[1366x768] | Geçti
+

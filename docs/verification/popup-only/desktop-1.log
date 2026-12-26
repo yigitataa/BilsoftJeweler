@@ -1,0 +1,29 @@
+python3 tests/e2e/run_price_screens.py 'P03-RATE[stale]' --evidence docs/verification/popup-only/desktop-1 --report docs/verification/popup-only/desktop-1.json
+macOS-27.3-arm64-arm-64bit
+arm64
+1e605f8 + popup-only
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/popup-only/desktop-1.log
+Beklenen: P03-RATE[stale] ekran doğrulamaları
+Geçti 0 5.998 sn
+P03-RATE[stale] | Beklenen: Eski yayın CHECKING kalır. Taze kur uyarısı ile makas yazımı 422 döner.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Şube 3 kur teslimi çıkış = 0
+Şube 3 kur teslimi = {"publicationVersion": 1, "ruleVersion": 1, "status": "published"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve HTTPS OIDC sentetik.
+P03-RATE[stale] | Playwright 1.65.1 | Chromium 159.0.8154.6
+A · Makas yöneticisi şubeleri = demo, demo-a-ek
+Taze kur yok = HTTP 422
+Kur yeniden okundu. Has Gram Altın bölümüne gidildi. Taslak %7 korundu.
+İkinci denemede aynı kur uyarısı = HTTP 422
+Uyarı kapatıldı { width: 1366, height: 768 } Escape
+Şube yayını CHECKING. Makas %3/v1 ve taslak %7 korundu.
+Şube, kural, yayın, kur ve denetim satırları aynı = true
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:59102
+- Network:       http://127.0.0.1:59102
+✓ Ready in 119ms
+✓ Running next.config took 6ms
+P03-RATE[stale] | Geçti
+

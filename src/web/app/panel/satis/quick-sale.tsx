@@ -28,11 +28,28 @@ type Sale = {
 };
 type Refund = { id: string; saleId: string; amount: string; businessDate: string; cashDayId: string; cardMovementId?: string };
 type SaleDetails = { sale: Sale; refund: Refund | null; balance?: { due: string; refundableCash: string } };
-type Notice = { text: string; action: Action; needsCash?: boolean };
+type Notice = { text: string; action: Action; cashIssue?: CashIssue };
 type Action = "permissions" | "scan" | "sell" | "find" | "refund" | "preview" | "pos-rules";
 
 const dateText = (value: string) => value.split("-").reverse().join(".");
-const cashProblems = new Set(["cash_not_open", "cash_closed", "previous_day_open"]);
+const cashSteps = {
+  cash_closed: [
+    "Kasa ekranında şubeyi ve iş gününü kontrol edin.",
+    "Bugünün kasasında “Kasayı yeniden aç” seçeneğini kullanın. Seçenek yoksa açma ve kapatma yetkisi olan bir kullanıcıdan yardım isteyin.",
+    "Bu sekmeye dönün. Sepeti ve ödeme toplamını kontrol edip satışı yeniden onaylayın.",
+  ],
+  cash_not_open: [
+    "Kasa ekranında bugünün tarihini ve şubeyi kontrol edin.",
+    "Kasadaki nakdi sayın. Açılış bakiyesini girip “Kasayı aç” düğmesine basın.",
+    "Kasa açık göründüğünde bu sekmeye dönün ve satışı onaylayın.",
+  ],
+  previous_day_open: [
+    "Kasa ekranında açık kalan iş gününü kontrol edin.",
+    "Sayılan nakdi girip “Günü kapat” ile mutabakatı tamamlayın. Ardından bugünün kasasını açın.",
+    "Bu sekmeye dönün ve sepeti kontrol edip satışı yeniden onaylayın.",
+  ],
+};
+type CashIssue = keyof typeof cashSteps;
 const errorMessages: Record<string, string> = {
   ...paymentErrors,
   cash_not_open: "Bugünün açık kasası bulunamadı. Kasa ekranından açılışı kontrol edin.",
@@ -87,7 +104,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
     pending.current = true;
     setActive(action);
     setNotice(undefined);
-    const report = (text: string, needsCash = false) => setNotice({ text, action, needsCash });
+    const report = (text: string, cashIssue?: CashIssue) => setNotice({ text, action, cashIssue });
     function reportUnavailable() {
       if (action === "sell") setSaleUncertain(true);
       report(unavailable(action));
@@ -135,7 +152,7 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
           : "Bu şubede satış bulunamadı.");
       } else {
         report((Object.hasOwn(errorMessages, status) && errorMessages[status]) ||
-          (response.status === 400 ? "İşlem bilgilerini kontrol edin." : unavailable(action)), cashProblems.has(status));
+          (response.status === 400 ? "İşlem bilgilerini kontrol edin." : unavailable(action)), Object.hasOwn(cashSteps, status) ? status as CashIssue : undefined);
       }
     } catch {
       if (!signal.aborted) reportUnavailable();
@@ -307,16 +324,18 @@ function SaleDesk({ initialReference }: { initialReference?: string }) {
   const refundHasCard = details?.sale.payments?.some((line) => line.method === "card");
   const due = basket.length && customerId ? subtractCash(total, cashAmount.trim().replace(",", ".")) : null;
   const editingLocked = Boolean(active) || saleUncertain;
-  const noticeElement = notice && <PanelNotice
-    guidance={saleUncertain ? "Sonuç kesinleşene kadar sepeti değiştirmeyin." : notice.needsCash ? "Bugünün kasasını açtıktan sonra satış ekranına dönün." :
+  const noticeElement = notice && <PanelNotice occurrence={notice}
+    steps={notice.cashIssue && cashSteps[notice.cashIssue]}
+    destination={notice.cashIssue ? { href: "/panel/kasa", label: "Kasa ekranını aç" } : undefined}
+    guidance={saleUncertain ? "Sonuç kesinleşene kadar sepeti değiştirmeyin." : notice.cashIssue ? "Kasa ekranı yeni sekmede açılır. Sepetiniz bu sekmede kalır." :
       notice.action === "scan" ? "Etiketteki kodu kontrol edin. Parça sepette yoksa barkodu yeniden okutun." :
       notice.action === "refund" || notice.action === "find" ? "Fişteki satış referansını kontrol edip satış detayını açın." :
       "Ödeme tutarlarını ve sepet toplamını kontrol edin. Onaydan önce ödemeleri yeniden hesaplayın."}
-    action={!notice.needsCash && notice.action === "scan" ? {
+    action={!notice.cashIssue && notice.action === "scan" ? {
       label: "Barkod alanına git", run: () => barcodeInput.current?.focus()
     } : undefined}
-    className={`${styles.error} ${saleStyles.notice}`} role="alert">
-    {notice.text} {notice.needsCash && <Link className={styles.recordLink} href="/panel/kasa">Kasa ekranını aç</Link>}
+    role="alert">
+    {notice.text}
   </PanelNotice>;
 
   if (!permissions) {

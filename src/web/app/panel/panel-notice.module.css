@@ -5,16 +5,17 @@
   max-height: calc(100dvh - 2rem);
   z-index: 1000;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   gap: .75rem;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  pointer-events: none;
+  pointer-events: auto;
 }
 .stack:empty { display: none; }
 .popup {
   box-sizing: border-box;
+  flex: none;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
@@ -47,7 +48,12 @@
 }
 .popup .close:hover { background: #542925; }
 .body p.guidance { color: #f2c9be; font-size: .925rem; margin-top: .5rem; }
+.steps { margin: .75rem 0 0; padding-inline-start: 1.35rem; color: #f2c9be; font-size: .925rem; }
+.steps li + li { margin-top: .5rem; }
+.steps li::marker { color: #ffad9f; font-weight: 700; }
 .popup .action {
+  box-sizing: border-box;
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -349,7 +349,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
           </button>
         </div>}
         {notice && <PanelNotice guidance="Kasa gününü ve son hareketleri kontrol edin. Kayıt oluşmuşsa tekrar göndermeyin." className={`${styles.message} ${notice.error ? panel.error : ""}`}
-          role={notice.error ? "alert" : "status"}>{notice.text}</PanelNotice>}
+          occurrence={notice} role={notice.error ? "alert" : "status"}>{notice.text}</PanelNotice>}
       </section>
 
       {day && (
@@ -364,6 +364,15 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
               </dd></div>
             </dl>
           </section>
+          {difference !== null && difference !== zero && !showConfirmation &&
+            <PanelNotice role="alert" guidance={day.closedAt
+              ? "Kapanıştaki sayımı kasa hareketleriyle karşılaştırın. Farkın nedenini şube yöneticinizle kontrol edin."
+              : "Nakit parayı tekrar sayın ve son kasa hareketlerini kontrol edin. Kart tahsilatlarını nakit sayımına eklemeyin."}
+              action={!day.closedAt && permissions.canClose ? {
+                label: "Sayımı kontrol et", run: () => document.getElementById("cash-count")?.focus()
+              } : undefined}>
+              Sayılan nakit ile beklenen tutar arasında {formatCents(difference, true)} fark var.
+            </PanelNotice>}
           {!day.closedAt && ((permissions.canWriteMovement && !previous) || permissions.canClose) && (
             <div className={styles.actions}>
               {permissions.canWriteMovement && !previous && (
@@ -384,7 +393,7 @@ function CashDesk({ dayId, movementId }: { dayId?: string; movementId?: string }
                 <section className={panel.surface} aria-labelledby="close-title">
                   <header className={panel.sectionBar}><h2 id="close-title">Nakit sayımı</h2></header>
                   <form className={styles.form} aria-label="Kasa kapanışı" onSubmit={close}>
-                    <label>Sayılan nakit (TL)<input value={count} inputMode="decimal" autoComplete="off" required maxLength={23}
+                    <label>Sayılan nakit (TL)<input id="cash-count" value={count} inputMode="decimal" autoComplete="off" required maxLength={23}
                       aria-invalid={invalidCount} aria-describedby={invalidCount ? "cash-count-error" : undefined}
                       onChange={(event) => setCount(event.target.value)} /></label>
                     {invalidCount && <PanelNotice className={panel.error} id="cash-count-error" role="alert"

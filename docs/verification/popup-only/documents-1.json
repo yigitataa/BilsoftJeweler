@@ -1,0 +1,30 @@
+{
+  "name": "PANEL-11[1366x768]",
+  "expected": "Tek yönetici, satış fişi ve Chrome yazdırma çıktısı, test e-belgesi, tedarikçi fişi ve gelen belge bağlantısı.",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 9.088,
+  "attachments": [
+    "documents-1/cari-tahsilat-fisi-58mm.pdf",
+    "documents-1/cari-tahsilat-fisi-58mm.png",
+    "documents-1/cari-tahsilat-fisi-a4.pdf",
+    "documents-1/cari-tahsilat-fisi-a4.png",
+    "documents-1/cari-tahsilat-fisi.pdf",
+    "documents-1/cari-tahsilat-fisi.png",
+    "documents-1/gelen-belge.png",
+    "documents-1/gonderim-belirsiz.png",
+    "documents-1/satis-fisi-58mm.pdf",
+    "documents-1/satis-fisi-58mm.png",
+    "documents-1/satis-fisi-a4.pdf",
+    "documents-1/satis-fisi-a4.png",
+    "documents-1/satis-fisi.pdf",
+    "documents-1/satis-fisi.png",
+    "documents-1/tedarikci-odeme-fisi-58mm.pdf",
+    "documents-1/tedarikci-odeme-fisi-58mm.png",
+    "documents-1/tedarikci-odeme-fisi-a4.pdf",
+    "documents-1/tedarikci-odeme-fisi-a4.png",
+    "documents-1/tedarikci-odeme-fisi.pdf",
+    "documents-1/tedarikci-odeme-fisi.png",
+    "documents-1/test-belgesi.png"
+  ]
+}

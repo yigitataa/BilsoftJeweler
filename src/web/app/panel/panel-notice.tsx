@@ -32,11 +32,14 @@ export function PanelNotices({ children }: { children: ReactNode }) {
 }
 
 type NoticeProps = ComponentProps<"p"> & {
-  guidance?: string;
+  guidance?: ReactNode;
+  occurrence?: object | number;
+  steps?: string[];
+  destination?: { href: string; label: string };
   action?: { label: string; run: () => void };
 };
 
-export function PanelNotice({ children, role, guidance, action, ...props }: NoticeProps) {
+export function PanelNotice({ children, role, guidance, action, occurrence, steps, destination, ...props }: NoticeProps) {
   const target = useContext(NoticeTarget);
   const anchor = useRef<HTMLSpanElement>(null);
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
@@ -46,11 +49,11 @@ export function PanelNotice({ children, role, guidance, action, ...props }: Noti
   useEffect(() => {
     setDismissed(false);
     setDialog(anchor.current?.closest("dialog") ?? null);
-  }, [message, role]);
+  }, [message, role, occurrence]);
 
-  if (role !== "alert" || !target || dismissed) {
-    return <p {...props} role={dismissed && role === "alert" ? undefined : role}>{children}</p>;
-  }
+  if (role !== "alert") return <p {...props} role={role}>{children}</p>;
+  const marker = <span hidden ref={anchor} />;
+  if (!target || dismissed) return marker;
 
   const popup = <div className={styles.popup}>
     <svg className={styles.icon} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -61,6 +64,10 @@ export function PanelNotice({ children, role, guidance, action, ...props }: Noti
       <strong>Uyarı</strong>
       <p id={props.id}>{children}</p>
       {guidance && <p className={styles.guidance}>{guidance}</p>}
+      {steps && <ol className={styles.steps}>{steps.map((step, index) => <li key={index}>{step}</li>)}</ol>}
+      {destination && <a className={styles.action} href={destination.href} target="_blank" rel="noopener">
+        {destination.label}
+      </a>}
       {action && <button type="button" className={styles.action} onClick={() => {
         setDismissed(true);
         action.run();
@@ -73,7 +80,7 @@ export function PanelNotice({ children, role, guidance, action, ...props }: Noti
   </div>;
 
   return <>
-    <span hidden ref={anchor} />
+    {marker}
     {createPortal(dialog ? <div className={styles.stack}>{popup}</div> : popup, dialog ?? target)}
   </>;
 }

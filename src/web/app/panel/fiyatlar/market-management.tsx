@@ -167,7 +167,7 @@ export function MarketManagement({ rows, management, endpoint, refresh }: {
       )}
       {feedback && <PanelNotice guidance="Kur kalemlerinden ilgili ürünü seçip alış ve satış yönünü kontrol edin."
         className={feedback.error ? styles.error : styles.hint}
-        role={feedback.error ? "alert" : "status"}>{feedback.text}</PanelNotice>}
+        occurrence={feedback} role={feedback.error ? "alert" : "status"}>{feedback.text}</PanelNotice>}
     </section>
   );
 }

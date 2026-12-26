@@ -33,6 +33,7 @@ export function PriceRule({ onSaved }: { onSaved: () => void }) {
   const [mode, setMode] = useState<Mode>("ready");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const lifetime = useRef<AbortController | null>(null);
   const url = `/api/panel/branches/${branch.id}/price-rule`;
 
@@ -84,6 +85,7 @@ export function PriceRule({ onSaved }: { onSaved: () => void }) {
     event.preventDefault();
     const signal = lifetime.current?.signal;
     if (!signal || !rule || busy || mode === "changed" || !branch.canManagePriceRule) return;
+    setAttempt(value => value + 1);
     const spread = shiftDecimal(draft.trim(), -2);
     if (!spread || (spread.startsWith("-") && !spread.startsWith("-0.")) ||
       (spread.split(".")[1]?.length ?? 0) > 28 || spread.replace(/[-.]/g, "").replace(/^0+/, "").length > 29) {
@@ -187,7 +189,7 @@ export function PriceRule({ onSaved }: { onSaved: () => void }) {
           ) : <p className={styles.hint}>Bu şubede makas kuralını görüntüleyebilirsiniz.</p>}
         </>
       )}
-      {error && <PanelNotice {...nextStep()} id="rule-feedback" className={market.ruleError} role="alert">{error}</PanelNotice>}
+      {error && <PanelNotice occurrence={attempt} {...nextStep()} id="rule-feedback" className={market.ruleError} role="alert">{error}</PanelNotice>}
       {!error && message && <p id="rule-feedback" className={market.ruleMessage} role="status">{message}</p>}
       {!rule && !busy && (
         <button className={styles.secondaryButton} type="button"

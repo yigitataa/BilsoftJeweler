@@ -208,7 +208,7 @@ function AccountsDesk({ party: initialParty, purchase, entry: focusedEntry }: { 
 
   return <div className={styles.stack}>
     {feedback && <PanelNotice guidance="Seçili cari kartı ve hareket geçmişini kontrol edin."
-      role={feedback.error ? "alert" : "status"} className={feedback.error ? styles.error : undefined}>
+      occurrence={feedback} role={feedback.error ? "alert" : "status"} className={feedback.error ? styles.error : undefined}>
       {feedback.text} {feedback.href && <Link className={styles.recordLink} href={feedback.href}>Parçayı stokta aç</Link>}
     </PanelNotice>}
     <div className={accountStyles.forms}>

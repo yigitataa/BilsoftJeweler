@@ -1,0 +1,11 @@
+{
+  "name": "PANEL-CASH[1366x768]",
+  "expected": "Kalıcı açılış, nakit hareketleri, ayrı POS, sayım farkı ve kapanış",
+  "status": "Geçti",
+  "exitCode": 0,
+  "durationSeconds": 6.304,
+  "attachments": [
+    "cash-2/cash-closed.png",
+    "cash-2/count-mismatch.png"
+  ]
+}

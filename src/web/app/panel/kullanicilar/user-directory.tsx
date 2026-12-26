@@ -126,7 +126,7 @@ function BusinessUsers({ businessId }: { businessId: string }) {
       <h2 id="users-title">İşletme kullanıcıları</h2>
       {message && <PanelNotice guidance="Kullanıcının şubesini ve rolünü kontrol edin. Yetki gerekiyorsa işletme yöneticisine başvurun."
         className={message.error ? styles.error : styles.hint}
-        role={message.error ? "alert" : "status"}>{message.text}</PanelNotice>}
+        occurrence={message} role={message.error ? "alert" : "status"}>{message.text}</PanelNotice>}
 
       {users ? (
         <div className={styles.tableArea} role="region" aria-label="Kullanıcı listesi" tabIndex={0}>

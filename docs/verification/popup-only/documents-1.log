@@ -1,0 +1,47 @@
+python3 tests/e2e/run_price_screens.py 'PANEL-11[1366x768]' --evidence docs/verification/popup-only/documents-1 --report docs/verification/popup-only/documents-1.json
+macOS-27.3-arm64-arm-64bit
+arm64
+1e605f8 + popup-only
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/popup-only/documents-1.log
+Beklenen: PANEL-11[1366x768] ekran doğrulamaları
+Geçti 0 9.162 sn
+PANEL-11[1366x768] | Beklenen: Tek yönetici, satış fişi ve Chrome yazdırma çıktısı, test e-belgesi, tedarikçi fişi ve gelen belge bağlantısı.
+PostgreSQL = PostgreSQL 18.6 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+GET /health/ready HTTP = 200
+/health/ready = {"status": "ready"}
+Next.js: production; Kestrel: Testing/JWT; PostgreSQL ve loopback HTTP OIDC sentetik.
+POST /api/v1/admin/branches/1/cash/open HTTP = 201
+POST /api/v1/admin/branches/1/accounts/parties HTTP = 201
+POST /api/v1/admin/branches/1/accounts/parties HTTP = 201
+POST /api/v1/admin/branches/1/inventory/products HTTP = 201
+POST /api/v1/admin/branches/1/accounts/purchase-documents HTTP = 201
+POST /api/v1/admin/branches/1/accounts/purchase-documents/537d3e67-5d47-4074-9e5f-2756d64bf751/approve HTTP = 201
+POST /api/v1/admin/branches/1/accounts/purchase-documents/537d3e67-5d47-4074-9e5f-2756d64bf751/receive HTTP = 201
+POST /api/v1/admin/branches/1/accounts/purchases/537d3e67-5d47-4074-9e5f-2756d64bf751/payments HTTP = 201
+POST /api/v1/admin/branches/1/sales/payment-quote HTTP = 200
+POST /api/v1/admin/branches/1/sales HTTP = 201
+POST /api/v1/admin/branches/1/accounts/sales/a0e435e0-2b0a-440c-b1f8-12be03128b90/collections HTTP = 201
+POST /api/v1/admin/branches/1/sales HTTP = 201
+POST /api/v1/admin/branches/1/documents/settings HTTP = 200
+POST /api/v1/admin/branches/1/documents/customers/590779e0-a594-49b1-a36a-c127c07fccc4 HTTP = 200
+Chromium 159.0.8154.6 | Playwright 1.65.1
+satis-fisi · 227.03999 × 841.91998 pt
+Fiş önizlemesinde Kapat ve Escape odağı satış fişi düğmesine döndürdü.
+Satış fişi 2 satır, 2.500,00 TL. Sentetik zaman aşımı aynı UUID ile çözüldü.
+Özette yalnız bekleyen test belgesi vardı ve bağlantısı doğru satışa açıldı.
+tedarikci-odeme-fisi · 227.03999 × 841.91998 pt
+cari-tahsilat-fisi · 227.03999 × 841.91998 pt
+satis-fisi-58mm · 163.919998 × 841.91998 pt
+tedarikci-odeme-fisi-58mm · 163.919998 × 841.91998 pt
+cari-tahsilat-fisi-58mm · 163.919998 × 841.91998 pt
+satis-fisi-a4 · 594.95996 × 841.91998 pt
+tedarikci-odeme-fisi-a4 · 594.95996 × 841.91998 pt
+cari-tahsilat-fisi-a4 · 594.95996 × 841.91998 pt
+İkinci satışta test belgesi taslağı, 4 parçalı alışa bağlı 300,00 TL ödeme fişi ve gelen test belgesi doğrulandı.
+▲ Next.js 16.4.6
+- Local:         http://127.0.0.1:59065
+- Network:       http://127.0.0.1:59065
+✓ Ready in 104ms
+✓ Running next.config took 7ms
+PANEL-11[1366x768] | Geçti
+

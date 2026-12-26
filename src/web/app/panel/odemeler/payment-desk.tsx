@@ -109,7 +109,7 @@ function Desk({ focusId }: { focusId?: string }) {
     return notice && notice.kind === kind &&
       <PanelNotice guidance={kind === "pos-rules" ? "Bankayı ve taksit aralığını mevcut kurallarla karşılaştırın." :
         "Döviz kasasını yenileyip son hareketleri kontrol edin. Kayıt oluşmuşsa tekrar göndermeyin."}
-        role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.text}</PanelNotice>;
+        occurrence={notice} role={notice.error ? "alert" : "status"} className={notice.error ? styles.error : undefined}>{notice.text}</PanelNotice>;
   }
 
   return <div className={styles.stack}>
