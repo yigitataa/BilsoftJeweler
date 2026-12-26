@@ -1,0 +1,16 @@
+UY-01-2 · Kaldı
+Komut: python3 -B docs/kod-atlasi/uret.py
+Ortam: macOS-27.3-arm64-arm-64bit, arm64
+Değişiklik kümesi: 052fb3d + docs/kod-atlasi/dosyalar.txt, uyarilar.py, uret.py, sayfa.html.in, index.html, dogrula.py, tarayici.mjs
+Beklenen: Uyarılarla çevrimdışı atlas üretilir.
+Çıkış kodu: 1
+Süre: 0.570 s
+Kanıt: /Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/kod-atlasi/UY-01-2.log
+Gözlenen: Traceback (most recent call last):
+  File "/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/kod-atlasi/uret.py", line 143, in <module>
+    build()
+  File "/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/kod-atlasi/uret.py", line 134, in build
+    data = dict(sections=sections, files=files, routes=routes(files), cases=scenarios(files), warnings=warnings(files),
+  File "/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/kod-atlasi/uyarilar.py", line 60, in warnings
+    raise ValueError(f'Uyarı metnini kontrol et: {name} {n}')
+ValueError: Uyarı metnini kontrol et: market-management 49

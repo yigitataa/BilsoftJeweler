@@ -18,7 +18,8 @@ internal static class MarketEndpoints
                 return Results.Ok(new MarketPublication(legacy.ServerTime, MarketPrices.Items.SelectMany(item =>
                     MarketPrices.Directions.Select(direction =>
                         item.Symbol == MarketPrices.Gold && direction == MarketPrices.Sell
-                            ? new MarketPrice(item.Symbol, item.Name, item.Unit, direction, price.Status, price.Amount,
+                            ? new MarketPrice(item.Symbol, item.Name, item.Unit, direction,
+                                price.Status == "STALE" ? "CHECKING" : price.Status, price.Amount,
                                 price.Amount is null ? null : "BRANCH_GOLD_SELL_RULE",
                                 price.Amount is null ? null : "RULE", price.ObservedAt, price.FreshUntil,
                                 price.PublicationVersion, price.Amount is null ? "Has gram gözlemi gerekiyor." : null)

@@ -54,10 +54,12 @@ internal sealed class GoldApiFeed(IHttpClientFactory clients, GoldApiSettings se
                     DateTimeStyles.None, out var local))
                 return settings.PollInterval;
             var observedAt = new DateTimeOffset(local, TimeSpan.FromHours(3)).ToUniversalTime();
-            if (observedAt > clock.GetUtcNow()) return settings.PollInterval;
+            var receivedAt = clock.GetUtcNow();
+            if (observedAt > receivedAt) return settings.PollInterval;
 
             if (TryQuote(root, "gram-has-altin", out var goldBuy, out var goldSell))
             {
+                store.Feed.Record(settings.BranchId, MarketPrices.Gold, observedAt, receivedAt, settings.PollInterval);
                 var result = await store.PublishRateAsync(settings.BusinessId, settings.BranchId, goldSell, observedAt,
                     cancellationToken, new DirectionalQuote(MarketPrices.Gold, MarketPrices.Buy, goldBuy));
                 if (result.Status is "not_found" or "rule_missing")
@@ -70,9 +72,12 @@ internal sealed class GoldApiFeed(IHttpClientFactory clients, GoldApiSettings se
             {
                 foreach (var (key, symbol) in Additional)
                     if (TryQuote(root, key, out var buy, out var sell))
+                    {
+                        store.Feed.Record(settings.BranchId, symbol, observedAt, receivedAt, settings.PollInterval);
                         await store.PublishDirectionalRatesAsync(settings.BusinessId, settings.BranchId,
                             [new(symbol, MarketPrices.Buy, buy), new(symbol, MarketPrices.Sell, sell)],
                             observedAt, cancellationToken);
+                    }
             }
         }
         catch (Exception error) when (!cancellationToken.IsCancellationRequested &&

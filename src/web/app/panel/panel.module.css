@@ -507,7 +507,7 @@
   letter-spacing: .035em;
 }
 
-.priceStatus[data-state="STALE"] strong { background: var(--gold-wash); color: var(--gold-ink); }
+.priceStatus:is([data-state="STALE"], [data-state="WAITING"], [data-state="CHECKING"]) strong { background: var(--gold-wash); color: var(--gold-ink); }
 .priceStatus[data-state="UNAVAILABLE"] strong { background: #442a24; color: var(--error); }
 .priceStatus span { display: block; margin-top: .18rem; color: var(--muted); font-size: .75rem; font-weight: 500; }
 

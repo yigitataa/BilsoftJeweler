@@ -1,0 +1,57 @@
+UY-03[390x900]-1 · Kaldı
+Komut: node docs/kod-atlasi/tarayici.mjs 390
+Ortam: macOS-27.3-arm64-arm-64bit, arm64
+Değişiklik kümesi: 052fb3d + docs/kod-atlasi/dosyalar.txt, uyarilar.py, uret.py, sayfa.html.in, index.html, dogrula.py, tarayici.mjs
+Beklenen: Uyarı arama, filtreleme, renk, kaynak bağlantıları ve yerleşim çalışır.
+Çıkış kodu: 1
+Süre: 0.569 s
+Kanıt: /Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/kod-atlasi/UY-03[390x900]-1.log
+Gözlenen: node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+browserType.launch: Target page, context or browser has been closed
+Browser logs:
+
+<launching> /Users/yigitata/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/var/folders/w4/q04y43bd3v180ms67q34s42w0000gn/T/playwright_chromiumdev_profile-b6FdLu --remote-debugging-pipe --no-startup-window
+<launched> pid=9014
+[pid=9014][err] [1226/111222.737334:ERROR:base/power_monitor/thermal_state_observer_mac.mm:122] ThermalStateObserverMac unable to register to power notifications. Result: 9
+[pid=9014][err] [1226/111222.752617:ERROR:net/dns/dns_config_service_posix.cc:139] DNS config watch failed to start.
+[pid=9014][err] [1226/111222.754731:WARNING:net/dns/dns_config_service_posix.cc:198] Failed to read DnsConfig.
+[pid=9014][err] [1226/111222.763081:FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed: kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.9014: Permission denied (1100)
+Call log:
+[2m  - <launching> /Users/yigitata/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/var/folders/w4/q04y43bd3v180ms67q34s42w0000gn/T/playwright_chromiumdev_profile-b6FdLu --remote-debugging-pipe --no-startup-window[22m
+[2m  - <launched> pid=9014[22m
+[2m  - [pid=9014][err] [1226/111222.737334:ERROR:base/power_monitor/thermal_state_observer_mac.mm:122] ThermalStateObserverMac unable to register to power notifications. Result: 9[22m
+[2m  - [pid=9014][err] [1226/111222.752617:ERROR:net/dns/dns_config_service_posix.cc:139] DNS config watch failed to start.[22m
+[2m  - [pid=9014][err] [1226/111222.754731:WARNING:net/dns/dns_config_service_posix.cc:198] Failed to read DnsConfig.[22m
+[2m  - [pid=9014][err] [1226/111222.763081:FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed: kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.9014: Permission denied (1100)[22m
+[2m  - [pid=9014] <gracefully close start>[22m
+[2m  - [pid=9014] <kill>[22m
+[2m  - [pid=9014] <will force kill>[22m
+[2m  - [pid=9014] exception while trying to kill process: Error: kill EPERM[22m
+[2m  - [pid=9014] <process did exit: exitCode=null, signal=SIGTRAP>[22m
+[2m  - [pid=9014] starting temporary directories cleanup[22m
+[2m  - [pid=9014] finished temporary directories cleanup[22m
+[2m  - [pid=9014] <gracefully close end>[22m
+
+    at /Users/yigitata/Desktop/BilsoftKuyumculuk/docs/kod-atlasi/tarayici.mjs:7:32 {
+  log: [
+    '  - <launching> /Users/yigitata/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/var/folders/w4/q04y43bd3v180ms67q34s42w0000gn/T/playwright_chromiumdev_profile-b6FdLu --remote-debugging-pipe --no-startup-window',
+    '  - <launched> pid=9014',
+    '  - [pid=9014][err] [1226/111222.737334:ERROR:base/power_monitor/thermal_state_observer_mac.mm:122] ThermalStateObserverMac unable to register to power notifications. Result: 9',
+    '  - [pid=9014][err] [1226/111222.752617:ERROR:net/dns/dns_config_service_posix.cc:139] DNS config watch failed to start.',
+    '  - [pid=9014][err] [1226/111222.754731:WARNING:net/dns/dns_config_service_posix.cc:198] Failed to read DnsConfig.',
+    '  - [pid=9014][err] [1226/111222.763081:FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed: kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.9014: Permission denied (1100)',
+    '  - [pid=9014] <gracefully close start>',
+    '  - [pid=9014] <kill>',
+    '  - [pid=9014] <will force kill>',
+    '  - [pid=9014] exception while trying to kill process: Error: kill EPERM',
+    '  - [pid=9014] <process did exit: exitCode=null, signal=SIGTRAP>',
+    '  - [pid=9014] starting temporary directories cleanup',
+    '  - [pid=9014] finished temporary directories cleanup',
+    '  - [pid=9014] <gracefully close end>'
+  ]
+}
+
+Node.js v22.23.2

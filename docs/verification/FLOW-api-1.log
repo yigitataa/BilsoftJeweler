@@ -1,0 +1,6 @@
+dotnet run --project tests --no-restore -- --trx /private/tmp/bilsoft-flow1.trx
+macOS arm64 .NET 10.0.404 052fb3d + FLOW
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/FLOW-api-1.log
+Bloke · çıkış 130 · süre kaydedilemedi · yanıt bekleyen koşu kesildi.
+
+Bloke — HTTP port izni veya PostgreSQL paylaşımlı bellek erişimi gerekiyor. Beklenen sonuç doğrulanamadı.

@@ -1,0 +1,7 @@
+env DOTNET_EnableDiagnostics=0 dotnet tests/bin/Debug/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll --api
+macOS-27.3-arm64-arm-64bit arm64 HEAD 052fb3d + FLOW çalışma kopyası
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/FLOW-api-3.log
+exit -15 15.010s
+API-01[demo] — HTTP 200, sözleşme alanları, 5050.00 → 5100.00 ve sürüm 1 → 2
+
+Bloke — HTTP port izni veya PostgreSQL paylaşımlı bellek erişimi gerekiyor. Beklenen sonuç doğrulanamadı.

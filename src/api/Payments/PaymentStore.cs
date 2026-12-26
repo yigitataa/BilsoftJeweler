@@ -114,10 +114,10 @@ internal sealed partial class PaymentStore(NpgsqlDataSource dataSource, CashStor
 
     private static string MarketSymbol(string unit) => unit == "USD" ? MarketPrices.Dollar : MarketPrices.Euro;
 
-    private static RateValue? FindRate(PrivateMarket market, string symbol, string direction, out string error)
+    internal static RateValue? FindRate(PrivateMarket market, string symbol, string direction, out string error)
     {
         var price = market.Prices.Single(row => row.Symbol == symbol && row.Direction == direction);
-        error = price.Status == "STALE" ? "rate_stale" : "rate_unavailable";
+        error = price.Status is "STALE" or "WAITING" or "CHECKING" ? "rate_stale" : "rate_unavailable";
         return price.Status == "FRESH" && price.ObservedAt is { } time && price.Source is { } source &&
             decimal.TryParse(price.Amount, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var rate) &&
             MarketPrices.ValidAmount(rate) ? new(rate, time, source) : null;
@@ -132,7 +132,7 @@ internal sealed partial class PaymentStore(NpgsqlDataSource dataSource, CashStor
     private static Guid? ReadId(NpgsqlDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetGuid(column);
 
     private sealed record PaymentAccess(bool CanExchangeCurrency, bool CanPaySupplier, bool CanUseGold, bool CanManagePos);
-    private sealed record RateValue(decimal Amount, DateTimeOffset ObservedAt, string Source);
+    internal sealed record RateValue(decimal Amount, DateTimeOffset ObservedAt, string Source);
 }
 
 internal sealed record PaymentResult<T>(string Status, T? Value = null) where T : class;

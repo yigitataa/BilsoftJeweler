@@ -1,0 +1,9 @@
+UY-01-3 · Geçti
+Komut: python3 -B docs/kod-atlasi/uret.py
+Ortam: macOS-27.3-arm64-arm-64bit, arm64
+Değişiklik kümesi: 052fb3d + docs/kod-atlasi/dosyalar.txt, uyarilar.py, uret.py, sayfa.html.in, index.html, dogrula.py, tarayici.mjs
+Beklenen: Uyarılarla çevrimdışı atlas üretilir.
+Çıkış kodu: 0
+Süre: 0.599 s
+Kanıt: /Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/kod-atlasi/UY-01-3.log
+Gözlenen: 273 dosya, 36166 satır, 92 HTTP eşlemesi

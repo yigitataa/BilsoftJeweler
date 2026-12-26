@@ -1,3 +1,4 @@
+using Bilsoft.Kuyumculuk.Api.Payments;
 using Bilsoft.Kuyumculuk.Api.Pricing;
 using System.Text.Json;
 using static Bilsoft.Kuyumculuk.PriceTests.PriceTestRunner;
@@ -9,6 +10,14 @@ internal static class PriceUnitTests
     // Katalog kimliklerini hesap, zaman ve kaynak sıralaması senaryolarıyla eşler.
     public static TestCase[] Cases =>
     [
+        Case("PAY-FLOW[89s]", "Satış ve ödeme 89 saniyede kuru kullanır", () => CheckPaymentRate(89, "FRESH")),
+        Case("PAY-FLOW[90s,WAITING]", "Sağlayıcı beklenirken işlem reddedilir", () => CheckPaymentRate(90, "WAITING")),
+        Case("PAY-FLOW[90s,CHECKING]", "Bağlantı belirsizken işlem reddedilir", () => CheckPaymentRate(90, "CHECKING")),
+        Case("PAY-FLOW[90s,STALE]", "Sistem gecikmesinde işlem reddedilir", () => CheckPaymentRate(90, "STALE")),
+        Case("FLOW[duplicate]", "Tekrarlanan eski yanıt beklemede", () => CheckFeed(100, 0, "WAITING")),
+        Case("FLOW[timeout]", "Yanıt süresi aşılınca neden belirsiz", () => CheckFeed(100, 61, "CHECKING")),
+        Case("FLOW[4s]", "Yayın için tanınan süre", () => CheckFeed(10, 4, "CHECKING")),
+        Case("FLOW[5s]", "Güncel yanıt yayına yetişmedi", () => CheckFeed(10, 5, "STALE")),
         Case("TRUNC[valid]", "Türkçe binlik ve ondalık tutarlar doğru ayrıştırılır", () => CheckTrunc("6.044,91", "6.045,92", true, 6044.91m, 6045.92m)),
         Case("TRUNC[reverse]", "Alış satıştan büyükse reddedilir", () => CheckTrunc("2,00", "1,00", false, 0, 0)),
         Case("TRUNC[invalid]", "Geçersiz tutar reddedilir", () => CheckTrunc("yok", "1,00", false, 0, 0)),
@@ -32,6 +41,31 @@ internal static class PriceUnitTests
         Case("U-08[duplicate]", "Aynı gözlem zamanının tekrarı güncel yayını korur", () => RejectOutOfOrder(0)),
         Case("U-08[future]", "Teslimden ilerideki gözlem güncel yayını korur", () => RejectOutOfOrder(2)),
     ];
+
+    private static void CheckPaymentRate(int seconds, string status)
+    {
+        var now = DateTimeOffset.UnixEpoch.AddDays(1);
+        var value = MarketValue.Automatic(35m, "TRUNCGIL", "PROVIDER", now.AddSeconds(-seconds), 1);
+        var item = MarketPrices.Find(MarketPrices.Dollar)!;
+        var price = MarketPrices.Present(item, MarketPrices.Buy, value, null, now, "");
+        Equal(seconds < 90 ? "FRESH" : "CHECKING", price.Status, "süre");
+        var market = new PrivateMarket(now, [price with { Status = status }], 0, [], [], 0);
+        var rate = PaymentStore.FindRate(market, item.Symbol, MarketPrices.Buy, out var error);
+        Equal(seconds < 90, rate is not null, "kur kullanılabilir");
+        if (rate is null) Equal("rate_stale", error, "işlem hatası");
+    }
+
+    private static void CheckFeed(int age, int elapsed, string expected)
+    {
+        var feed = new FeedMonitor();
+        var now = DateTimeOffset.UnixEpoch.AddDays(1);
+        var old = now.AddSeconds(-100);
+        feed.Record(1, "USD", old, old, TimeSpan.FromSeconds(45));
+        feed.Record(1, "USD", now.AddSeconds(-age), now.AddSeconds(-elapsed), TimeSpan.FromSeconds(45));
+        Equal(expected, feed.Status(1, "USD", old, now), "akış");
+        Equal("CHECKING", feed.Status(2, "USD", old, now), "şube");
+        Equal("CHECKING", feed.Status(1, "EUR", old, now), "sembol");
+    }
 
     private static void CheckTrunc(string bid, string ask, bool expected, decimal expectedBuy, decimal expectedSell)
     {

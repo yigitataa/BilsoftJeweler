@@ -44,7 +44,7 @@ internal static class MarketPrices
                     : prerequisite);
         }
 
-        return new(item.Symbol, item.Name, item.Unit, direction, value.ValidUntil > now ? "FRESH" : "STALE",
+        return new(item.Symbol, item.Name, item.Unit, direction, value.ValidUntil > now ? "FRESH" : "CHECKING",
             value.Amount.ToString("F2", CultureInfo.InvariantCulture), value.Source, value.SourceKind,
             value.ObservedAt, value.ValidUntil, value.Version, null);
     }

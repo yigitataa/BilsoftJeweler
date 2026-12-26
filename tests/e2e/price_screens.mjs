@@ -149,24 +149,24 @@ async function viewport([display]) {
   await captureViewport(display, `WEB-05-${display.aspect}.png`);
 }
 
-// Ağ yokken önceki tutarın STALE olmasını ve isteğe bağlı yeniden bağlanmada yeni yayının görünmesini sınar.
+// Ağ yokken önceki tutarın CHECKING olmasını ve isteğe bağlı yeniden bağlanmada yeni yayının görünmesini sınar.
 async function expireOffline(displays, recover) {
   await Promise.all(displays.map(({ page }) => waitForPrice(page, fresh)));
   const before = await readApi();
   await Promise.all(displays.map(({ context }) => context.setOffline(true)));
   await Promise.all(displays.map(async ({ page, name }) => {
-    await waitForPrice(page, { ...fresh, status: "STALE" }, 17_000);
+    await waitForPrice(page, { ...fresh, status: "CHECKING" }, 17_000);
     assert.equal((await readPrice(page)).observed, before.observedAt);
     const expiryDelta = Date.now() - Date.parse(before.freshUntil);
     assert.ok(expiryDelta >= -1_000 && expiryDelta < 1_500, `${name} son kullanma sapması: ${expiryDelta} ms`);
-    console.log(`${name}: çevrimdışı STALE, freshUntil farkı ${expiryDelta} ms, yayın 1`);
+    console.log(`${name}: çevrimdışı CHECKING, freshUntil farkı ${expiryDelta} ms, yayın 1`);
   }));
   if (!recover) return;
 
   await changePrice("rate", "6000", new Date().toISOString(), "published");
   const api = await readApi();
   await Promise.all(displays.map(async ({ page, name, context }) => {
-    assert.equal((await readPrice(page)).status, "STALE");
+    assert.equal((await readPrice(page)).status, "CHECKING");
     await page.evaluate(() => {
       window.addEventListener("online", () => { window.reconnectedAt = performance.now(); }, { once: true });
     });
@@ -268,7 +268,7 @@ async function goldApiPublication(displays, refresh) {
   }
 
   if (refresh) await writeFile(process.env.WEB_GOLD_REFRESH_PATH, "refresh");
-  const final = refresh ? { amount: "5355.00", version: "2", status: "FRESH" } : { ...original, status: "STALE" };
+  const final = refresh ? { amount: "5355.00", version: "2", status: "FRESH" } : { ...original, status: "CHECKING" };
   await Promise.all(displays.map(({ page }) => waitForPrice(page, final, 20_000)));
   if (!refresh) await new Promise((resolve) => setTimeout(resolve, 250));
   const api = await readApi();

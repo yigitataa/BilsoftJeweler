@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export type PriceStatus = "FRESH" | "STALE" | "UNAVAILABLE";
+export type PriceStatus = "FRESH" | "WAITING" | "CHECKING" | "STALE" | "UNAVAILABLE";
 export type Direction = "BUY" | "SELL";
 
 export type MarketPrice = {
@@ -57,12 +57,12 @@ function parseMarket(value: unknown, started: number, privateRead: boolean) {
       prices.push({ ...price, deadline: Infinity });
       continue;
     }
-    if ((price.status !== "FRESH" && price.status !== "STALE") || typeof price.amount !== "string" ||
+    if ((price.status !== "FRESH" && price.status !== "STALE" && price.status !== "WAITING" && price.status !== "CHECKING") || typeof price.amount !== "string" ||
       !/^\d+\.\d{2}$/.test(price.amount) || !price.freshUntil || !price.observedAt ||
       !Number.isFinite(Date.parse(price.observedAt)) || !Number.isSafeInteger(price.publicationVersion)) return null;
     const remaining = Date.parse(price.freshUntil) - serverTime;
     if (!Number.isFinite(remaining)) return null;
-    prices.push({ ...price, deadline: started + (price.status === "STALE" ? 0 : remaining) });
+    prices.push({ ...price, deadline: started + (price.status === "FRESH" ? remaining : 0) });
   }
 
   const version = payload.streamVersion ?? 0;
@@ -73,7 +73,7 @@ function parseMarket(value: unknown, started: number, privateRead: boolean) {
 function displayAt(prices: TimedPrice[], now: number): TimedPrice[] {
   return prices.map((price) => {
     if (price.status !== "FRESH" || price.deadline > now) return price;
-    if (price.sourceKind !== "MANUAL") return { ...price, status: "STALE" };
+    if (price.sourceKind !== "MANUAL") return { ...price, status: "CHECKING" };
     // The expired amount must disappear even when the next HTTP read is unavailable.
     return { ...price, amount: null, status: "UNAVAILABLE", observedAt: null, source: null, sourceKind: null,
       freshUntil: null, publicationVersion: null, prerequisite: "Manuel fiyat süresi doldu." };
@@ -82,6 +82,7 @@ function displayAt(prices: TimedPrice[], now: number): TimedPrice[] {
 
 export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () => void,
   hubUrl?: string, slug?: string) {
+  const [streamDelayed, setStreamDelayed] = useState(false);
   const [snapshot, setSnapshot] = useState<ReturnType<typeof parseMarket>>(null);
   const [liveStream, setLiveStream] = useState(false);
   const [recoveries, setRecoveries] = useState(0);
@@ -96,6 +97,8 @@ export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () =
     let newestServerTime = -Infinity;
     let applied = -1;
     let expected = -1;
+    let delayTimer: number | undefined;
+    setStreamDelayed(false);
     let repairing = false;
     let missed = false;
     let pendingVersion = -1;
@@ -106,7 +109,7 @@ export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () =
     let clockOffset: number | undefined;
     let live = false;
     let disconnect: (() => void) | undefined;
-    let manualExpiry: number | undefined;
+    let priceExpiry: number | undefined;
 
     function accept(next: NonNullable<ReturnType<typeof parseMarket>>) {
       if (next.version < applied || (next.version === applied && next.serverTime < newestServerTime)) return;
@@ -115,6 +118,11 @@ export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () =
         missed = false;
       }
       applied = next.version;
+      if (applied >= expected) {
+        window.clearTimeout(delayTimer);
+        delayTimer = undefined;
+        setStreamDelayed(false);
+      }
       newestServerTime = next.serverTime;
       setSnapshot((current) => {
         const previous = new Map(current?.prices.map((p) => [`${p.symbol}:${p.direction}`, p]));
@@ -125,11 +133,11 @@ export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () =
             : price;
         }) };
       });
-      // Süre dolması yeni veritabanı yazımı üretmez. Manuel satırın altındaki otomatik fiyatı tekrar oku.
-      window.clearTimeout(manualExpiry);
-      const expires = Math.min(...next.prices.filter(row => row.sourceKind === "MANUAL").map(row => row.deadline));
-      if (hubUrl && Number.isFinite(expires)) {
-        manualExpiry = window.setTimeout(refresh, Math.max(250, expires - performance.now() + 100));
+      // Süre dolması yeni veritabanı yazımı üretmez. Süre dolunca gecikme nedenini ve varsa manuel fiyatın altındaki otomatik fiyatı oku.
+      window.clearTimeout(priceExpiry);
+      const expires = Math.min(...next.prices.filter(row => row.status === "FRESH").map(row => row.deadline));
+      if (Number.isFinite(expires)) {
+        priceExpiry = window.setTimeout(refresh, Math.max(250, expires - performance.now() + 100));
       }
       setNow(performance.now());
       setReadStatus("ready");
@@ -139,6 +147,11 @@ export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () =
     function verifyVersion(version: number) {
       if (lifetime.signal.aborted || version <= applied) return;
       expected = Math.max(expected, version);
+      if (delayTimer === undefined) {
+        delayTimer = window.setTimeout(() => {
+          if (!lifetime.signal.aborted && applied >= 0 && applied < expected) setStreamDelayed(true);
+        }, 5_000);
+      }
       if (repairTimer !== undefined || repairing) return;
       repairTimer = window.setTimeout(async () => {
         repairTimer = undefined;
@@ -220,9 +233,10 @@ export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () =
     window.addEventListener("online", refresh);
     return () => {
       lifetime.abort();
+      window.clearTimeout(delayTimer);
       disconnect?.();
       window.clearTimeout(repairTimer);
-      window.clearTimeout(manualExpiry);
+      window.clearTimeout(priceExpiry);
       window.clearInterval(poll);
       window.removeEventListener("online", refresh);
     };
@@ -239,7 +253,7 @@ export function useMarketPrices(url: string, revision = 0, onUnauthorized?: () =
   }, [snapshot, now]);
 
   return { prices: displayAt(snapshot?.prices ?? [], now), management: snapshot?.management ?? null, readStatus,
-    liveStream, recoveries, checkedAt, streamVersion: snapshot?.version, serverTime: snapshot?.serverTime };
+    streamDelayed, liveStream, recoveries, checkedAt, streamVersion: snapshot?.version, serverTime: snapshot?.serverTime };
 }
 
 export function groupPrices(prices: MarketPrice[]) {

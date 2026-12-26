@@ -1,0 +1,66 @@
+node /private/tmp/bilsoft-flow-screen.cjs
+macOS-27.3-arm64-arm-64bit arm64 HEAD 052fb3d + FLOW çalışma kopyası
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/FLOW-screen-3.log
+exit 0 0.184s
+SCREEN[90s] Geçti FRESH → CHECKING
+SCREEN[WAITING] Geçti WAITING
+SCREEN[CHECKING] Geçti CHECKING
+SCREEN[STALE] Geçti STALE
+SCREEN[v1→v2] Geçti 5 sn gecikme uyarısı, v2 ile silindi
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const ts = require(process.cwd()+"/src/web/node_modules/typescript");
+const source = fs.readFileSync("src/web/app/price-display/use-market-prices.ts","utf8");
+const js = ts.transpile(source,{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022});
+const state = [], timers = new Map();
+let index=0, initial=true, receive, check, now=0;
+const hook = {
+ useState(value) {
+  const i=index++;
+  if(initial) state[i]=value;
+  return [state[i],next=>state[i]=typeof next==="function"?next(state[i]):next];
+ },
+ useEffect(callback) { if(initial || callback.length===0 && !callback.toString().includes("AbortController")) callback(); }
+};
+const browser = {
+ setTimeout(fn,delay){ timers.set(fn,delay); return fn; },
+ clearTimeout(fn){ timers.delete(fn); },
+ setInterval(){},addEventListener(){}
+};
+const mod={};
+const deps=name=>name==="react"?hook:{connectMarket(url,slug,onPrice,onReady,onVersion){receive=onPrice;check=onVersion;}};
+const payload=(status,streamVersion)=>({serverTime:new Date(0).toISOString(),streamVersion,prices:[{
+ symbol:"USD_TRY",name:"USD",unit:"TRY_PER_USD",direction:"BUY",status,amount:"35.00",
+ observedAt:new Date(-89000).toISOString(),freshUntil:new Date(1000).toISOString(),publicationVersion:1,sourceKind:"PROVIDER"
+}]});
+new Function("exports","require","window","navigator","performance","fetch",js)(mod,deps,browser,{onLine:true},{now:()=>now},async()=>({ok:true,json:async()=>payload("FRESH",1)}));
+function render(){
+ index=0;
+ const view=mod.useMarketPrices("/prices",0,undefined,"/hub","demo");
+ initial=false;
+ return view;
+}
+render();
+setImmediate(()=>{
+ assert.equal(render().prices[0].status,"FRESH");
+ now=1000;
+ for(const [fn,ms] of timers) if(ms===1000) fn();
+ assert.equal(render().prices[0].status,"CHECKING");
+ console.log("SCREEN[90s] Geçti FRESH → CHECKING");
+ for(const status of ["WAITING","CHECKING","STALE"]){
+  receive(payload(status,1));
+  assert.equal(render().prices[0].status,status);
+  console.log("SCREEN["+status+"] Geçti",status);
+ }
+ check(2);
+ assert.equal(render().streamDelayed,false);
+ const timer=[...timers].find(([,ms])=>ms===5000);
+ assert.ok(timer);
+ timer[0]();
+ assert.equal(render().streamDelayed,true);
+ receive(payload("FRESH",2));
+ assert.equal(render().streamDelayed,false);
+ console.log("SCREEN[v1→v2] Geçti 5 sn gecikme uyarısı, v2 ile silindi");
+});
+
+Geçti — Beklenen kontroller başarıyla tamamlandı.

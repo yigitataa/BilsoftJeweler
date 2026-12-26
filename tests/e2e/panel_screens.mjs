@@ -141,7 +141,7 @@ async function prices(page) {
   await capture(page, "fresh", amount, status, observed, version);
   await page.getByTestId("stream-mode").getByText("REST · 5 sn",{exact:true}).waitFor({timeout:6500});
   console.log("Kontrol mesajları durdu. REST 5 sn etkin.");
-  await status.getByText("STALE", { exact: true }).waitFor({ timeout: 16_000 });
+  await status.getByText("CHECKING", { exact: true }).waitFor({ timeout: 16_000 });
   assert.equal(await amount.innerText(), "5.050,00");
   assert.equal(await version.innerText(), "1");
   assert.equal(await observed.locator("time").getAttribute("datetime"), api.observedAt);
@@ -154,7 +154,7 @@ async function prices(page) {
   assert.equal(await status.innerText(), "UNAVAILABLE");
   assert.deepEqual([await amount.innerText(), await version.innerText(), await observed.innerText()], ["—", "—", "—"]);
   await capture(page, "http-503", amount, status, observed, version);
-  console.log(`Yükleniyor → UNAVAILABLE → FRESH 5.050,00 TL / v1 / ${api.observedAt} → aynı yayın STALE. ` +
+  console.log(`Yükleniyor → UNAVAILABLE → FRESH 5.050,00 TL / v1 / ${api.observedAt} → aynı yayın CHECKING. ` +
     "İlk 503 sonrasında UNAVAILABLE, boş alanlar ve bağlantı açıklaması.");
 }
 

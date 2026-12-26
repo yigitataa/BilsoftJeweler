@@ -6,6 +6,8 @@ export const sourceTime = new Intl.DateTimeFormat("tr-TR", {
 
 export const freshnessLabels = {
   FRESH: "Güncel",
-  STALE: "Son bilinen fiyat",
+  STALE: "Sistem güncellemesi gecikti",
+  WAITING: "Sağlayıcıdan güncel fiyat bekleniyor",
+  CHECKING: "Veri bağlantısı kontrol ediliyor",
   UNAVAILABLE: "Fiyat verisi yok",
 };

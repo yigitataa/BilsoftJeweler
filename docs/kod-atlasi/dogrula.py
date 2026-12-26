@@ -46,3 +46,19 @@ assert '5.055' in next(f for f in files if f['path'].endswith('/PriceCalculator.
 assert 'beş saniye' in ' '.join(next(f for f in files if f['path'].endswith('/use-market-prices.ts'))['notes'])
 assert not re.search(r'-----BEGIN [A-Z ]*PRIVATE KEY-----|https?://[^/ "\n]+:[^/ "\n]+@',page)
 print(f'{len(files)} dosya, {lines} satır ve not, {symbols} bildirim, {len(maps)} HTTP eşlemesi, 18 bölüm. Kaynak ve bağlantı kontrolleri tamamlandı.')
+
+warnings = data['warnings']
+assert len(warnings) == len({tuple(row) for row in warnings})
+for i, n, code, message, extra in warnings:
+    origin = files[i]['code'][n-1]
+    if message not in origin:
+        assert files[i]['path'].endswith('/cash-register.tsx')
+        assert all(part.strip() in origin for part in re.split(r'\{.*?\}', message.replace('Önceki kasa', 'kasa').replace('tarihli kasa', 'tarihli{} kasa'))), (i,n)
+    assert not code or code in origin or code in '\n'.join(files[i]['code'][max(0,n-5):n])
+assert {files[i]['area'] for i, *_ in warnings} == set(range(2,18)) - {6}
+assert {'last_admin','previous_day_open','count_mismatch','price_changed','payment_quote_changed',
+        'invalid_package','gold_not_reconciled','provider_timeout','incoming_total_mismatch'} <= {w[2] for w in warnings}
+assert any('taslağa zaten eklendi' in row[3] and row[4] for row in warnings)
+assert any('POS ödemesi reddedildi.' in row[3] and not row[4] for row in warnings)
+print(sum(not row[4] for row in warnings), 'kırmızı uyarı.')
+print(len(warnings), 'uyarı kaynağı ve satır bağlantısı doğrulandı.')

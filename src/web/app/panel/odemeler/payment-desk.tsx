@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { freshnessLabels } from "../../price-display/price-presentation";
 import { decimalText } from "../decimal-text";
 import { usePanelBranch } from "../panel-session";
 import { branchValue, cashLink, recordId, saleLink, type PanelQuery } from "../record-links";
@@ -140,7 +141,7 @@ function Desk({ focusId }: { focusId?: string }) {
                   <div><dt>Kaynak</dt><dd>{rate.source ?? "Şube kuru"}</dd></div>
                   <div><dt>Kur zamanı</dt><dd><time dateTime={rate.observedAt}>{paymentDate.format(new Date(rate.observedAt))}</time></dd></div>
                 </dl>
-                : <p className={payment.warning}>{paymentError(new Error(rate?.status === "STALE" ? "rate_stale" : "rate_unavailable"))}</p>}</div>
+                : <p className={payment.warning}>{rate ? freshnessLabels[rate.status] : paymentError(new Error("rate_unavailable"))}</p>}</div>
               <button className={styles.primaryButton} aria-describedby="fx-rate" disabled={rate?.status !== "FRESH"}>Döviz işlemini kaydet</button>
               {feedback("currency")}
             </fieldset>

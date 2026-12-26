@@ -1,0 +1,6 @@
+src/web/node_modules/.bin/tsc -p src/web --noEmit --incremental false
+macOS-27.3-arm64-arm-64bit arm64 HEAD 052fb3d + FLOW çalışma kopyası
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/FLOW-ts-2.log
+exit 0 2.224s
+
+Geçti — Beklenen kontroller başarıyla tamamlandı.

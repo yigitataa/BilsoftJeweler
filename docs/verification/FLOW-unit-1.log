@@ -1,0 +1,165 @@
+dotnet tests/bin/Debug/net10.0/Bilsoft.Kuyumculuk.PriceTests.dll --unit
+macOS-27.3-arm64-arm-64bit arm64 HEAD 052fb3d + FLOW çalışma kopyası
+/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/FLOW-unit-1.log
+exit 0 0.057s
+FLOW[duplicate] — Tekrarlanan eski yanıt beklemede
+akış = "WAITING"
+şube = "CHECKING"
+sembol = "CHECKING"
+FLOW[duplicate] Geçti (11,55 ms)
+FLOW[timeout] — Yanıt süresi aşılınca neden belirsiz
+akış = "CHECKING"
+şube = "CHECKING"
+sembol = "CHECKING"
+FLOW[timeout] Geçti (0,03 ms)
+FLOW[4s] — Yayın için tanınan süre
+akış = "CHECKING"
+şube = "CHECKING"
+sembol = "CHECKING"
+FLOW[4s] Geçti (0,03 ms)
+FLOW[5s] — Güncel yanıt yayına yetişmedi
+akış = "STALE"
+şube = "CHECKING"
+sembol = "CHECKING"
+FLOW[5s] Geçti (0,02 ms)
+TRUNC[valid] — Türkçe binlik ve ondalık tutarlar doğru ayrıştırılır
+accepted = true
+buy = 6044.91
+sell = 6045.92
+TRUNC[valid] Geçti (7,24 ms)
+TRUNC[reverse] — Alış satıştan büyükse reddedilir
+accepted = false
+TRUNC[reverse] Geçti (0,04 ms)
+TRUNC[invalid] — Geçersiz tutar reddedilir
+accepted = false
+TRUNC[invalid] Geçti (0,02 ms)
+U-01 — 5000 × 1,01 = 5050, birim ve yön korunur
+accepted = true
+amount = "5050.00"
+unit = "TRY_PER_FINE_GRAM"
+direction = "SELL"
+U-01 Geçti (1,08 ms)
+U-02 — Aynı 5000 kurunda makas %1 → %2, fiyat 5050.00 → 5100.00 ve sürüm 1 → 2
+accepted = true
+initial.amount = "5050.00"
+initial.publicationVersion = 1
+spread accepted = true
+updated.amount = "5100.00"
+updated.publicationVersion = 2
+observedAt = "2026-11-26T09:00:00+00:00"
+receivedAt = "2026-11-26T09:00:00+00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+same spread accepted = true
+same spread publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5100.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":2,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+overflowing spread rejected = false
+preserved publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5100.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":2,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+U-02 Geçti (7,50 ms)
+U-03[5001] — Makas sonrası 5051,01 → 5055
+amount = 5055.00
+U-03[5001] Geçti (0,81 ms)
+U-03[5000] — Makas sonrası 5050 tam kat olarak korunur
+amount = 5050.00
+U-03[5000] Geçti (0,03 ms)
+U-03[5048] — 5048 → 5050
+amount = 5050
+U-03[5048] Geçti (0,02 ms)
+U-03[5050] — 5050 → 5050
+amount = 5050
+U-03[5050] Geçti (0,02 ms)
+U-03[5050.01] — 5050,01 → 5055
+amount = 5055.00
+U-03[5050.01] Geçti (0,02 ms)
+U-04[0] — Sıfır ham kur reddedilir
+calculation = null
+initial accepted = true
+invalid accepted = false
+preserved publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5050.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":1,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+U-04[0] Geçti (0,12 ms)
+U-04[-1] — Negatif ham kur reddedilir
+calculation = null
+initial accepted = true
+invalid accepted = false
+preserved publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5050.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":1,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+U-04[-1] Geçti (0,02 ms)
+U-04[TRY_PER_OUNCE] — Uyumsuz birim reddedilir
+calculation = null
+initial accepted = true
+invalid accepted = false
+preserved publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5050.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":1,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+U-04[TRY_PER_OUNCE] Geçti (0,02 ms)
+U-04[decimal.MaxValue] — Taşan hesap reddedilir
+calculation = null
+initial accepted = true
+invalid accepted = false
+preserved publication = {"Symbol":"XAU_FINE_GRAM","Amount":"5050.00","Unit":"TRY_PER_FINE_GRAM","Direction":"SELL","Status":"FRESH","PublicationVersion":1,"ObservedAt":"2026-11-26T09:00:00+00:00","ReceivedAt":"2026-11-26T09:00:00+00:00","FreshUntil":"2026-11-26T09:01:30+00:00"}
+U-04[decimal.MaxValue] Geçti (0,05 ms)
+U-05[89s] — 89 saniye FRESH
+accepted = true
+status = "FRESH"
+serverTime = "2026-11-26T09:01:29+00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+amount = "5050.00"
+publicationVersion = 1
+U-05[89s] Geçti (0,41 ms)
+U-05[90s] — 90 saniye STALE
+accepted = true
+status = "STALE"
+serverTime = "2026-11-26T09:01:30+00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+amount = "5050.00"
+publicationVersion = 1
+U-05[90s] Geçti (0,02 ms)
+U-05[91s] — 91 saniye STALE
+accepted = true
+status = "STALE"
+serverTime = "2026-11-26T09:01:31+00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+amount = "5050.00"
+publicationVersion = 1
+U-05[91s] Geçti (0,01 ms)
+U-06 — 100 saniye önce gözlenen kur yeni teslim edilse de STALE
+accepted = true
+status = "STALE"
+observedAt = "2026-11-26T09:00:00+00:00"
+observedAt.offset = "00:00:00"
+receivedAt = "2026-11-26T09:01:40+00:00"
+freshUntil = "2026-11-26T09:01:30+00:00"
+U-06 Geçti (0,98 ms)
+U-07 — Geçerli kaynak oluşmadan fiyat ve sürüm boş, durum UNAVAILABLE
+invalid accepted = false
+status = "UNAVAILABLE"
+amount = null
+publicationVersion = null
+observedAt = null
+receivedAt = null
+freshUntil = null
+U-07 Geçti (0,09 ms)
+U-08[older] — Geç gelen eski kur güncel yayını korur
+accepted = true
+newer accepted = true
+out-of-order accepted = false
+publicationVersion = 2
+amount = "5155.00"
+observedAt = "2026-11-26T09:00:05+00:00"
+receivedAt = "2026-11-26T09:00:05+00:00"
+U-08[older] Geçti (0,13 ms)
+U-08[duplicate] — Aynı gözlem zamanının tekrarı güncel yayını korur
+accepted = true
+newer accepted = true
+out-of-order accepted = false
+publicationVersion = 2
+amount = "5155.00"
+observedAt = "2026-11-26T09:00:05+00:00"
+receivedAt = "2026-11-26T09:00:05+00:00"
+U-08[duplicate] Geçti (0,02 ms)
+U-08[future] — Teslimden ilerideki gözlem güncel yayını korur
+accepted = true
+newer accepted = true
+out-of-order accepted = false
+publicationVersion = 2
+amount = "5155.00"
+observedAt = "2026-11-26T09:00:05+00:00"
+receivedAt = "2026-11-26T09:00:05+00:00"
+U-08[future] Geçti (0,01 ms)
+
+Geçti — Beklenen kontroller başarıyla tamamlandı.

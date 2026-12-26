@@ -90,7 +90,7 @@ def feed(db, api, mode, at):
                "outage": "silver-outage", "reconnect": "silver-outage"}.get(mode, "baseline")
     wait_for(lambda: len(deliveries(db, initial)) == 4, f"{initial} · dört kontrollü GoldAPI rotası")
     http(api, "/health/ready", 200)
-    state = "STALE" if mode == "delayed" else "FRESH"
+    state = "CHECKING" if mode == "delayed" else "FRESH"
     wait_for(lambda: sides(api, EUR)[0][3] == 1, "İlk EUR yayını")
     equal("Has gram", expected(state, "4900.00", "5050.00"), sides(api, GOLD))
     equal("EUR yönleri", expected(state, "36.75", "36.95"), sides(api, EUR))

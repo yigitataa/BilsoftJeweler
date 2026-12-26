@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 from satirlar import describe
+from uyarilar import warnings
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -130,7 +131,7 @@ def build():
         lines = read(p)
         notes, symbols = describe(p, lines)
         files.append(dict(path=p, area=area, info=info, code=lines, notes=notes, symbols=symbols))
-    data = dict(sections=sections, files=files, routes=routes(files), cases=scenarios(files),
+    data = dict(sections=sections, files=files, routes=routes(files), cases=scenarios(files), warnings=warnings(files),
                 version=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT).decode().strip())
     raw = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
     page = (HERE / 'sayfa.html.in').read_text().replace('@@DATA@@', raw)

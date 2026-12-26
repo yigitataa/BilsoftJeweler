@@ -185,8 +185,15 @@ internal sealed partial class PostgresPriceStore
                     : item.Symbol == MarketPrices.Gold && direction == MarketPrices.Sell
                         ? "Geçerli XAU/TRY gram gözlemi ve şube satış kuralı gerekiyor."
                         : "Doğrulanmış, yönlü piyasa gözlemi gerekiyor.";
-                prices.Add(MarketPrices.Present(item, direction, automatic.GetValueOrDefault(key) ?? derived,
-                    manual.GetValueOrDefault(key), now, prerequisite));
+                var direct = automatic.GetValueOrDefault(key);
+                var price = MarketPrices.Present(item, direction, direct ?? derived,
+                    manual.GetValueOrDefault(key), now, prerequisite);
+                if (price.Status == "CHECKING")
+                {
+                    var symbol = direct is null ? MarketPrices.Gold : item.Symbol;
+                    price = price with { Status = Feed.Status(branchId, symbol, price.ObservedAt, now) };
+                }
+                prices.Add(price);
             }
         }
 

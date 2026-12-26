@@ -1,0 +1,16 @@
+UY-01-1 · Kaldı
+Komut: python3 -B docs/kod-atlasi/uret.py
+Ortam: macOS-27.3-arm64-arm-64bit, arm64
+Değişiklik kümesi: 052fb3d + docs/kod-atlasi/uyarilar.py, uret.py, sayfa.html.in, index.html, dogrula.py, tarayici.mjs
+Beklenen: Uyarılarla çevrimdışı atlas üretilir.
+Çıkış kodu: 1
+Süre: 0.083 s
+Kanıt: /Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/kod-atlasi/UY-01-1.log
+Gözlenen: Traceback (most recent call last):
+  File "/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/kod-atlasi/uret.py", line 143, in <module>
+    build()
+  File "/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/kod-atlasi/uret.py", line 130, in build
+    area, info = role(p, index, titles)
+  File "/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/kod-atlasi/uret.py", line 77, in role
+    raise ValueError('Eksik dosya açıklaması ' + p)
+ValueError: Eksik dosya açıklaması db/migrations/021_price_stream.sql

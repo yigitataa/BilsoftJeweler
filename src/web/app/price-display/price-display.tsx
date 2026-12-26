@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { groupPrices, useMarketPrices, type MarketPrice } from "./use-market-prices";
-import { sourceTime } from "./price-presentation";
+import { freshnessLabels, sourceTime } from "./price-presentation";
 import { GoldArt } from "./gold-art";
 import { useTvProducts } from "./tv-products";
 import styles from "./price-display.module.css";
@@ -18,9 +18,9 @@ const currency = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maxi
 export default function PriceDisplay({ screen, slug, hubUrl }: {
   screen: "tv" | "vitrin"; slug: string; hubUrl?: string;
 }) {
-  const { prices, readStatus } = useMarketPrices(`/api/v2/public/stores/${encodeURIComponent(slug)}/prices`, 0, undefined, hubUrl, slug);
+  const { prices, readStatus, streamDelayed } = useMarketPrices(`/api/v2/public/stores/${encodeURIComponent(slug)}/prices`, 0, undefined, hubUrl, slug);
   const rows = groupPrices(prices);
-  const message = readStatus === "error" ? "Bağlantı kesildi · Yeniden deneniyor" :
+  const message = streamDelayed ? "STALE · Ekran güncellemesi gecikti" : readStatus === "error" ? "Bağlantı kesildi · Yeniden deneniyor" :
     readStatus === "loading" ? "Fiyatlar yükleniyor" : !rows.length ? "Bu şube için seçili yayın kalemi yok." : "";
 
   return (
@@ -125,7 +125,7 @@ function Side({ price, label, primary }: { price?: MarketPrice; label: string; p
   return (
     <div className={styles.side} title={price?.observedAt ? sourceTime.format(new Date(price.observedAt)) : undefined} data-direction={price?.direction} data-state={status}>
       <span>{label}
-        {status === "STALE" && <small>Son bilinen fiyat</small>}
+        {status !== "FRESH" && status !== "UNAVAILABLE" && <small>{freshnessLabels[status]}</small>}
         {price?.sourceKind === "MANUAL" && <small>Manuel</small>}
       </span>
       <b data-testid={primary ? "price-amount" : undefined} data-amount={amount ?? "—"}

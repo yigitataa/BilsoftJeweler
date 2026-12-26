@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { freshnessLabels } from "../../price-display/price-presentation";
 import { decimalText } from "../decimal-text";
 import { decimalInput, paymentDate, paymentError, usePaymentApi, type DirectionalRate } from "../odemeler/payment-api";
 import styles from "../panel.module.css";
@@ -146,7 +147,7 @@ export function FineSettlementForm({ partyId, sources, disabled, onSaved }: {
         {selectedSource && <p>Açık borç <strong>{decimalText(selectedSource.balance, "has g")}</strong></p>}
         {method === "cash" ? <><p>{rate?.status === "FRESH" && rate.amount && rate.observedAt
           ? `Şube has gram satış kuru ${decimalText(rate.amount, "TL / has g")} · ${paymentDate.format(new Date(rate.observedAt))}`
-          : loading ? "Has gram kuru yükleniyor…" : rate?.status === "STALE" ? "Has gram kuru bayat." : "Güncel has gram kuru bulunamadı."}</p>
+          : loading ? "Has gram kuru yükleniyor…" : rate ? freshnessLabels[rate.status] : "Güncel has gram kuru bulunamadı."}</p>
             {validGrams && rate?.status === "FRESH" && rate.amount &&
               <p>TL kasasından çıkış <strong>{cashPreview(grams, rate.amount)}</strong></p>}
             {gold && !gold.permissions.canWithdraw && <p className={styles.hint}>Fiziksel altın ödemesi için bu şubede altın çıkış yetkisi gerekir.</p>}

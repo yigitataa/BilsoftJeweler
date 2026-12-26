@@ -27,14 +27,14 @@ WEB_BUILD = Path(os.environ.get("PRICE_BENCH_WEB", ROOT / "src/web")).resolve()
 CASES = {
     "WEB-01": "TV ve vitrin aynı 5050.00 / v1 yayınını okur; REST aralığı yaklaşık 5 sn",
     "WEB-02": "Aynı snapshot, 5100.00 / v2; her ekran en geç 10 sn",
-    "WEB-03": "Ağ kesikken 90 sn eşiğinde son veriyle STALE",
+    "WEB-03": "Ağ kesikken 90 sn eşiğinde son veriyle CHECKING",
     "WEB-04[older-http]": "Gecikmiş yayın sürümü 1, ekrandaki sürüm 2’yi geri almaz.",
     "WEB-04[reconnect]": "Ağ kesilince son veri korunur, dönüşte yeni yayın okunur",
     "WEB-05": "Snapshot yokken iki ekran 200 / UNAVAILABLE ve boş alanlar",
     "WEB-05[16x9]": "1920×1080 TV ekranında tutar/durum görünür, ekran görüntüsü alınır",
     "WEB-05[9x16]": "900×1600 vitrin ekranında tutar/durum görünür, ekran görüntüsü alınır",
     "WEB-GOLD[refresh]": "GoldAPI gram kuru iki ekranda yeni sürüme ilerler ve istek sınırında durur",
-    "WEB-GOLD[retention]": "Geçersiz yanıtlar son yayını korur, 403 çekimi durdurur ve ekranlar STALE olur",
+    "WEB-GOLD[retention]": "Geçersiz yanıtlar son yayını korur, 403 çekimi durdurur ve ekranlar CHECKING olur",
     "S-03[playwright-failure]": "Kontrollü Playwright assertion hatası oluşur",
 }
 
@@ -64,7 +64,7 @@ PANEL_ACCESS_CASES = {
     "P03-PUBLISH": "A makası %2,5/v2 olur. Panel, kamu API, TV ve vitrin 5125.00 gösterir. B ve ek şube korunur.",
     "P03-CONFLICT": "Eski sürüm 409. Taslak korunur ve güncel kural yüklendikten sonra yeniden onay gerekir.",
     "P03-RATE[missing]": "Kursuz yazım 422. Taze kur uyarısı, yerel taslak ve son kural görünür.",
-    "P03-RATE[stale]": "Eski yayın STALE kalır. Taze kur uyarısı ile makas yazımı 422 döner.",
+    "P03-RATE[stale]": "Eski yayın CHECKING kalır. Taze kur uyarısı ile makas yazımı 422 döner.",
     "P03-RATE[connection]": "Bağlantı hatası ayrı gösterilir, makas ve taslak korunur.",
     "P03-EXPIRY": "8 saniyelik sentetik oturum sona erer. API 401 ve aynı panele yeniden giriş.",
     "P03-PRODUCTION": "Üretim API ve panel sentetik belirteçle oturum açmaz.",

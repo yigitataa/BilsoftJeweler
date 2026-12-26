@@ -1,5 +1,6 @@
 "use client";
 
+import type { PriceStatus } from "../../price-display/use-market-prices";
 import { useCallback } from "react";
 import { usePanelBranch } from "../panel-session";
 
@@ -8,7 +9,7 @@ export type PosRule = {
 };
 export type PaymentSettings = { canManagePos: boolean; rules: PosRule[] };
 export type DirectionalRate = {
-  symbol: string; direction: "BUY" | "SELL"; status: "FRESH" | "STALE" | "UNAVAILABLE";
+  symbol: string; direction: "BUY" | "SELL"; status: PriceStatus;
   amount: string | null; source: string | null; observedAt: string | null; freshUntil: string | null;
 };
 export type PaymentLine = {
@@ -27,7 +28,7 @@ export const paymentErrors: Record<string, string> = {
   rule_changed: "Komisyon kuralı değişti. Listeyi yenileyip tekrar deneyin.",
   payment_conflict: "İşlem anahtarı farklı ödeme bilgileriyle kullanılmış.",
   rate_unavailable: "Seçilen yön için şubenin geçerli kuru bulunamadı.",
-  rate_stale: "Seçilen yönün kuru bayat. Güncel kur geldikten sonra tekrar deneyin.",
+  rate_stale: "Kurun işlem süresi doldu. Güncel kur geldikten sonra tekrar deneyin.",
   rate_changed: "Kur değişti. Yeni kuru ve TL karşılığını kontrol edip yeniden onaylayın.",
   insufficient_currency: "Bu döviz biriminde yeterli kasa bakiyesi yok.",
   insufficient_cash: "Fiziksel TL kasasında yeterli nakit yok.",

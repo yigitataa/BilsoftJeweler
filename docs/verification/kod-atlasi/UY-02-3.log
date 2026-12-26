@@ -1,0 +1,14 @@
+UY-02-3 · Kaldı
+Komut: python3 -B docs/kod-atlasi/dogrula.py
+Ortam: macOS-27.3-arm64-arm-64bit, arm64
+Değişiklik kümesi: 052fb3d + docs/kod-atlasi/dosyalar.txt, uyarilar.py, uret.py, sayfa.html.in, index.html, dogrula.py, tarayici.mjs
+Beklenen: Uyarı metinleri, kodlar ve kaynak satırları eşleşir, 15 bölüm kapsanır.
+Çıkış kodu: 1
+Süre: 0.152 s
+Kanıt: /Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/kod-atlasi/UY-02-3.log
+Gözlenen: 215 bağlı test senaryosu.
+273 dosya, 36166 satır ve not, 2018 bildirim, 92 HTTP eşlemesi, 18 bölüm. Kaynak ve bağlantı kontrolleri tamamlandı.
+Traceback (most recent call last):
+  File "/Users/yigitata/Desktop/BilsoftKuyumculuk/docs/kod-atlasi/dogrula.py", line 56, in <module>
+    assert all(part in origin for part in re.split(r'\{.*?\}', message.replace('Önceki kasa', 'kasa'))), (i,n)
+AssertionError: (147, 79)

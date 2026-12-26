@@ -1,0 +1,10 @@
+UY-03[1366x900]-2 · Geçti
+Komut: node docs/kod-atlasi/tarayici.mjs 1366
+Ortam: macOS-27.3-arm64-arm-64bit, arm64
+Değişiklik kümesi: 052fb3d + docs/kod-atlasi/dosyalar.txt, uyarilar.py, uret.py, sayfa.html.in, index.html, dogrula.py, tarayici.mjs
+Beklenen: Uyarı arama, filtreleme, renk, kaynak bağlantıları ve yerleşim çalışır.
+Çıkış kodu: 0
+Süre: 1.449 s
+Kanıt: /Users/yigitata/Desktop/BilsoftKuyumculuk/docs/verification/kod-atlasi/UY-03[1366x900]-2.log
+Gözlenen: Uyarı sayısı, kırmızı metin, Türkçe arama, özellik filtresi, kaynak satırı, kasa farkı ve boş sonuç doğrulandı.
+Chromium 159.0.8154.6 · 1366×900 · 18 bölüm, SignalR, kod, bildirim, arama, satır 27, dizin, U-05[90s], 92 uç, ödeme bağlantısı ve yatay taşma kontrolleri tamamlandı.

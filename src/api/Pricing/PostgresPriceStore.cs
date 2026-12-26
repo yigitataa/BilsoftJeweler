@@ -9,6 +9,7 @@ namespace Bilsoft.Kuyumculuk.Api.Pricing;
 internal sealed partial class PostgresPriceStore(NpgsqlDataSource dataSource, TimeProvider clock, JewelleryPriceRules jewelleryRules,
     MarketStreamOptions stream)
 {
+    internal FeedMonitor Feed { get; } = new();
     // Uygulama rolünün yazabilir bağlantı, gerekli tablo/işlev izinleri ve etkin satır güvenliğiyle çalıştığını denetler.
     public async Task<bool> IsReadyAsync(CancellationToken cancellationToken)
     {

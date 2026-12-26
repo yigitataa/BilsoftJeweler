@@ -28,7 +28,7 @@ export function Prices({ hubUrl }: { hubUrl?: string }) {
   const { branch, expire } = usePanelBranch();
   const [revision, setRevision] = useState(0);
   const endpoint = `/api/panel/branches/${branch.id}/market-prices`;
-  const { prices, management, readStatus, liveStream, checkedAt, recoveries, streamVersion } =
+  const { prices, management, readStatus, streamDelayed, liveStream, checkedAt, recoveries, streamVersion } =
     useMarketPrices(endpoint, revision, expire, hubUrl, branch.slug);
   const publication = prices.find((price) => price.symbol === "XAU_FINE_GRAM" && price.direction === "SELL");
   const buy = prices.find((price) => price.symbol === "XAU_FINE_GRAM" && price.direction === "BUY");
@@ -83,7 +83,7 @@ export function Prices({ hubUrl }: { hubUrl?: string }) {
       </section>
       <section className={market.stream} aria-label="Fiyat akışı" data-testid="market-stream">
         <div><small>Fiyat akışı</small><strong data-testid="stream-mode">
-          {liveStream ? "SignalR + REST" : "REST · 5 sn"}
+          {streamDelayed ? "STALE · Ekran güncellemesi gecikti" : liveStream ? "SignalR + REST" : "REST · 5 sn"}
         </strong></div>
         <div><small>Şube sürümü</small><strong data-testid="stream-version">
           {streamVersion == null ? "—" : "v" + streamVersion}

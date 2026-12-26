@@ -49,17 +49,17 @@ try {
     await waitText(row(display, "XAU_QUARTER"), "8.218,97");
     assert.equal(await display.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
-  await waitText(row(vitrin, "XAG_GRAM").locator('[data-direction="BUY"]'), "Son bilinen fiyat");
+  await waitText(row(vitrin, "XAG_GRAM").locator('[data-direction="BUY"]'), "Veri bağlantısı kontrol ediliyor");
   await waitText(row(vitrin, "USD_TRY"), "34,30");
   await row(vitrin, "EUR_TRY").locator('[data-direction="SELL"][data-state="UNAVAILABLE"]').waitFor();
   await compareRows();
-  await waitText(row(page, "XAG_GRAM").locator('[data-direction="SELL"]'), "STALE");
+  await waitText(row(page, "XAG_GRAM").locator('[data-direction="SELL"]'), "CHECKING");
   await waitText(row(page, "EUR_TRY").locator('[data-direction="BUY"]'), "UNAVAILABLE");
   await waitText(row(page, "XAU_QUARTER").locator('[data-direction="BUY"]'), "Onaylı ziynet kuralı");
   await tv.screenshot({ path: join(evidence, "tv-mixed.png") });
   await vitrin.screenshot({ path: join(evidence, "vitrin-mixed.png") });
   await page.screenshot({ path: join(evidence, "panel-mixed.png"), fullPage: true });
-  console.log("TV üç, vitrin yedi kalem gösterdi. Altın ve USD FRESH, gümüş STALE, EUR UNAVAILABLE.");
+  console.log("TV üç, vitrin yedi kalem gösterdi. Altın ve USD FRESH, gümüş CHECKING, EUR UNAVAILABLE.");
 
   await page.getByRole("button", { name: "Manuel fiyat gir", exact: true }).click();
   await page.getByLabel("Yön", { exact: true }).selectOption("SELL");
